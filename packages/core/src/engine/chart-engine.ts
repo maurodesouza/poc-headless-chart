@@ -255,7 +255,10 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         emit("view");
         if (pointer) schedule();
     };
+    /** bumped by `destroy`: releases handed out before it are spent */
+    let epoch = 0;
     const retain = () => {
+        const at = epoch;
         users += 1;
         if (users === 1) {
             const stopModel = model.subscribe(onSourceChange);
@@ -267,7 +270,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         }
         let released = false;
         return () => {
-            if (released) return;
+            if (released || at !== epoch) return;
             released = true;
             users -= 1;
             if (users === 0) {
@@ -574,6 +577,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 stopSources?.();
                 stopSources = undefined;
                 users = 0;
+                epoch += 1;
                 listeners.clear();
             },
         },

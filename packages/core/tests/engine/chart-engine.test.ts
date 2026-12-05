@@ -390,8 +390,14 @@ describe("the engine's subscriptions", () => {
         detach();
         expect(live).toEqual({ model: 0, data: 0 });
 
-        engine.subscribe(() => {});
+        const stale = engine.subscribe(() => {});
         engine.adapter.destroy();
+        expect(live).toEqual({ model: 0, data: 0 });
+        // a release from before destroy is spent: the engine still retains afresh
+        stale();
+        const again = engine.subscribe(() => {});
+        expect(live).toEqual({ model: 1, data: 1 });
+        again();
         expect(live).toEqual({ model: 0, data: 0 });
     });
 });
