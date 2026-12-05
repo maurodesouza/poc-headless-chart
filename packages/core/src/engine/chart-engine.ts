@@ -63,7 +63,7 @@ export interface EngineAdapter {
         readonly insets?: Insets;
         readonly direction?: Direction;
     }): void;
-    /** stops listening to the model and the data */
+    /** stops listening to the model and the data, and drops every listener */
     destroy(): void;
 }
 
@@ -246,14 +246,36 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         });
     };
 
-    const unsubscribeModel = model.subscribe(() => {
+    // The model and the data are listened to only while someone listens to the engine or an
+    // element is attached: an engine nobody uses holds no subscription (a React root mounted
+    // twice by StrictMode, or dropped, leaks nothing).
+    let users = 0;
+    let stopSources: (() => void) | undefined;
+    const onSourceChange = () => {
         emit("view");
         if (pointer) schedule();
-    });
-    const unsubscribeData = data.subscribe(() => {
-        emit("view");
-        if (pointer) schedule();
-    });
+    };
+    const retain = () => {
+        users += 1;
+        if (users === 1) {
+            const stopModel = model.subscribe(onSourceChange);
+            const stopData = data.subscribe(onSourceChange);
+            stopSources = () => {
+                stopModel();
+                stopData();
+            };
+        }
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            users -= 1;
+            if (users === 0) {
+                stopSources?.();
+                stopSources = undefined;
+            }
+        };
+    };
 
     const local = (
         element: Element,
@@ -266,6 +288,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     const attach = (element: Element) => {
         host ??= hostOf(element);
         const activeHost = host;
+        const release = retain();
         const stopObserving = activeHost.observeSize(element, (size) => {
             engine.run("measure", size);
         });
@@ -424,6 +447,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         element.addEventListener("pointerleave", onPointerLeave);
         element.addEventListener("dblclick", onDoubleClick);
         return () => {
+            release();
             stopObserving();
             clearTouchAction(element);
             element.removeEventListener("wheel", onWheel as EventListener);
@@ -519,9 +543,12 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             }
         },
         subscribe: (listener) => {
-            listeners.add(listener);
+            const wrapped = (change: EngineChange) => listener(change);
+            listeners.add(wrapped);
+            const release = retain();
             return () => {
-                listeners.delete(listener);
+                listeners.delete(wrapped);
+                release();
             };
         },
         adapter: {
@@ -544,8 +571,9 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 emit("view");
             },
             destroy: () => {
-                unsubscribeModel();
-                unsubscribeData();
+                stopSources?.();
+                stopSources = undefined;
+                users = 0;
                 listeners.clear();
             },
         },

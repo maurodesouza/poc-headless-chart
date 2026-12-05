@@ -349,3 +349,45 @@ describe("gestures to commands", () => {
         expect(run("explode").ok).toBe(false);
     });
 });
+
+describe("the engine's subscriptions", () => {
+    it("listens to the model and the data only while it is listened to or attached", () => {
+        const { model, data } = createFixture();
+        const live = { model: 0, data: 0 };
+        const counted = <T extends (listener: never) => () => void>(
+            subscribe: T,
+            key: "model" | "data",
+        ) =>
+            ((listener: never) => {
+                live[key]++;
+                const stop = subscribe(listener);
+                return () => {
+                    live[key]--;
+                    stop();
+                };
+            }) as T;
+        const engine = createChartEngine({
+            model: { ...model, subscribe: counted(model.subscribe, "model") },
+            data: { ...data, subscribe: counted(data.subscribe, "data") },
+            host: createFakeHost().host,
+        });
+        expect(live).toEqual({ model: 0, data: 0 });
+
+        const stopA = engine.subscribe(() => {});
+        const stopB = engine.subscribe(() => {});
+        expect(live).toEqual({ model: 1, data: 1 });
+        stopA();
+        expect(live).toEqual({ model: 1, data: 1 });
+        stopB();
+        expect(live).toEqual({ model: 0, data: 0 });
+
+        const detach = engine.adapter.attach(fakeElement());
+        expect(live).toEqual({ model: 1, data: 1 });
+        detach();
+        expect(live).toEqual({ model: 0, data: 0 });
+
+        engine.subscribe(() => {});
+        engine.adapter.destroy();
+        expect(live).toEqual({ model: 0, data: 0 });
+    });
+});

@@ -195,6 +195,8 @@ function buildSeries(
             ...base,
             points: new Float32Array(),
             length: 0,
+            start: 0,
+            downsampled: false,
             path: "",
             bars,
         });
@@ -206,6 +208,8 @@ function buildSeries(
             ...base,
             points: new Float32Array(),
             length: 0,
+            start: 0,
+            downsampled: false,
             path: "",
             bars,
         });
@@ -222,6 +226,8 @@ function buildSeries(
             ...base,
             points,
             length: stored.length,
+            start: 0,
+            downsampled: false,
             path: "",
             bars,
         });
@@ -251,6 +257,8 @@ function buildSeries(
         ...base,
         points,
         length: sampled.length,
+        start: sampled.start,
+        downsampled: sampled.length < sampled.end - sampled.start,
         path,
         bars,
     });

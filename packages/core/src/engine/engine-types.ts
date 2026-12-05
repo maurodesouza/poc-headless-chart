@@ -53,6 +53,10 @@ export interface SeriesView {
     /** the drawn points' pixels, interleaved `[x0, y0, ...]` (a canvas draws these) */
     readonly points: Float32Array;
     readonly length: number;
+    /** the data index of the first drawn point */
+    readonly start: number;
+    /** whether points were dropped: when not, drawn point `i` is data point `start + i` */
+    readonly downsampled: boolean;
     /** SVG path data: the line, or the area down to zero; empty for scatter and bars */
     readonly path: string;
     /** a bar series' rectangles */
