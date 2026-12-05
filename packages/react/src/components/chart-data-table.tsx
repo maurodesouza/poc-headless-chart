@@ -1,5 +1,6 @@
+import type { ChartData } from "@poc/chart";
 import * as React from "react";
-import { useChartContext } from "../hooks/internal.ts";
+import { ChartContext } from "../hooks/internal.ts";
 import {
     dataAttributes,
     type HtmlPartProps,
@@ -29,6 +30,8 @@ export type ChartDataTableProps = HtmlPartProps<
 > & {
     /** the series whose points are the rows */
     seriesId: string;
+    /** the data store, for a table outside `Chart.Root` (inside, the chart's) */
+    data?: ChartData;
     /** every row's height in pixels: the rows are virtualised, so it is fixed */
     rowHeight: number;
     /** rows rendered past each edge of the scrolled view (8) */
@@ -45,18 +48,26 @@ const DEFAULT_OVERSCAN = 8;
  * `Chart.DataTable`: the series as a `table` in a scrolling `div`, the accessible alternative to
  * the marks. Only the rows in view are rendered, a million points or ten: `aria-rowcount` and
  * `aria-rowindex` give the real size and places, and spacer rows keep the scroll height. Its
- * height (`className`), caption and cells are the app's.
+ * height (`className`), caption and cells are the app's. Inside `Chart.Root` it reads the chart's
+ * data; beside it, the same store through `data`.
  */
 export function ChartDataTable(props: ChartDataTableProps): React.ReactElement {
     const {
         seriesId,
+        data: givenData,
         rowHeight,
         overscan = DEFAULT_OVERSCAN,
         header,
         children,
         ...rest
     } = props;
-    const { data } = useChartContext();
+    const context = React.useContext(ChartContext);
+    const data = givenData ?? context?.data;
+    if (!data) {
+        throw new Error(
+            "Chart.DataTable must be inside <Chart.Root> or get `data`",
+        );
+    }
     const subscribe = React.useCallback(
         (notify: () => void) =>
             data.subscribe((changed) => {

@@ -171,6 +171,27 @@ function Table() {
 }
 
 describe("Chart.DataTable", () => {
+    it("reads a store beside the chart through `data`, and throws with neither", () => {
+        const { container } = render(
+            <Chart.DataTable seriesId="b" rowHeight={20} data={createData()}>
+                {(row) => <td>{row.y}</td>}
+            </Chart.DataTable>,
+        );
+        expect(
+            container.querySelector('[data-chart-part="data-table-row"] td')
+                ?.textContent,
+        ).toBe("0");
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        expect(() =>
+            render(
+                <Chart.DataTable seriesId="b" rowHeight={20}>
+                    {() => null}
+                </Chart.DataTable>,
+            ),
+        ).toThrow(/inside <Chart.Root> or get `data`/);
+        error.mockRestore();
+    });
+
     it("renders the rows in view only, with the real count and places", () => {
         const { container } = render(<Table />);
         const scroller = container.querySelector(

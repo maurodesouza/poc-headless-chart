@@ -45,6 +45,7 @@ function FocusCircle(props: ChartFocusIndicatorProps & { focus: FocusTarget }) {
         props: {
             ...dataAttributes({
                 "chart-part": "focus-indicator",
+                focused: true,
                 "series-id": target.seriesId,
                 index: target.index,
             }),
