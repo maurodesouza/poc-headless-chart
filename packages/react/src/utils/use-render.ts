@@ -140,7 +140,9 @@ export function useRenderElement<State>(
     const elementRef = renderElement?.props.ref as
         | React.Ref<Element>
         | undefined;
-    // consumer callback refs are read when the element attaches, not memoized on their identity
+    // consumer callback refs are read when the element attaches, not memoized on their identity:
+    // swapping one callback ref for another on a mounted element calls the new one at the next
+    // attach only (pass a stable callback, React's identity contract)
     const consumerRefs = React.useRef<(React.Ref<Element> | undefined)[]>([]);
     consumerRefs.current = [externalRef, elementRef];
     const externalIdentity = refIdentity(externalRef);

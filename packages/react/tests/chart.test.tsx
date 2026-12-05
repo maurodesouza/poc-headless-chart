@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     Chart,
     type ChartContextValue,
+    createChartModel,
+    dataExtentOf,
     type SeriesView,
 } from "../src/index.ts";
 import {
@@ -653,20 +655,45 @@ describe("the other parts", () => {
         );
     });
 
-    it("holds no model subscription after unmount, StrictMode included", () => {
-        const into = { current: null as ChartContextValue | null };
+    it("holds no model or data subscription after unmount, StrictMode included", () => {
+        const live = { model: 0, data: 0 };
+        const counted = <T extends (listener: never) => () => void>(
+            subscribe: T,
+            key: "model" | "data",
+        ) =>
+            ((listener: never) => {
+                live[key]++;
+                const stop = subscribe(listener);
+                return () => {
+                    live[key]--;
+                    stop();
+                };
+            }) as T;
+        const source = createData();
+        const data = {
+            ...source,
+            subscribe: counted(source.subscribe, "data"),
+        };
+        const base = createChartModel(LINES, {
+            extentOf: dataExtentOf(source),
+        });
+        const model = { ...base, subscribe: counted(base.subscribe, "model") };
         const { unmount } = render(
             <React.StrictMode>
-                <LineChart into={into} />
+                <Chart.Root model={model} data={data} host={fakeHost()}>
+                    <Chart.Plot>
+                        <Chart.Series>{line}</Chart.Series>
+                        <Chart.Crosshair />
+                    </Chart.Plot>
+                    <Chart.Legend>
+                        {(series) => <Chart.LegendItem seriesId={series.id} />}
+                    </Chart.Legend>
+                </Chart.Root>
             </React.StrictMode>,
         );
-        const model = into.current?.model;
+        expect(live.model).toBeGreaterThan(0);
+        expect(live.data).toBeGreaterThan(0);
         unmount();
-        const listener = vi.fn();
-        const stop = model?.subscribe(listener);
-        model?.run("viewport.zoom", { axisId: "x", domain: [0, 10_000] });
-        expect(listener).toHaveBeenCalledTimes(1);
-        stop?.();
-        expect(into.current?.engine.get("view")).toBeDefined();
+        expect(live).toEqual({ model: 0, data: 0 });
     });
 });

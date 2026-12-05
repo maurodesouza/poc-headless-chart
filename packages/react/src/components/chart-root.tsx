@@ -41,6 +41,8 @@ interface ChartRootOwnProps {
     document?: ChartDocument;
     /** a model the app created (to share it, add middleware, or keep it across remounts) */
     model?: ChartModel;
+    // `document`, `model`, `data`, `host` and `zoomAxisId` are read on mount only (remount with
+    // a `key` to swap them); the data store's own `set` is how data changes.
     /** the series values, keyed by series id */
     data: ChartData;
     /** frames, timers and size; default: the element's window */

@@ -11,12 +11,16 @@ export interface ChartPointsProps {
     children?: (point: ChartPointDatum) => React.ReactNode;
 }
 
+/** The most points drawn as elements. */
+const MAX_POINTS = 5000;
+
 const defaultPoint = (point: ChartPointDatum) => <ChartPoint point={point} />;
 
 /**
  * `Chart.Points`: a series' points, one `Chart.Point` (or the app's children) each. For small
- * sets: while the series is downsampled (more points than pixels), it renders none, as a mark per
- * point would be the DOM the downsampling avoids.
+ * sets: while the series is downsampled (more points than pixels), or draws more than
+ * `MAX_POINTS` (a large scatter: a canvas' job), it renders none, as a mark per point would be the
+ * DOM the downsampling avoids.
  */
 export function ChartPoints(
     props: ChartPointsProps,
@@ -26,7 +30,7 @@ export function ChartPoints(
     const render = props.children ?? defaultPoint;
     const points = React.useMemo(() => {
         const stored = data.get(view.seriesId);
-        if (!stored || view.downsampled) return [];
+        if (!stored || view.downsampled || view.length > MAX_POINTS) return [];
         const list: ChartPointDatum[] = [];
         for (let i = 0; i < view.length; i++) {
             const index = view.start + i;
