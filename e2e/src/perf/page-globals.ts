@@ -23,6 +23,28 @@ export interface ExposedEngine {
     run(action: "clear-hover"): unknown;
 }
 
+/** The model, as the tests read it. */
+export interface ExposedModel {
+    run(
+        command: "viewport.zoom",
+        payload: { axisId: string; domain: readonly [number, number] },
+        options?: { transient?: boolean; meta?: Record<string, unknown> },
+    ): { ok: boolean };
+    check(
+        command: "viewport.zoom",
+        payload: { axisId: string; domain: readonly [number, number] },
+    ): { ok: boolean };
+    dispatch(
+        envelope: unknown,
+        options?: { transient?: boolean },
+    ): { ok: boolean };
+    get(key: "viewport"): Readonly<Record<string, readonly [number, number]>>;
+    use(
+        middleware: (context: unknown, next: () => unknown) => unknown,
+    ): () => void;
+    subscribe(listener: (event: unknown) => void): () => void;
+}
+
 /** The canvas painter, as the tests read it. */
 export interface ExposedPainter {
     get(key: "paint-stats"): {
@@ -38,8 +60,11 @@ declare global {
     interface Window {
         __pocFirstRender?: number;
         __pocFrames?: FrameSample[];
+        /** live-feed: each tick's `data.set` and each view it invalidated, ms */
+        __pocFeed?: { setMs: number[]; viewMs: number[]; ticks: number };
         __pocChart?: {
             readonly engine: ExposedEngine;
+            readonly model?: ExposedModel;
             readonly painter?: ExposedPainter | null;
         };
     }
