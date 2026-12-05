@@ -18,7 +18,10 @@ export interface ExposedEngine {
             readonly length: number;
         }[];
     };
-    get(key: "view-stats"): { readonly computeMs: number };
+    get(key: "view-stats"): {
+        readonly computeMs: number;
+        readonly computations: number;
+    };
     run(action: "hover-at", payload: { x: number; y: number }): unknown;
     run(action: "clear-hover"): unknown;
 }

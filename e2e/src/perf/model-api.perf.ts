@@ -38,12 +38,27 @@ test("perf: the model API per gesture step, and the live feed's data path", asyn
                         const start = extent[0] + span * 0.1 * ((i % 7) / 7);
                         return [start, start + span * share];
                     };
+                    const engine = window.__pocChart?.engine;
+                    if (!engine)
+                        throw new Error("the scenario exposes no engine");
+                    /** the view computations the calls caused (React reads the view at once) */
+                    let viewTotal = 0;
                     /** the mean of `count` calls, ms (one by one, `performance.now` is too coarse) */
                     const mean = (call: (i: number) => void) => {
+                        viewTotal = 0;
+                        let seen = engine.get("view-stats").computations;
                         const started = performance.now();
-                        for (let i = 0; i < count; i++) call(i);
+                        for (let i = 0; i < count; i++) {
+                            call(i);
+                            const stats = engine.get("view-stats");
+                            if (stats.computations !== seen) {
+                                seen = stats.computations;
+                                viewTotal += stats.computeMs;
+                            }
+                        }
                         return (performance.now() - started) / count;
                     };
+                    const viewShare = () => viewTotal / count;
                     const listeners = { model: 0 };
                     const stop = model.subscribe(() => {
                         listeners.model += 1;
@@ -64,6 +79,8 @@ test("perf: the model API per gesture step, and the live feed's data path", asyn
                                 { transient: true },
                             ),
                         ),
+                        // of which the engine's view, computed when React reads it in the commit
+                        runViewMs: viewShare(),
                         // the same step as untrusted JSON (the envelope and payload validated)
                         dispatchMs: mean((i) =>
                             model.dispatch(
@@ -77,7 +94,9 @@ test("perf: the model API per gesture step, and the live feed's data path", asyn
                                 { transient: true },
                             ),
                         ),
+                        dispatchViewMs: viewShare(),
                         // a pass-through middleware more, as an app's veto would add
+                        // (without its view share)
                         runWithMiddlewareMs: (() => {
                             const off = model.use((_context, next) => next());
                             const value = mean((i) =>
@@ -88,7 +107,7 @@ test("perf: the model API per gesture step, and the live feed's data path", asyn
                                 ),
                             );
                             off();
-                            return value;
+                            return value - viewShare();
                         })(),
                         steps: count,
                     };
