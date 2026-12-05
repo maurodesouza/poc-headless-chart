@@ -18,6 +18,9 @@
     --color-series-1: var(--palette-series-1);
     --color-series-2: var(--palette-series-2);
     --color-series-3: var(--palette-series-3);
+    --color-series-4: var(--palette-series-4);
+    --color-series-5: var(--palette-series-5);
+    --color-series-6: var(--palette-series-6);
 }
 
 :root {
@@ -32,6 +35,9 @@
     --palette-series-1: #2563eb;
     --palette-series-2: #d97706;
     --palette-series-3: #059669;
+    --palette-series-4: #7c3aed;
+    --palette-series-5: #db2777;
+    --palette-series-6: #0891b2;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -47,6 +53,9 @@
         --palette-series-1: #60a5fa;
         --palette-series-2: #fbbf24;
         --palette-series-3: #34d399;
+        --palette-series-4: #a78bfa;
+        --palette-series-5: #f472b6;
+        --palette-series-6: #22d3ee;
     }
 }
 
@@ -62,6 +71,9 @@
     --palette-series-1: #60a5fa;
     --palette-series-2: #fbbf24;
     --palette-series-3: #34d399;
+    --palette-series-4: #a78bfa;
+    --palette-series-5: #f472b6;
+    --palette-series-6: #22d3ee;
 }
 
 body {

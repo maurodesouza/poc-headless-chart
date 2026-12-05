@@ -39,6 +39,24 @@ export const SCENARIOS: readonly Scenario[] = [
         load: () => import("./custom-render/custom-render.tsx"),
     },
     {
+        id: "scatter-300k",
+        title: "Scatter, 300 k points on canvas",
+        question: "Q2",
+        load: () => import("./scatter-300k/scatter-300k.tsx"),
+    },
+    {
+        id: "line-1m-canvas",
+        title: "Lines on canvas, 3 × 1 M points",
+        question: "Q2",
+        load: () => import("./line-1m-canvas/line-1m-canvas.tsx"),
+    },
+    {
+        id: "hybrid-alignment",
+        title: "Canvas and SVG aligned",
+        question: "Q3",
+        load: () => import("./hybrid-alignment/hybrid-alignment.tsx"),
+    },
+    {
         id: "contract-bare",
         title: "Contract: bare parts",
         hidden: true,

@@ -1,12 +1,48 @@
 // The scenarios' data stores, built once per page: 3 random walks of 1 M points (the Q1 volume),
 // and the small categorical set of the bar charts.
 import { type ChartData, createChartData } from "@poc/chart-react";
-import { categorySeries, randomWalk } from "@poc/datasets";
+import { categorySeries, clusteredScatter, randomWalk } from "@poc/datasets";
 
 /** 1 M points per series, one a minute from 2025-01-01 (about 694 days). */
 const WALK_POINTS = 1_000_000;
 
+/** 300 k scatter points in six clusters (the Q2 volume). */
+const SCATTER_POINTS = 300_000;
+const CLUSTERS = 6;
+
 let walks: ChartData | undefined;
+let scatter: ChartData | undefined;
+
+/** One scatter series per cluster (its category), so each takes its own colour token. */
+function buildScatter(): ChartData {
+    const set = clusteredScatter({
+        points: SCATTER_POINTS,
+        clusters: CLUSTERS,
+        seed: 3,
+    });
+    const counts = new Array<number>(CLUSTERS).fill(0);
+    for (const category of set.category)
+        counts[category] = (counts[category] ?? 0) + 1;
+    const xs = counts.map((count) => new Float64Array(count));
+    const ys = counts.map((count) => new Float64Array(count));
+    const filled = new Array<number>(CLUSTERS).fill(0);
+    for (let i = 0; i < set.x.length; i++) {
+        const category = set.category[i] as number;
+        const at = filled[category] as number;
+        (xs[category] as Float64Array)[at] = set.x[i] as number;
+        (ys[category] as Float64Array)[at] = set.y[i] as number;
+        filled[category] = at + 1;
+    }
+    const data = createChartData();
+    xs.forEach((x, index) => {
+        data.set(
+            `cluster-${index + 1}`,
+            { x, y: ys[index] as Float64Array },
+            { sorted: false },
+        );
+    });
+    return data;
+}
 
 function buildWalks(): ChartData {
     const data = createChartData();
@@ -25,6 +61,16 @@ export const dataset = {
     walks: (): ChartData => {
         walks ??= buildWalks();
         return walks;
+    },
+    scatterPoints: SCATTER_POINTS,
+    clusterIds: Array.from(
+        { length: CLUSTERS },
+        (_, index) => `cluster-${index + 1}`,
+    ),
+    /** the 300 k clustered points, one series per cluster */
+    scatter: (): ChartData => {
+        scatter ??= buildScatter();
+        return scatter;
     },
     /** twelve months × three series of values in [10, 100) */
     months: (): { data: ChartData; categories: readonly string[] } => {
