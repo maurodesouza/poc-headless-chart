@@ -4,6 +4,7 @@ import {
     type ChartEngine,
     type ChartHost,
     type ChartModel,
+    type ChartState,
     type CommandEvent,
     createChartEngine,
     createChartModel,
@@ -54,6 +55,15 @@ interface ChartRootOwnProps {
     viewport?: Viewport;
     /** every commit's viewport (gesture steps included) */
     onViewportChange?: (viewport: Viewport, event: CommandEvent) => void;
+    /** controlled hidden series: shown and hidden by commands when they differ from the model's */
+    hiddenSeries?: readonly string[];
+    /** every commit that shows or hides a series */
+    onHiddenSeriesChange?: (
+        hiddenSeries: readonly string[],
+        event: CommandEvent,
+    ) => void;
+    /** controlled selection: set by `selection.set` when it differs from the model's */
+    selection?: readonly PointRef[];
     /** every commit's selection */
     onSelectionChange?: (
         selection: readonly PointRef[],
@@ -87,6 +97,38 @@ function applyViewport(model: ChartModel, viewport: Viewport) {
     }
 }
 
+/** The ids of the hidden series of a state. */
+function hiddenOf(state: ChartState): string[] {
+    return state.series
+        .filter((entry) => entry.hidden)
+        .map((entry) => entry.id);
+}
+
+/** Applies controlled hidden series: hide the listed ones, show the others. */
+function applyHidden(model: ChartModel, hidden: readonly string[]) {
+    for (const entry of model.get("chart-state").series) {
+        const wanted = hidden.includes(entry.id);
+        if (wanted !== entry.hidden) {
+            model.run(wanted ? "series.hide" : "series.show", {
+                seriesId: entry.id,
+            });
+        }
+    }
+}
+
+/** Applies a controlled selection when it differs from the model's. */
+function applySelection(model: ChartModel, selection: readonly PointRef[]) {
+    const current = model.get("selection");
+    const same =
+        current.length === selection.length &&
+        current.every(
+            (point, i) =>
+                point.seriesId === selection[i]?.seriesId &&
+                point.index === selection[i]?.index,
+        );
+    if (!same) model.run("selection.set", { points: [...selection] });
+}
+
 /**
  * `Chart.Root`: a chart. Creates the model (from `document`) and the engine, and gives them to
  * every part. A `div`, the positioning context of the plot and the tooltip.
@@ -102,6 +144,9 @@ export function ChartRoot(props: ChartRootProps): React.ReactElement {
         dir,
         viewport,
         onViewportChange,
+        hiddenSeries,
+        onHiddenSeriesChange,
+        selection,
         onSelectionChange,
         onCommit,
         children,
@@ -137,24 +182,47 @@ export function ChartRoot(props: ChartRootProps): React.ReactElement {
         });
     }, [engine, top, bottom, start, end, direction]);
 
+    // controlled values (semi-controlled: a gesture commits first, the app's next value wins)
     React.useLayoutEffect(() => {
         if (viewport) applyViewport(model, viewport);
     }, [model, viewport]);
+    React.useLayoutEffect(() => {
+        if (hiddenSeries) applyHidden(model, hiddenSeries);
+    }, [model, hiddenSeries]);
+    React.useLayoutEffect(() => {
+        if (selection) applySelection(model, selection);
+    }, [model, selection]);
 
     const callbacks = React.useRef({
         onViewportChange,
+        onHiddenSeriesChange,
         onSelectionChange,
         onCommit,
     });
-    callbacks.current = { onViewportChange, onSelectionChange, onCommit };
+    callbacks.current = {
+        onViewportChange,
+        onHiddenSeriesChange,
+        onSelectionChange,
+        onCommit,
+    };
     React.useEffect(
         () =>
             model.subscribe((event) => {
-                const { onViewportChange, onSelectionChange, onCommit } =
-                    callbacks.current;
+                const {
+                    onViewportChange,
+                    onHiddenSeriesChange,
+                    onSelectionChange,
+                    onCommit,
+                } = callbacks.current;
                 onCommit?.(event);
                 if (event.before.viewport !== event.after.viewport) {
                     onViewportChange?.(event.after.viewport, event);
+                }
+                if (event.before.series !== event.after.series) {
+                    const after = hiddenOf(event.after);
+                    if (hiddenOf(event.before).join() !== after.join()) {
+                        onHiddenSeriesChange?.(after, event);
+                    }
                 }
                 if (event.before.selection !== event.after.selection) {
                     onSelectionChange?.(event.after.selection, event);

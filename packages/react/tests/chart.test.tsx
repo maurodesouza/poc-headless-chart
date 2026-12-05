@@ -565,6 +565,94 @@ describe("the other parts", () => {
         );
     });
 
+    it("draws a point per drawn data point, none while downsampled", () => {
+        const into = { current: null as ChartContextValue | null };
+        const data = createData();
+        // 8 000 points on a 1 000 px plot: downsampled
+        const x = new Float64Array(8000).map((_, i) => i * 125);
+        data.set("a", { x, y: new Float64Array(8000).map((_, i) => i % 10) });
+        const { container } = render(
+            <Chart.Root document={LINES} data={data} host={fakeHost()}>
+                <Chart.Plot>
+                    <Chart.Series kind="line">
+                        {() => <Chart.Points />}
+                    </Chart.Series>
+                </Chart.Plot>
+                <Capture into={into} />
+            </Chart.Root>,
+        );
+        const pointsOf = (id: string) =>
+            container.querySelectorAll(
+                `circle[data-chart-part="point"][data-series-id="${id}"]`,
+            );
+        expect(pointsOf("a")).toHaveLength(0);
+        // b: 1 000 points, not downsampled: one circle each
+        expect(pointsOf("b")).toHaveLength(1000);
+        act(() => {
+            into.current?.model.run("viewport.zoom", {
+                axisId: "x",
+                domain: [10_000, 12_000],
+            });
+        });
+        const a = [...pointsOf("a")];
+        expect(a.length).toBeGreaterThan(5);
+        expect(a.length).toBeLessThan(25);
+        const first = a[0] as Element;
+        const index = Number(first.getAttribute("data-index"));
+        expect(index * 125).toBeLessThanOrEqual(10_000);
+        act(() => {
+            into.current?.model.run("selection.set", {
+                points: [{ seriesId: "a", index: index + 1 }],
+            });
+        });
+        expect(a[1]?.hasAttribute("data-selected")).toBe(true);
+        expect(first.hasAttribute("data-selected")).toBe(false);
+    });
+
+    it("applies controlled hidden series and selection, and reports their changes", () => {
+        const onHiddenSeriesChange = vi.fn();
+        const into = { current: null as ChartContextValue | null };
+        const data = createData();
+        const chart = (
+            hiddenSeries: readonly string[],
+            selection: { seriesId: string; index: number }[],
+        ) => (
+            <Chart.Root
+                document={LINES}
+                data={data}
+                host={fakeHost()}
+                hiddenSeries={hiddenSeries}
+                selection={selection}
+                onHiddenSeriesChange={onHiddenSeriesChange}
+            >
+                <Chart.Plot>
+                    <Chart.Series>{line}</Chart.Series>
+                </Chart.Plot>
+                <Capture into={into} />
+            </Chart.Root>
+        );
+        const { container, rerender } = render(
+            chart(["b"], [{ seriesId: "a", index: 2 }]),
+        );
+        expect(
+            container.querySelectorAll('[data-chart-part="series"]'),
+        ).toHaveLength(1);
+        expect(into.current?.model.get("selection")).toEqual([
+            { seriesId: "a", index: 2 },
+        ]);
+        // the first value is applied before any commit listener: no change to report
+        expect(onHiddenSeriesChange).not.toHaveBeenCalled();
+        rerender(chart([], []));
+        expect(
+            container.querySelectorAll('[data-chart-part="series"]'),
+        ).toHaveLength(2);
+        expect(into.current?.model.get("selection")).toEqual([]);
+        expect(onHiddenSeriesChange).toHaveBeenLastCalledWith(
+            [],
+            expect.anything(),
+        );
+    });
+
     it("holds no model subscription after unmount, StrictMode included", () => {
         const into = { current: null as ChartContextValue | null };
         const { unmount } = render(

@@ -36,6 +36,12 @@ export type {
     ChartPlotState,
 } from "./components/chart-plot.tsx";
 export type {
+    ChartPointDatum,
+    ChartPointProps,
+    ChartPointState,
+} from "./components/chart-point.tsx";
+export type { ChartPointsProps } from "./components/chart-points.tsx";
+export type {
     ChartRootProps,
     ChartRootState,
 } from "./components/chart-root.tsx";
