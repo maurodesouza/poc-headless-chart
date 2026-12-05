@@ -24,6 +24,7 @@ export default defineConfig({
                 "behaviour/**/*.test.ts",
                 "contract/**/*.test.ts",
                 "alignment/**/*.test.ts",
+                "a11y/**/*.test.ts",
             ],
             fullyParallel: true,
         },

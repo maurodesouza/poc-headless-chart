@@ -128,7 +128,50 @@ test.describe("the primitive contract", () => {
         expect(styles.filter((name) => !STRUCTURAL.includes(name))).toEqual([]);
     });
 
+    test("the keyboard parts: a focus indicator, a live region and a data table with no text of their own", async ({
+        page,
+    }) => {
+        await page.goto(`${PLAYGROUND}/contract-bare`);
+        const root = page
+            .getByTestId("contract-small")
+            .locator('[data-chart-part="root"]');
+        const plot = root.locator('[data-chart-part="plot"]');
+        await plot.focus();
+        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Enter");
+        await page.keyboard.press("+");
+        await expect(
+            root.locator('[data-chart-part="focus-indicator"]'),
+        ).toBeAttached();
+        const region = root.locator('[data-chart-part="live-region"]');
+        await expect(region).toHaveAttribute("aria-live", "polite");
+        // every announcement went through the app's formatter, which says nothing here
+        await expect(region).toHaveText("");
+        await expect(
+            root.locator('[data-chart-part="data-table-row"]'),
+        ).toHaveCount(12);
+
+        const unmarked = await root.evaluate((element) =>
+            [element, ...element.querySelectorAll("*")]
+                .filter((node) => !node.hasAttribute("data-chart-part"))
+                .map((node) => node.outerHTML.slice(0, 80)),
+        );
+        expect(unmarked).toEqual([]);
+        expect(await root.textContent()).toBe("");
+        await expect(
+            root.locator(
+                "[aria-label], [aria-labelledby], [aria-roledescription], [title], title, desc",
+            ),
+        ).toHaveCount(0);
+        await expect(root.locator("[class]")).toHaveCount(0);
+        const styles = await inlineStyles(root);
+        expect(styles.filter((name) => !STRUCTURAL.includes(name))).toEqual([]);
+    });
+
     for (const scenario of [
+        "a11y-line",
+        "a11y-scatter",
         "line-1m",
         "bars-composition",
         "custom-render",
