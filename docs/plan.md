@@ -99,5 +99,5 @@ Epic B's report weighs it.
 | --- | --- | --- |
 | #1 | foundation: monorepo, rules, plan, playground shell, datasets, perf harness, CI | done |
 | #2 | core math: scales, ticks, downsampling, geometry, hit-testing | done |
-| #3 | core model and engine: data store, model API, gestures, view | pending |
+| #3 | core model and engine: data store, model API, gestures, view | done |
 | #4 | React adapter (SVG), Q1 and Q6 scenarios, baseline, `docs/reports/svg.md` | pending |
