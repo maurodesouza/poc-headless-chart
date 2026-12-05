@@ -1,5 +1,6 @@
-// Q2 and Q7 (docs/plan.md): `scatter-300k` on the Fragiola canvas beside ECharts (large mode) and
-// uPlot (faceted mode), each interaction unthrottled and at 4× CPU; plus the core's hit-testing
+// Q2 and Q7 (docs/plan.md): `scatter-300k` on the Fragiola canvas (and, for Q7's "which renderer
+// when", its WebGL and worker painters) beside ECharts (large mode) and uPlot (faceted mode), each
+// interaction unthrottled and at 4× CPU; plus the core's hit-testing
 // per pointer move and the canvas' repaint after a theme switch. A report only:
 // docs/reports/data/scatter-300k.json, never a gate (AGENTS.md rule 8).
 import { test } from "@playwright/test";
@@ -19,6 +20,16 @@ test("perf: scatter-300k, Fragiola canvas beside ECharts and uPlot", async ({
     const runs = await compare(browser, page, {
         renderers: [
             { renderer: "fragiola-canvas", url, target: plotOf },
+            {
+                renderer: "fragiola-webgl",
+                url: `${url}?renderer=webgl`,
+                target: plotOf,
+            },
+            {
+                renderer: "fragiola-worker",
+                url: `${url}?renderer=worker`,
+                target: plotOf,
+            },
             {
                 renderer: "echarts",
                 url: `${BASELINE}/echarts/scatter-300k`,
