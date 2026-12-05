@@ -1,0 +1,29 @@
+{
+    "name": "poc-headless-chart",
+    "version": "0.0.0",
+    "private": true,
+    "license": "MIT",
+    "type": "module",
+    "packageManager": "pnpm@12.24.0",
+    "engines": {
+        "node": ">=24"
+    },
+    "scripts": {
+        "check": "biome check && pnpm check:layout",
+        "check:fix": "biome check --write",
+        "check:layout": "node scripts/check-layout.ts",
+        "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
+        "test": "vitest run",
+        "build": "pnpm -r --if-present build",
+        "bench": "node scripts/bench.ts",
+        "e2e": "pnpm --filter e2e e2e",
+        "perf": "pnpm --filter e2e perf",
+        "playground": "pnpm --filter playground dev"
+    },
+    "devDependencies": {
+        "@biomejs/biome": "2.6.9",
+        "@types/node": "26.6.11",
+        "typescript": "7.0.2",
+        "vitest": "5.1.2"
+    }
+}

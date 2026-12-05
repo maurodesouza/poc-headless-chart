@@ -1,0 +1,42 @@
+{
+    "date": "2026-12-05T14:13:46.187Z",
+    "machine": {
+        "cpu": "Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz",
+        "cores": 16,
+        "os": "linux 7.0.0-44-generic",
+        "node": "v26.13.0"
+    },
+    "method": "median of 15 runs after 3 warm-up runs (101 for ticks, 9 for the index build), in ms",
+    "results": {
+        "scale: create linear + time scale (×1000)": 0.212,
+        "ticks: linear, 10 ticks": 0.001,
+        "ticks: time, full range, UTC": 0.008,
+        "ticks: time, full range, America/New_York": 0.009,
+        "ticks: time, a 3-day zoom, America/New_York": 0.004,
+        "downsample min-max: 3 × 1 M, full range, 2000 buckets": 23.22,
+        "downsample LTTB: 3 × 1 M, full range, 4000 points": 16.77,
+        "downsample min-max: 3 × 1 M, 10% zoom, 2000 buckets": 2.888,
+        "downsample LTTB: 3 × 1 M, 10% zoom, 4000 points": 2.152,
+        "min-max block index: build, 3 × 1 M (once per series)": 10.75,
+        "downsample min-max with the block index: 3 × 1 M, full range": 3.73,
+        "downsample min-max with the block index: 3 × 1 M, 10% zoom": 3.081,
+        "path: project + linePath, 3 series (7815 + 7817 + 7801 points)": 3.335,
+        "frame core (zoom out): 3 × (indexed min-max + project + linePath), full range": 7.357,
+        "frame core (zoom): 3 × (min-max + project + linePath), 10% zoom": 5.762,
+        "hit: nearestByX on 1 M, 10 000 queries": 1.055,
+        "hit: spatial index build, 300 k points (first query)": 5.281,
+        "hit: 10 000 nearest queries, 300 k points, radius 8 px": 80.128
+    },
+    "downsampleComparison": {
+        "slicePoints": 20001,
+        "widthPx": 800,
+        "minMax": {
+            "points": 2836,
+            "envelopeErrorPx": 0
+        },
+        "lttb": {
+            "points": 1600,
+            "envelopeErrorPx": 1.756
+        }
+    }
+}

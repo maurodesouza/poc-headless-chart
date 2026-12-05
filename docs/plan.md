@@ -1,0 +1,103 @@
+# POC plan
+
+Decided on 2026-12-05 (Epics #5 and #10). Status at the end of this page.
+
+## The question
+
+Can a chart library for Fragiola (`@fragiola/charts`) be **headless**, handle **large data**, be
+**accessible** and expose its **interaction state through the Fragiola model API**, all at once?
+
+If yes, Fragiola can offer what Highcharts and AG Charts Enterprise sell, for free, in the shape
+of every other Fragiola library: a framework-free core, thin adapters, styling by the app.
+
+## Questions
+
+| # | Question | Epic |
+| --- | --- | --- |
+| Q1 | Does **downsampling + SVG** handle volume (1 M points × 3 series, continuous zoom and pan, rendered by the framework)? | A (#5) |
+| Q2 | Is a **headless canvas** usable (300 k scatter points styled from the theme's CSS custom properties, dark mode switch, hover and selection through the core's hit-testing)? | B (#10) |
+| Q3 | Does the **hybrid layering** hold (canvas marks under SVG/DOM axes, tooltip, crosshair, focus, aligned during zoom and at high DPR)? | B (#10) |
+| Q4 | Does **accessibility** really work (keyboard across series and points, screen reader announcements, also on the canvas chart)? | B (#10) |
+| Q5 | Is **interaction state through the model API** worth it (synced charts, URL state, undo, untrusted JSON driving the chart, data kept outside the model)? | B (#10) |
+| Q6 | Is the **headless API pleasant** (the same chart built with Tailwind classes and `data-*`, composed from parts)? | A (#5) |
+
+## Hypotheses
+
+1. **The core can compute everything but pixels.** Scales, ticks, downsampled geometry,
+   hit-testing and interaction state live in a framework-free core; SVG and canvas are two
+   renderers of the same view (AGENTS.md rule 1).
+2. **Downsampling makes SVG viable at volume.** Min-max per pixel keeps a line's visual envelope
+   with at most four points per pixel column, so a million points become a few thousand path
+   vertices, whatever the zoom.
+3. **The framework can render every frame.** A zoom frame re-renders a few long `path` strings
+   and the axes; React's commit fits the frame alongside the core's work.
+4. **Data outside the model.** Series values stay in typed arrays keyed by series id; the model
+   holds descriptors and interaction state as immutable JSON (Q5 weighs the cost).
+5. **The primitive contract fits a chart.** Every part can be styled through `className`,
+   `data-*` and children functions, with no reach into the engine and no cosmetic inline style.
+
+## Scenarios
+
+| scenario | where | question |
+| --- | --- | --- |
+| `line-1m` | playground; ECharts and uPlot in `baseline/` | Q1: 3 series × 1 M points on a time axis, wheel zoom, drag pan, crosshair and tooltip |
+| `line-1m-area` | playground | Q1: the same as areas |
+| `bars-composition` | playground | Q6: grouped and stacked bars from the small set, every part styled through Tailwind and `data-*`, dark theme switch |
+| `custom-render` | playground | Q6: the line chart re-composed (custom ticks, a `render` override on the tooltip, a dashed series by state) |
+| Epic B scenarios | playground | Q2–Q5 (planned in #10) |
+
+## Measurements
+
+Taken by `pnpm perf` (`e2e/src/perf/`) into `docs/reports/data/<scenario>.json`, on the
+maintainer's machine, each case **unthrottled** and with **4× CPU throttling** (CDP
+`Emulation.setCPUThrottlingRate`, a mid-range laptop proxy), repeated (`PERF_REPEATS`, default 3):
+
+- time to first render (navigation start to the chart's first paint);
+- frame time p50, p95 and max, and dropped frames at 60 Hz, during a 5 s continuous wheel zoom
+  and a 5 s drag pan (and a pointer sweep for hover);
+- long tasks (count and total);
+- JS heap (CDP `Performance.getMetrics`);
+- DOM and SVG node counts;
+- for the Fragiola renderer, the core's share of each chart frame (view: downsample + path)
+  against the whole render up to commit.
+
+`pnpm bench` reports the core's own costs (`docs/reports/data/core-bench.json`): scale creation,
+ticks, downsampling a full and a zoomed range, path building, index build, 10 000 hit queries.
+
+**These numbers are reports, never CI gates and never a reason to stop work.** Machines differ:
+a number only compares with another taken on the same machine in the same run, so the renderer
+is always measured beside its baselines.
+
+## Verdict rules
+
+The references below are used only for the reports' verdicts.
+
+- **Q1 yes** when all of these hold:
+  - `line-1m` keeps about 60 fps (p95 frame ≤ ~17 ms) unthrottled and about 30 fps (p95 ≤
+    ~33 ms) at 4× CPU during continuous zoom and pan;
+  - first render stays in the same order of magnitude as uPlot and ECharts on the same data.
+
+  The report separates the core's time from React's commit, so a "no" says which one failed.
+- **Q6 yes** when every scenario is styled only through `className`, `data-*` and children
+  functions, with no reach into `engine.adapter`, no DOM query and no cosmetic inline style, and
+  the awkward points listed are API changes, not architecture changes.
+- Q2–Q5: written by Epic B (#10).
+
+A "no" on Q1 or Q6 does not stop the POC: Epic A finishes and writes the verdict honestly, and
+Epic B's report weighs it.
+
+## Phases
+
+| Epic | content | status |
+| --- | --- | --- |
+| A (#5) | foundation; the core's math, model and engine; the React adapter with the SVG renderer; Q1 and Q6 (`docs/reports/svg.md`) | done: Q1 yes, Q6 yes |
+| B (#10) | canvas, hybrid layers, accessibility, synced charts and URL state; Q2–Q5; the final report | planned (after A) |
+
+## Status
+
+| Issue | content | status |
+| --- | --- | --- |
+| #1 | foundation: monorepo, rules, plan, playground shell, datasets, perf harness, CI | done |
+| #2 | core math: scales, ticks, downsampling, geometry, hit-testing | done |
+| #3 | core model and engine: data store, model API, gestures, view | done |
+| #4 | React adapter (SVG), Q1 and Q6 scenarios, baseline, `docs/reports/svg.md` | done |

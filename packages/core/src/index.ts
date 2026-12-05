@@ -1,0 +1,160 @@
+// @poc/chart: the renderer-agnostic, framework-free chart core (AGENTS.md rules 1 and 2).
+
+export { batch } from "./commands/batch.ts";
+export { brushClear, brushSet } from "./commands/brush.ts";
+export { COMMANDS } from "./commands/catalogue.ts";
+export type {
+    CommandEnvelope,
+    CommandError,
+    CommandErrorCode,
+    CommandMap,
+    CommandName,
+    CommandResult,
+    Empty,
+    PayloadOf,
+    ResultOf,
+    SelectionPayload,
+    SelectionResult,
+    ViewportResult,
+    ViewportZoomPayload,
+} from "./commands/command-types.ts";
+export type { CommandDefinition } from "./commands/define-command.ts";
+export { pointBlur, pointFocus } from "./commands/point.ts";
+export {
+    selectionAdd,
+    selectionClear,
+    selectionSet,
+} from "./commands/selection.ts";
+export { seriesHide, seriesShow, seriesToggle } from "./commands/series.ts";
+export {
+    viewportPan,
+    viewportReset,
+    viewportZoom,
+} from "./commands/viewport.ts";
+export {
+    type ChartData,
+    createChartData,
+    type SetOptions,
+    type StoredSeries,
+} from "./data/create-chart-data.ts";
+export { dataExtentOf } from "./data/data-extent-of.ts";
+export type { SeriesData } from "./data/series-data.ts";
+export { downsampleLttb } from "./downsample/downsample-lttb.ts";
+export { downsampleMinMax } from "./downsample/downsample-min-max.ts";
+export type {
+    Downsampled,
+    DownsampleOptions,
+} from "./downsample/downsampled.ts";
+export {
+    createMinMaxIndex,
+    MIN_MAX_BLOCK,
+    type MinMaxIndex,
+} from "./downsample/min-max-index.ts";
+export { lowerBound, visibleRange } from "./downsample/visible-range.ts";
+export {
+    type ChartEngine,
+    type ChartEngineOptions,
+    createChartEngine,
+    type EngineActionMap,
+    type EngineAdapter,
+    type EngineGetMap,
+    type EngineIsKey,
+} from "./engine/chart-engine.ts";
+export { type ChartHost, hostOf, type Size } from "./engine/chart-host.ts";
+export type {
+    AxisScale,
+    AxisView,
+    ChartView,
+    EngineChange,
+    Hover,
+    HoverTarget,
+    Insets,
+    PlotRect,
+    SeriesView,
+    Tick,
+    ViewStats,
+} from "./engine/engine-types.ts";
+export { areaPath } from "./geometry/area-path.ts";
+export {
+    type BarRect,
+    type BarRectsOptions,
+    type BarSeries,
+    barRects,
+} from "./geometry/bar-rects.ts";
+export { type Direction, inlineRange } from "./geometry/inline-range.ts";
+export { linePath } from "./geometry/line-path.ts";
+export { type PixelMap, projectPoints } from "./geometry/project-points.ts";
+export {
+    createSpatialIndex,
+    type IndexedSeries,
+    type SpatialIndex,
+    type SpatialIndexOptions,
+} from "./hit/create-spatial-index.ts";
+export type { Hit } from "./hit/hit.ts";
+export { nearestByX } from "./hit/nearest-by-x.ts";
+export type {
+    ChartGetKey,
+    ChartGetMap,
+    ChartIsKey,
+    ChartIsMap,
+    CommandInfo,
+} from "./model/chart-queries.ts";
+export type {
+    AxisDescriptor,
+    Brush,
+    ChartDocument,
+    ChartState,
+    PointRef,
+    ScaleKind,
+    SeriesDescriptor,
+    SeriesKind,
+    Viewport,
+} from "./model/chart-types.ts";
+export {
+    type ChartModel,
+    type ChartModelOptions,
+    type CommandContext,
+    type CommandEvent,
+    createChartModel,
+    type Middleware,
+    type RunOptions,
+    veto,
+} from "./model/create-chart-model.ts";
+export { ChartValidationError, validateChart } from "./model/validate-chart.ts";
+export {
+    type BandScale,
+    type BandScaleOptions,
+    createBandScale,
+} from "./scale/create-band-scale.ts";
+export {
+    createLinearScale,
+    type LinearScale,
+    type LinearScaleOptions,
+    niceLinearDomain,
+} from "./scale/create-linear-scale.ts";
+export {
+    createTimeScale,
+    type TimeScale,
+    type TimeScaleOptions,
+} from "./scale/create-time-scale.ts";
+export type { Range } from "./scale/range.ts";
+export {
+    brushSchema,
+    chartSchema,
+    pointRefSchema,
+    rangeSchema,
+    viewportSchema,
+} from "./schema/chart-schema.ts";
+export type { FromSchema } from "./schema/from-schema.ts";
+export type { JsonSchema, ValidationIssue } from "./schema/json-schema.ts";
+export { validateSchema } from "./schema/validate-schema.ts";
+export { linearTickStep, linearTicks } from "./tick/linear-ticks.ts";
+export {
+    type TimeInterval,
+    type TimeTicks,
+    type TimeUnit,
+    timeIntervalBounds,
+    timeTickInterval,
+    timeTicks,
+} from "./tick/time-ticks.ts";
+export { LOCAL_TIME_ZONE } from "./time-zone/resolve-time-zone.ts";

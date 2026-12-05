@@ -1,0 +1,19 @@
+{
+    "name": "baseline",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite --port 5320",
+        "build": "vite build",
+        "preview": "vite preview",
+        "typecheck": "tsc -p tsconfig.json"
+    },
+    "devDependencies": {
+        "@poc/datasets": "workspace:*",
+        "echarts": "6.1.0",
+        "typescript": "7.0.2",
+        "uplot": "1.6.32",
+        "vite": "8.3.8"
+    }
+}

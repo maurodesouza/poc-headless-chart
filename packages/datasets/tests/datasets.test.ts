@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { categorySeries } from "../src/categories/category-series.ts";
+import { clusteredScatter } from "../src/scatter/clustered-scatter.ts";
+import { randomWalk } from "../src/series/random-walk.ts";
+
+describe("the dataset generator", () => {
+    it("returns identical arrays for the same seed, and different ones for another", () => {
+        const a = randomWalk({ points: 10_000, series: 3, seed: 7 });
+        const b = randomWalk({ points: 10_000, series: 3, seed: 7 });
+        const c = randomWalk({ points: 10_000, series: 3, seed: 8 });
+        for (let s = 0; s < 3; s++) {
+            expect(a[s]?.y).toEqual(b[s]?.y);
+            expect(a[s]?.x).toEqual(b[s]?.x);
+            expect(a[s]?.y).not.toEqual(c[s]?.y);
+        }
+        expect(
+            clusteredScatter({ points: 5000, clusters: 6, seed: 1 }),
+        ).toEqual(clusteredScatter({ points: 5000, clusters: 6, seed: 1 }));
+        expect(categorySeries({ categories: 12, series: 3, seed: 2 })).toEqual(
+            categorySeries({ categories: 12, series: 3, seed: 2 }),
+        );
+    });
+
+    it("builds 1 M points × 3 series as typed arrays, x sorted and shared", () => {
+        const series = randomWalk({ points: 1_000_000, series: 3, seed: 1 });
+        expect(series).toHaveLength(3);
+        for (const { x, y } of series) {
+            expect(x).toBeInstanceOf(Float64Array);
+            expect(y).toBeInstanceOf(Float64Array);
+            expect(x.length).toBe(1_000_000);
+            expect(y.length).toBe(1_000_000);
+            expect(Number.isFinite(y[999_999])).toBe(true);
+        }
+        expect(series[0]?.x).toBe(series[1]?.x);
+        const x = series[0]?.x ?? new Float64Array();
+        for (let i = 1; i < x.length; i += 997) {
+            expect(x[i]).toBeGreaterThan(x[i - 1] ?? Number.POSITIVE_INFINITY);
+        }
+    });
+
+    it("builds 300 k scatter points with a category each", () => {
+        const scatter = clusteredScatter({
+            points: 300_000,
+            clusters: 8,
+            seed: 3,
+        });
+        expect(scatter.x.length).toBe(300_000);
+        expect(scatter.category).toBeInstanceOf(Uint8Array);
+        expect(Math.max(...scatter.category.subarray(0, 10_000))).toBeLessThan(
+            8,
+        );
+    });
+
+    it("builds the small set: 12 categories × 3 series", () => {
+        const set = categorySeries({ categories: 12, series: 3, seed: 4 });
+        expect(set.categories).toHaveLength(12);
+        expect(new Set(set.categories).size).toBe(12);
+        expect(set.values).toHaveLength(3);
+        expect(set.values[0]?.length).toBe(12);
+    });
+});

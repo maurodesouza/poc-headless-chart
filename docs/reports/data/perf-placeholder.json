@@ -1,0 +1,129 @@
+{
+    "scenario": "perf-placeholder",
+    "date": "2026-12-05T13:33:04.115Z",
+    "machine": {
+        "cpu": "Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz",
+        "cores": 16,
+        "memoryGb": 30,
+        "os": "linux 7.0.0-44-generic",
+        "node": "v26.13.0",
+        "browser": "chromium 159.0.8154.6"
+    },
+    "repeats": 3,
+    "runs": [
+        {
+            "renderer": "placeholder",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 2000,
+            "firstRenderMs": 344,
+            "frames": 127,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 4.41,
+            "domNodes": 20,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "placeholder",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 2000,
+            "firstRenderMs": 316.3,
+            "frames": 127,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 6.31,
+            "domNodes": 20,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "placeholder",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 2000,
+            "firstRenderMs": 319.5,
+            "frames": 127,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 8.16,
+            "domNodes": 20,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "placeholder",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 2000,
+            "firstRenderMs": 349.1,
+            "frames": 127,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 11.3,
+            "domNodes": 20,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "placeholder",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 2000,
+            "firstRenderMs": 342.4,
+            "frames": 126,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 11.89,
+            "domNodes": 20,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "placeholder",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 2000,
+            "firstRenderMs": 343.7,
+            "frames": 126,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 15.04,
+            "domNodes": 20,
+            "svgNodes": 0
+        }
+    ]
+}
