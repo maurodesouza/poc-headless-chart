@@ -296,6 +296,7 @@ function rasterScatter(
     scaleX: number,
     scaleY: number,
     opacityOf: (seriesId: string) => number,
+    imageOf: (width: number, height: number) => ImageData | undefined,
 ): ReadonlySet<string> {
     const candidates = view.series.filter((series) => {
         const own = tokens.series[series.seriesId];
@@ -312,7 +313,7 @@ function rasterScatter(
     const width = Math.round((plot.x + plot.width) * scaleX) - x;
     const height = Math.round((plot.y + plot.height) * scaleY) - y;
     if (width <= 0 || height <= 0) return NOTHING_RASTERED;
-    const image = context.createImageData?.(width, height);
+    const image = imageOf(width, height);
     if (!image?.data) return NOTHING_RASTERED;
     const region: RasterRegion = { x, y, width, height, pixels: image.data };
     for (const series of candidates) {
@@ -370,6 +371,21 @@ export function createCanvasPainter(
     };
     let tokens: ChartTokens | undefined;
     let tokenIds = "";
+    // the raster buffer, kept while the plot's size holds: a gesture paints every frame, and a
+    // new buffer per frame (a megabyte or more) is garbage the collector pays for mid-gesture
+    let image: ImageData | undefined;
+    const imageOf = (
+        context: CanvasRenderingContext2D,
+        width: number,
+        height: number,
+    ) => {
+        if (image && image.width === width && image.height === height) {
+            image.data.fill(0);
+            return image;
+        }
+        image = context.createImageData?.(width, height);
+        return image;
+    };
     let painted: readonly unknown[] = [];
     let force = 0;
     let stats: PaintStats = {
@@ -452,6 +468,7 @@ export function createCanvasPainter(
                       store.scaleX,
                       store.scaleY,
                       opacityOf,
+                      (width, height) => imageOf(context, width, height),
                   )
                 : NOTHING_RASTERED;
         for (const series of view.series) {
