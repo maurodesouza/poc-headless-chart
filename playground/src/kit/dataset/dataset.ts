@@ -1,6 +1,10 @@
 // The scenarios' data stores, built once per page: 3 random walks of 1 M points (the Q1 volume),
 // and the small categorical set of the bar charts.
-import { type ChartData, createChartData } from "@poc/chart-react";
+import {
+    type ChartData,
+    type ChartDocument,
+    createChartData,
+} from "@poc/chart-react";
 import { categorySeries, clusteredScatter, randomWalk } from "@poc/datasets";
 
 /** 1 M points per series, one a minute from 2025-01-01 (about 694 days). */
@@ -67,6 +71,18 @@ export const dataset = {
         return walks;
     },
     dayIds: ["day-1", "day-2"] as const,
+    /** the document of the daily series: a UTC time axis and a value axis */
+    daysDocument: {
+        version: 1,
+        axes: [
+            { id: "time", dimension: "x", scale: "time", timeZone: "UTC" },
+            { id: "value", dimension: "y", scale: "linear", nice: true },
+        ],
+        series: [
+            { id: "day-1", kind: "line", xAxisId: "time", yAxisId: "value" },
+            { id: "day-2", kind: "line", xAxisId: "time", yAxisId: "value" },
+        ],
+    } satisfies ChartDocument as ChartDocument,
     /** two series of one value a day through 2025 (a fresh store per call) */
     days: (): ChartData => {
         const data = createChartData();

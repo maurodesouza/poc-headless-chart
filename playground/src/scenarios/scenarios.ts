@@ -69,6 +69,42 @@ export const SCENARIOS: readonly Scenario[] = [
         load: () => import("./a11y-scatter/a11y-scatter.tsx"),
     },
     {
+        id: "synced-charts",
+        title: "Three synced charts",
+        question: "Q5",
+        load: () => import("./synced-charts/synced-charts.tsx"),
+    },
+    {
+        id: "url-state",
+        title: "Interaction state in the URL",
+        question: "Q5",
+        load: () => import("./url-state/url-state.tsx"),
+    },
+    {
+        id: "undo",
+        title: "Undo and redo",
+        question: "Q5",
+        load: () => import("./undo/undo.tsx"),
+    },
+    {
+        id: "ai-driven",
+        title: "Driven by tool calls",
+        question: "Q5",
+        load: () => import("./ai-driven/ai-driven.tsx"),
+    },
+    {
+        id: "cross-filter",
+        title: "A brush filtering a table and bars",
+        question: "Q5",
+        load: () => import("./cross-filter/cross-filter.tsx"),
+    },
+    {
+        id: "live-feed",
+        title: "A live feed, 1 M points",
+        question: "Q5",
+        load: () => import("./live-feed/live-feed.tsx"),
+    },
+    {
         id: "contract-bare",
         title: "Contract: bare parts",
         hidden: true,

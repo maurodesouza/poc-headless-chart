@@ -21,11 +21,12 @@ export function FrameProbe(props: {
     useEffect(() => {
         probe.expose({
             engine,
+            model,
             get painter() {
                 return painter?.current ?? null;
             },
         });
-    }, [engine, painter]);
+    }, [engine, model, painter]);
 
     useEffect(
         () =>

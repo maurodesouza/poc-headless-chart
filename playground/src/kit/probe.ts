@@ -1,4 +1,4 @@
-import type { ChartEngine } from "@poc/chart-react";
+import type { ChartEngine, ChartModel } from "@poc/chart-react";
 import type { CanvasPainter } from "@poc/chart-react/canvas";
 
 // What the performance harness (e2e/src/perf) reads from a page: the first render's time, and
@@ -18,6 +18,7 @@ export interface FrameSample {
 /** What a scenario hands the harness for in-page measurements (hit-testing, theme repaint). */
 export interface ExposedChart {
     readonly engine: ChartEngine;
+    readonly model?: ChartModel;
     readonly painter?: CanvasPainter | null;
 }
 
