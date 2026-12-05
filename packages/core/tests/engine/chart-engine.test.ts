@@ -320,6 +320,16 @@ describe("gestures to commands", () => {
         );
         element.dispatchEvent(input("pointerup", other));
         expect(model.get("selection")).toHaveLength(2);
+        // a Shift press that does not move adds too (a Shift drag brushes)
+        const third = {
+            clientX: xScale.map(700_000),
+            clientY: yScale.map(700),
+        };
+        element.dispatchEvent(
+            input("pointerdown", { ...third, shiftKey: true }),
+        );
+        element.dispatchEvent(input("pointerup", third));
+        expect(model.get("selection")).toHaveLength(3);
         element.dispatchEvent(input("pointerdown", { clientX: 5, clientY: 5 }));
         element.dispatchEvent(input("pointerup", { clientX: 5, clientY: 5 }));
         expect(model.get("selection")).toEqual([]);

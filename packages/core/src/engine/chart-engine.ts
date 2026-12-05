@@ -335,7 +335,8 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 mode: event.shiftKey ? "brush" : "pan",
                 startX: at.x,
                 startValue: axis ? valueAt(axis, at.x) : Number.NaN,
-                additive: event.ctrlKey || event.metaKey,
+                // a Shift press that does not move adds, as Ctrl and Cmd do
+                additive: event.ctrlKey || event.metaKey || event.shiftKey,
                 lastX: at.x,
                 x: at.x,
                 moved: false,
