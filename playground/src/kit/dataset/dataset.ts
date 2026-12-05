@@ -10,6 +10,10 @@ const WALK_POINTS = 1_000_000;
 const SCATTER_POINTS = 300_000;
 const CLUSTERS = 6;
 
+/** A year of days, for the keyboard scenario. */
+const DAYS = 365;
+const DAY_MS = 86_400_000;
+
 let walks: ChartData | undefined;
 let scatter: ChartData | undefined;
 
@@ -61,6 +65,21 @@ export const dataset = {
     walks: (): ChartData => {
         walks ??= buildWalks();
         return walks;
+    },
+    dayIds: ["day-1", "day-2"] as const,
+    /** two series of one value a day through 2025 (a fresh store per call) */
+    days: (): ChartData => {
+        const data = createChartData();
+        randomWalk({
+            points: DAYS,
+            series: 2,
+            seed: 5,
+            start: Date.UTC(2025, 0, 1),
+            step: DAY_MS,
+        }).forEach((series, index) => {
+            data.set(`day-${index + 1}`, series);
+        });
+        return data;
     },
     scatterPoints: SCATTER_POINTS,
     clusterIds: Array.from(

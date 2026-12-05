@@ -57,6 +57,18 @@ export const SCENARIOS: readonly Scenario[] = [
         load: () => import("./hybrid-alignment/hybrid-alignment.tsx"),
     },
     {
+        id: "a11y-line",
+        title: "Keyboard and screen readers, SVG",
+        question: "Q4",
+        load: () => import("./a11y-line/a11y-line.tsx"),
+    },
+    {
+        id: "a11y-scatter",
+        title: "Keyboard and screen readers, canvas",
+        question: "Q4",
+        load: () => import("./a11y-scatter/a11y-scatter.tsx"),
+    },
+    {
         id: "contract-bare",
         title: "Contract: bare parts",
         hidden: true,

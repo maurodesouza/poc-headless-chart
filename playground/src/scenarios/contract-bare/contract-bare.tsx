@@ -67,6 +67,10 @@ const drawSmall = (series: SeriesView) =>
         </>
     );
 
+// the app's text is what a live region and a data table hold: here, none
+const silent = () => "";
+const noCells = () => null;
+
 export default function ContractBare() {
     return (
         <>
@@ -109,7 +113,12 @@ export default function ContractBare() {
                         </Chart.Series>
                         <Chart.SelectedPoints />
                         <Chart.Crosshair />
+                        <Chart.FocusIndicator />
                     </Chart.Plot>
+                    <Chart.LiveRegion format={silent} />
+                    <Chart.DataTable seriesId="product-2" rowHeight={20}>
+                        {noCells}
+                    </Chart.DataTable>
                 </Chart.Root>
             </div>
         </>

@@ -11,6 +11,8 @@ import {
     type Tick,
 } from "@poc/chart-react";
 import { useMemo } from "react";
+import { announce } from "../../kit/announce/announce.ts";
+import { DataTablePanel } from "../../kit/data-table-panel.tsx";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
 import { FrameProbe } from "../../kit/frame-probe.tsx";
@@ -26,6 +28,14 @@ const COLORS: Record<string, string> = {
     "walk-2": "text-series-2",
     "walk-3": "text-series-3",
 };
+
+const nameOf = (seriesId: string) => NAMES[seriesId] ?? seriesId;
+
+const formatAnnouncement = announce.formatter({
+    seriesName: nameOf,
+    x: format.instant,
+    y: format.number,
+});
 
 const INSETS = { top: 40, bottom: 28, start: 56, end: 16 };
 
@@ -110,7 +120,7 @@ export function LineChart1m(props: { kind: "line" | "area" }) {
             <p className="text-sm text-muted">
                 {dataset.walkPoints.toLocaleString("en")} points × 3 series.
                 Wheel to zoom, drag to pan, shift-drag to brush, double-click to
-                reset.
+                reset. Tab to the chart for the keyboard.
             </p>
             <Chart.Root
                 document={document}
@@ -119,7 +129,11 @@ export function LineChart1m(props: { kind: "line" | "area" }) {
                 data-testid="chart"
                 className="h-[420px] w-full select-none rounded-lg border border-line bg-base"
             >
-                <Chart.Plot className="cursor-crosshair data-panning:cursor-grabbing">
+                <Chart.Plot
+                    aria-label="Three random walks, one value a minute"
+                    aria-roledescription="line chart"
+                    className="cursor-crosshair outline-none data-focus-visible:outline-2 data-focus-visible:outline-ring data-panning:cursor-grabbing"
+                >
                     <Chart.Gridlines
                         axisId="value"
                         lineClassName="stroke-line"
@@ -134,6 +148,7 @@ export function LineChart1m(props: { kind: "line" | "area" }) {
                         <Chart.CrosshairLine className="stroke-muted [stroke-dasharray:3_3]" />
                         <Chart.CrosshairMarker className="fill-base stroke-contrast stroke-2" />
                     </Chart.Crosshair>
+                    <Chart.FocusIndicator className="fill-none stroke-contrast stroke-2" />
                 </Chart.Plot>
                 <Chart.Tooltip
                     data-testid="tooltip"
@@ -150,8 +165,21 @@ export function LineChart1m(props: { kind: "line" | "area" }) {
                 <Chart.Legend className="absolute end-4 top-2 flex gap-1 rounded-md bg-base/80">
                     {legendItem}
                 </Chart.Legend>
+                <Chart.LiveRegion
+                    className="sr-only"
+                    format={formatAnnouncement}
+                />
                 <FrameProbe />
             </Chart.Root>
+            <DataTablePanel
+                data={data}
+                seriesIds={dataset.walkIds}
+                seriesName={nameOf}
+                xLabel="Time"
+                yLabel="Value"
+                x={format.instant}
+                y={format.number}
+            />
         </div>
     );
 }

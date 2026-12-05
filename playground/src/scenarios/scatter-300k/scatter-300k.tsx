@@ -12,6 +12,7 @@ import {
 } from "@poc/chart-react";
 import { type CanvasPainter, ChartCanvas } from "@poc/chart-react/canvas";
 import { useRef } from "react";
+import { announce } from "../../kit/announce/announce.ts";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
 import { FrameProbe } from "../../kit/frame-probe.tsx";
@@ -29,6 +30,12 @@ const nameOf = (seriesId: string) =>
     NAMES[Number(seriesId.split("-")[1]) - 1] ?? seriesId;
 const colorOf = (seriesId: string) =>
     COLORS[Number(seriesId.split("-")[1]) - 1] ?? "";
+
+const formatAnnouncement = announce.formatter({
+    seriesName: nameOf,
+    x: format.number,
+    y: format.number,
+});
 
 const INSETS = { top: 40, bottom: 28, start: 48, end: 16 };
 
@@ -125,7 +132,7 @@ export default function Scatter300k() {
                 {dataset.scatterPoints.toLocaleString("en")} points in six
                 clusters, drawn on a canvas. Wheel to zoom, drag to pan,
                 shift-drag to brush, click to select (shift-click adds),
-                double-click to reset.
+                double-click to reset. Tab to the chart for the keyboard.
             </p>
             <Chart.Root
                 document={DOCUMENT}
@@ -139,7 +146,11 @@ export default function Scatter300k() {
                     <Chart.Gridlines axisId="x" lineClassName="stroke-line" />
                 </Chart.Layer>
                 <ChartCanvas className={CANVAS_TOKENS} painterRef={painter} />
-                <Chart.Plot className="cursor-crosshair data-panning:cursor-grabbing">
+                <Chart.Plot
+                    aria-label="Six clusters of points"
+                    aria-roledescription="scatter plot"
+                    className="cursor-crosshair outline-none data-focus-visible:outline-2 data-focus-visible:outline-ring data-panning:cursor-grabbing"
+                >
                     <Chart.Brush className="fill-accent/10 stroke-accent" />
                     <Chart.Axis axisId="x">{xTick}</Chart.Axis>
                     <Chart.Axis axisId="y">{yTick}</Chart.Axis>
@@ -150,6 +161,10 @@ export default function Scatter300k() {
                             className="fill-none stroke-contrast stroke-2"
                         />
                     </Chart.Crosshair>
+                    <Chart.FocusIndicator
+                        r={6}
+                        className="fill-none stroke-contrast stroke-2"
+                    />
                 </Chart.Plot>
                 <Chart.Tooltip
                     data-testid="tooltip"
@@ -166,6 +181,10 @@ export default function Scatter300k() {
                 <Chart.Legend className="absolute end-4 top-2 flex gap-1 rounded-md bg-base/80">
                     {legendItem}
                 </Chart.Legend>
+                <Chart.LiveRegion
+                    className="sr-only"
+                    format={formatAnnouncement}
+                />
                 <FrameProbe painter={painter} />
             </Chart.Root>
         </div>
