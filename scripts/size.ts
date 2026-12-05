@@ -58,6 +58,24 @@ const SUBJECTS: readonly Subject[] = [
         dir: baseline,
     },
     {
+        name: "@poc/chart/webgl",
+        what: "the WebGL entry alone (opt-in)",
+        source: `import * as webgl from ${core("core/src/webgl.ts")}; globalThis.keep = webgl;`,
+        dir: baseline,
+    },
+    {
+        name: "@poc/chart/worker",
+        what: "the worker entry alone (opt-in): the page side and the worker side",
+        source: `import * as worker from ${core("core/src/worker.ts")}; globalThis.keep = worker;`,
+        dir: baseline,
+    },
+    {
+        name: "@poc/chart/worker (worker side)",
+        what: "what the worker script ships: `serveWorkerPainter`",
+        source: `import { serveWorkerPainter } from ${core("core/src/worker.ts")}; globalThis.keep = serveWorkerPainter;`,
+        dir: baseline,
+    },
+    {
         name: "@poc/chart-react",
         what: "the React adapter with the core it re-exports",
         source: `import * as chart from ${core("react/src/index.ts")}; globalThis.keep = chart;`,
@@ -67,6 +85,18 @@ const SUBJECTS: readonly Subject[] = [
         name: "@poc/chart-react + canvas",
         what: "the React adapter and its canvas entry",
         source: `import * as chart from ${core("react/src/index.ts")}; import * as canvas from ${core("react/src/canvas.ts")}; globalThis.keep = { chart, canvas };`,
+        dir: join(root, "packages", "react"),
+    },
+    {
+        name: "@poc/chart-react + webgl",
+        what: "the React adapter and its WebGL entry",
+        source: `import * as chart from ${core("react/src/index.ts")}; import * as webgl from ${core("react/src/webgl.ts")}; globalThis.keep = { chart, webgl };`,
+        dir: join(root, "packages", "react"),
+    },
+    {
+        name: "@poc/chart-react + worker",
+        what: "the React adapter and its worker entry (page side)",
+        source: `import * as chart from ${core("react/src/index.ts")}; import * as worker from ${core("react/src/worker.ts")}; globalThis.keep = { chart, worker };`,
         dir: join(root, "packages", "react"),
     },
     {
@@ -85,6 +115,24 @@ const SUBJECTS: readonly Subject[] = [
             import { CanvasRenderer } from "echarts/renderers";
             echarts.use([LineChart, ScatterChart, GridComponent, TooltipComponent, DataZoomComponent, DatasetComponent, CanvasRenderer]);
             globalThis.keep = echarts;`,
+        dir: baseline,
+    },
+    {
+        name: "echarts + echarts-gl (scatterGL)",
+        what: "echarts/core with scatterGL from echarts-gl/charts, grid, tooltip, data zoom, canvas renderer",
+        source: `
+            import * as echarts from "echarts/core";
+            import { ScatterGLChart } from "echarts-gl/charts";
+            import { GridComponent, TooltipComponent, DataZoomComponent } from "echarts/components";
+            import { CanvasRenderer } from "echarts/renderers";
+            echarts.use([ScatterGLChart, GridComponent, TooltipComponent, DataZoomComponent, CanvasRenderer]);
+            globalThis.keep = echarts;`,
+        dir: baseline,
+    },
+    {
+        name: "echarts-gl (full)",
+        what: '`import "echarts-gl"` on top of `import * as echarts from "echarts"`',
+        source: `import * as echarts from "echarts"; import "echarts-gl"; globalThis.keep = echarts;`,
         dir: baseline,
     },
     {
@@ -170,6 +218,7 @@ async function main() {
         bundler: `vite ${versionOf("vite")} (library build, ES module, minified; react and react-dom external), gzip level 9`,
         versions: {
             echarts: versionOf("echarts"),
+            "echarts-gl": versionOf("echarts-gl"),
             uplot: versionOf("uplot"),
             recharts: versionOf("recharts"),
         },
