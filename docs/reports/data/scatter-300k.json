@@ -1,0 +1,1315 @@
+{
+    "scenario": "scatter-300k",
+    "date": "2026-12-05T15:16:20.635Z",
+    "machine": {
+        "cpu": "Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz",
+        "cores": 16,
+        "memoryGb": 30,
+        "os": "linux 7.0.0-44-generic",
+        "node": "v26.13.0",
+        "browser": "chromium 159.0.8154.6"
+    },
+    "repeats": 3,
+    "runs": [
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 421.2,
+            "frames": 296,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 33.3,
+                "max": 33.4
+            },
+            "droppedFrames": 19,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 4.88,
+            "domNodes": 171,
+            "svgNodes": 88,
+            "chartFrames": {
+                "count": 56,
+                "coreMs": {
+                    "p50": 2,
+                    "p95": 7.1,
+                    "max": 7.3
+                },
+                "paintMs": {
+                    "p50": 6.5,
+                    "p95": 27.6,
+                    "max": 28.1
+                },
+                "totalMs": {
+                    "p50": 17.8,
+                    "p95": 46.8,
+                    "max": 48
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 343,
+            "frames": 300,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 33.4
+            },
+            "droppedFrames": 12,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 9.04,
+            "domNodes": 171,
+            "svgNodes": 88,
+            "chartFrames": {
+                "count": 61,
+                "coreMs": {
+                    "p50": 1.4,
+                    "p95": 7,
+                    "max": 9.7
+                },
+                "paintMs": {
+                    "p50": 4.8,
+                    "p95": 24.1,
+                    "max": 27.7
+                },
+                "totalMs": {
+                    "p50": 11.5,
+                    "p95": 43.2,
+                    "max": 46.3
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 344.6,
+            "frames": 293,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 33.3,
+                "max": 49.9
+            },
+            "droppedFrames": 22,
+            "longTasks": 2,
+            "longTaskMs": 102,
+            "heapMb": 6.6,
+            "domNodes": 171,
+            "svgNodes": 88,
+            "chartFrames": {
+                "count": 57,
+                "coreMs": {
+                    "p50": 1.8,
+                    "p95": 7.5,
+                    "max": 8.3
+                },
+                "paintMs": {
+                    "p50": 5.4,
+                    "p95": 27.3,
+                    "max": 31.2
+                },
+                "totalMs": {
+                    "p50": 14.3,
+                    "p95": 46.1,
+                    "max": 50.1
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 346.3,
+            "frames": 306,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 33.4
+            },
+            "droppedFrames": 3,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 7.69,
+            "domNodes": 147,
+            "svgNodes": 64,
+            "chartFrames": {
+                "count": 136,
+                "coreMs": {
+                    "p50": 1.4,
+                    "p95": 3.7,
+                    "max": 6.9
+                },
+                "paintMs": {
+                    "p50": 4.2,
+                    "p95": 11.3,
+                    "max": 22.4
+                },
+                "totalMs": {
+                    "p50": 5.9,
+                    "p95": 15.7,
+                    "max": 28.8
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 381.4,
+            "frames": 311,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 8.55,
+            "domNodes": 147,
+            "svgNodes": 64,
+            "chartFrames": {
+                "count": 140,
+                "coreMs": {
+                    "p50": 1.3,
+                    "p95": 3,
+                    "max": 6.8
+                },
+                "paintMs": {
+                    "p50": 4.2,
+                    "p95": 8.7,
+                    "max": 18.5
+                },
+                "totalMs": {
+                    "p50": 5.9,
+                    "p95": 13.1,
+                    "max": 26.1
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 339.4,
+            "frames": 308,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 12.26,
+            "domNodes": 147,
+            "svgNodes": 64,
+            "chartFrames": {
+                "count": 139,
+                "coreMs": {
+                    "p50": 1.4,
+                    "p95": 2.4,
+                    "max": 5.3
+                },
+                "paintMs": {
+                    "p50": 4.1,
+                    "p95": 6.5,
+                    "max": 12.5
+                },
+                "totalMs": {
+                    "p50": 5.8,
+                    "p95": 10,
+                    "max": 16.7
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 339.3,
+            "frames": 308,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 21.45,
+            "domNodes": 166,
+            "svgNodes": 86
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 354.4,
+            "frames": 304,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 33.4
+            },
+            "droppedFrames": 3,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 19.96,
+            "domNodes": 166,
+            "svgNodes": 86
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 379.9,
+            "frames": 306,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 50
+            },
+            "droppedFrames": 2,
+            "longTasks": 1,
+            "longTaskMs": 55,
+            "heapMb": 26.92,
+            "domNodes": 166,
+            "svgNodes": 86
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 387.7,
+            "frames": 309,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 33.4
+            },
+            "droppedFrames": 9,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 28.39,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 346.7,
+            "frames": 305,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 33.4
+            },
+            "droppedFrames": 11,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 29.36,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 333.5,
+            "frames": 306,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 33.3
+            },
+            "droppedFrames": 7,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 48.27,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 338.3,
+            "frames": 283,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 33.3,
+                "max": 66.7
+            },
+            "droppedFrames": 34,
+            "longTasks": 4,
+            "longTaskMs": 214,
+            "heapMb": 44.11,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 306.8,
+            "frames": 306,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 33.4
+            },
+            "droppedFrames": 9,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 26.63,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 368.4,
+            "frames": 311,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 33.3
+            },
+            "droppedFrames": 2,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 33.04,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 303.8,
+            "frames": 307,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 50.77,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 316,
+            "frames": 306,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 50
+            },
+            "droppedFrames": 2,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 33.6,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 356.8,
+            "frames": 307,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 33.3
+            },
+            "droppedFrames": 1,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 35.36,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 669.2,
+            "frames": 49,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 616.7,
+                "max": 650
+            },
+            "droppedFrames": 286,
+            "longTasks": 8,
+            "longTaskMs": 4946,
+            "heapMb": 22.96,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 665,
+            "frames": 49,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 600,
+                "max": 616.7
+            },
+            "droppedFrames": 277,
+            "longTasks": 8,
+            "longTaskMs": 4820,
+            "heapMb": 23.62,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 669,
+            "frames": 44,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 650,
+                "max": 749.9
+            },
+            "droppedFrames": 267,
+            "longTasks": 7,
+            "longTaskMs": 4616,
+            "heapMb": 24.47,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 759.5,
+            "frames": 49,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 533.2,
+                "max": 666.6
+            },
+            "droppedFrames": 297,
+            "longTasks": 11,
+            "longTaskMs": 5250,
+            "heapMb": 29.34,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 831.4,
+            "frames": 48,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 483.3,
+                "max": 483.4
+            },
+            "droppedFrames": 267,
+            "longTasks": 11,
+            "longTaskMs": 4726,
+            "heapMb": 32.75,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 665.2,
+            "frames": 46,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 450,
+                "max": 483.3
+            },
+            "droppedFrames": 265,
+            "longTasks": 11,
+            "longTaskMs": 4707,
+            "heapMb": 30.94,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 675.7,
+            "frames": 310,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 38.33,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 739.5,
+            "frames": 309,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 32.22,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 667.5,
+            "frames": 308,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 43.34,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 457.8,
+            "frames": 248,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 50,
+                "max": 83.3
+            },
+            "droppedFrames": 66,
+            "longTasks": 16,
+            "longTaskMs": 896,
+            "heapMb": 34.38,
+            "domNodes": 171,
+            "svgNodes": 88,
+            "chartFrames": {
+                "count": 46,
+                "coreMs": {
+                    "p50": 5.5,
+                    "p95": 7.2,
+                    "max": 8.8
+                },
+                "paintMs": {
+                    "p50": 17.5,
+                    "p95": 27.4,
+                    "max": 51.5
+                },
+                "totalMs": {
+                    "p50": 43.8,
+                    "p95": 54.5,
+                    "max": 86.9
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 426.9,
+            "frames": 253,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 49.9,
+                "max": 50.1
+            },
+            "droppedFrames": 61,
+            "longTasks": 14,
+            "longTaskMs": 753,
+            "heapMb": 29.97,
+            "domNodes": 163,
+            "svgNodes": 80,
+            "chartFrames": {
+                "count": 46,
+                "coreMs": {
+                    "p50": 5.5,
+                    "p95": 6.4,
+                    "max": 7
+                },
+                "paintMs": {
+                    "p50": 17,
+                    "p95": 26,
+                    "max": 26.2
+                },
+                "totalMs": {
+                    "p50": 44,
+                    "p95": 52.8,
+                    "max": 55.1
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 445.4,
+            "frames": 241,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 50,
+                "max": 66.6
+            },
+            "droppedFrames": 73,
+            "longTasks": 25,
+            "longTaskMs": 1358,
+            "heapMb": 32.74,
+            "domNodes": 171,
+            "svgNodes": 88,
+            "chartFrames": {
+                "count": 46,
+                "coreMs": {
+                    "p50": 5.6,
+                    "p95": 9.4,
+                    "max": 11.9
+                },
+                "paintMs": {
+                    "p50": 18.9,
+                    "p95": 25.9,
+                    "max": 26.4
+                },
+                "totalMs": {
+                    "p50": 46.8,
+                    "p95": 56.5,
+                    "max": 65.2
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 492.3,
+            "frames": 313,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 39.02,
+            "domNodes": 147,
+            "svgNodes": 64,
+            "chartFrames": {
+                "count": 76,
+                "coreMs": {
+                    "p50": 5.5,
+                    "p95": 6.2,
+                    "max": 9.3
+                },
+                "paintMs": {
+                    "p50": 15.2,
+                    "p95": 18.8,
+                    "max": 19.8
+                },
+                "totalMs": {
+                    "p50": 22.9,
+                    "p95": 26.6,
+                    "max": 28.5
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 431.8,
+            "frames": 311,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 33.3
+            },
+            "droppedFrames": 1,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 31.31,
+            "domNodes": 147,
+            "svgNodes": 64,
+            "chartFrames": {
+                "count": 76,
+                "coreMs": {
+                    "p50": 5.3,
+                    "p95": 6.3,
+                    "max": 9.8
+                },
+                "paintMs": {
+                    "p50": 17.4,
+                    "p95": 21.1,
+                    "max": 24.2
+                },
+                "totalMs": {
+                    "p50": 24.6,
+                    "p95": 28.4,
+                    "max": 32.1
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 430.5,
+            "frames": 311,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 39.01,
+            "domNodes": 147,
+            "svgNodes": 64,
+            "chartFrames": {
+                "count": 76,
+                "coreMs": {
+                    "p50": 5.4,
+                    "p95": 6.3,
+                    "max": 8.4
+                },
+                "paintMs": {
+                    "p50": 14.6,
+                    "p95": 17.4,
+                    "max": 17.5
+                },
+                "totalMs": {
+                    "p50": 21.8,
+                    "p95": 24.7,
+                    "max": 27
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 429.2,
+            "frames": 307,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 33.2
+            },
+            "droppedFrames": 1,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 40.67,
+            "domNodes": 166,
+            "svgNodes": 86
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 436.9,
+            "frames": 308,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 33.3
+            },
+            "droppedFrames": 1,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 55.33,
+            "domNodes": 166,
+            "svgNodes": 86
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 424.2,
+            "frames": 308,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 33.4
+            },
+            "droppedFrames": 1,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 40.07,
+            "domNodes": 166,
+            "svgNodes": 86
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 1235.5,
+            "frames": 79,
+            "frameMs": {
+                "p50": 66.7,
+                "p95": 150,
+                "max": 150.1
+            },
+            "droppedFrames": 265,
+            "longTasks": 74,
+            "longTaskMs": 5581,
+            "heapMb": 46.47,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 1260.4,
+            "frames": 72,
+            "frameMs": {
+                "p50": 66.7,
+                "p95": 150,
+                "max": 183.4
+            },
+            "droppedFrames": 249,
+            "longTasks": 67,
+            "longTaskMs": 5157,
+            "heapMb": 60.94,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 1238.6,
+            "frames": 77,
+            "frameMs": {
+                "p50": 66.7,
+                "p95": 150,
+                "max": 166.6
+            },
+            "droppedFrames": 266,
+            "longTasks": 73,
+            "longTaskMs": 5529,
+            "heapMb": 44.82,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 1217.4,
+            "frames": 104,
+            "frameMs": {
+                "p50": 50,
+                "p95": 116.6,
+                "max": 116.7
+            },
+            "droppedFrames": 239,
+            "longTasks": 56,
+            "longTaskMs": 3743,
+            "heapMb": 53.35,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 1149.8,
+            "frames": 96,
+            "frameMs": {
+                "p50": 50,
+                "p95": 116.6,
+                "max": 133.3
+            },
+            "droppedFrames": 234,
+            "longTasks": 54,
+            "longTaskMs": 3703,
+            "heapMb": 51.47,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 1397.9,
+            "frames": 91,
+            "frameMs": {
+                "p50": 50.1,
+                "p95": 133.3,
+                "max": 166.6
+            },
+            "droppedFrames": 253,
+            "longTasks": 61,
+            "longTaskMs": 4432,
+            "heapMb": 43.7,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 1295.7,
+            "frames": 306,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 33.4
+            },
+            "droppedFrames": 2,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 33.89,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 1585.1,
+            "frames": 308,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 33.4
+            },
+            "droppedFrames": 3,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 34.01,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "echarts",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 2186.8,
+            "frames": 307,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 49.9
+            },
+            "droppedFrames": 3,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 30.26,
+            "domNodes": 30,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 5120.3,
+            "frames": 20,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 3166.5,
+                "max": 3299.9
+            },
+            "droppedFrames": 387,
+            "longTasks": 2,
+            "longTaskMs": 6475,
+            "heapMb": 28.2,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 5771,
+            "frames": 19,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 5133.1,
+                "max": 5133.1
+            },
+            "droppedFrames": 307,
+            "longTasks": 1,
+            "longTaskMs": 5135,
+            "heapMb": 28.64,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 3072,
+            "frames": 22,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 2566.6,
+                "max": 2633.2
+            },
+            "droppedFrames": 310,
+            "longTasks": 2,
+            "longTaskMs": 5207,
+            "heapMb": 28.1,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 4401,
+            "frames": 21,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 2366.6,
+                "max": 2400
+            },
+            "droppedFrames": 409,
+            "longTasks": 3,
+            "longTaskMs": 6900,
+            "heapMb": 24.51,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 3027.4,
+            "frames": 19,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 2333.2,
+                "max": 2333.2
+            },
+            "droppedFrames": 398,
+            "longTasks": 3,
+            "longTaskMs": 6696,
+            "heapMb": 24.99,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 2956.6,
+            "frames": 20,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 2249.9,
+                "max": 2266.5
+            },
+            "droppedFrames": 390,
+            "longTasks": 3,
+            "longTaskMs": 6568,
+            "heapMb": 22,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 2879.8,
+            "frames": 306,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 49.9
+            },
+            "droppedFrames": 2,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 18.37,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 2852.8,
+            "frames": 308,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 19.06,
+            "domNodes": 53,
+            "svgNodes": 0
+        },
+        {
+            "renderer": "uplot",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 3041.6,
+            "frames": 307,
+            "frameMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "max": 16.8
+            },
+            "droppedFrames": 0,
+            "longTasks": 0,
+            "longTaskMs": 0,
+            "heapMb": 18.27,
+            "domNodes": 53,
+            "svgNodes": 0
+        }
+    ],
+    "hitTest": {
+        "1x": {
+            "firstMs": 27,
+            "perMoveMs": {
+                "p50": 0,
+                "p95": 0.2,
+                "max": 1
+            },
+            "moves": 500
+        },
+        "4x": {
+            "firstMs": 42.8,
+            "perMoveMs": {
+                "p50": 0,
+                "p95": 1,
+                "max": 2.1
+            },
+            "moves": 500
+        }
+    },
+    "themeRepaint": {
+        "1x": {
+            "tokenMs": {
+                "p50": 0.1,
+                "p95": 5,
+                "max": 5
+            },
+            "paintMs": {
+                "p50": 6.4,
+                "p95": 27.3,
+                "max": 27.3
+            },
+            "totalMs": {
+                "p50": 33.3,
+                "p95": 36.4,
+                "max": 36.4
+            },
+            "switches": 10
+        },
+        "4x": {
+            "tokenMs": {
+                "p50": 0.3,
+                "p95": 10.3,
+                "max": 10.3
+            },
+            "paintMs": {
+                "p50": 31.6,
+                "p95": 61.3,
+                "max": 61.3
+            },
+            "totalMs": {
+                "p50": 46,
+                "p95": 79.7,
+                "max": 79.7
+            },
+            "switches": 10
+        }
+    }
+}

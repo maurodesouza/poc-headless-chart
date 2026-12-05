@@ -23,6 +23,7 @@ export const FIXED_NAMES: ReadonlySet<string> = new Set([
 export const SRC_ENTRIES: ReadonlySet<string> = new Set([
     "index.ts",
     "parts.ts",
+    "canvas.ts",
 ]);
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

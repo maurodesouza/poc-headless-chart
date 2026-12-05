@@ -26,6 +26,8 @@ export function writeReport(
     scenario: string,
     browser: Browser,
     runs: readonly PerfRun[],
+    /** measurements beside the runs (hit-testing, theme repaint), by name */
+    extras: Readonly<Record<string, unknown>> = {},
 ): string {
     const cpu = cpus();
     const report = {
@@ -41,6 +43,7 @@ export function writeReport(
         },
         repeats: REPEATS,
         runs,
+        ...extras,
     };
     mkdirSync(dataDir, { recursive: true });
     const path = join(dataDir, `${scenario}.json`);

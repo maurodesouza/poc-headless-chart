@@ -104,4 +104,25 @@ export interface ViewStats {
     readonly computations: number;
 }
 
-export type EngineChange = "view" | "hover" | "gesture";
+/** The point with the keyboard focus, with its values and pixels. */
+export interface FocusTarget {
+    readonly seriesId: string;
+    readonly index: number;
+    readonly x: number;
+    readonly y: number;
+    readonly px: number;
+    readonly py: number;
+    /** its pixels are inside the plot */
+    readonly inPlot: boolean;
+}
+
+/**
+ * What changed in the engine: the view, the hover, a gesture starting or ending, the plot's DOM
+ * focus, or a new announcement.
+ */
+export type EngineChange =
+    | "view"
+    | "hover"
+    | "gesture"
+    | "focus"
+    | "announcement";

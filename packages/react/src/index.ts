@@ -22,15 +22,32 @@ export type {
     ChartCrosshairState,
 } from "./components/chart-crosshair.tsx";
 export type {
+    ChartDataRow,
+    ChartDataTableProps,
+    ChartDataTableState,
+} from "./components/chart-data-table.tsx";
+export type {
+    ChartFocusIndicatorProps,
+    ChartFocusIndicatorState,
+} from "./components/chart-focus-indicator.tsx";
+export type {
     ChartGridlineState,
     ChartGridlinesProps,
 } from "./components/chart-gridlines.tsx";
+export type {
+    ChartLayerProps,
+    ChartLayerState,
+} from "./components/chart-layer.tsx";
 export type {
     ChartLegendProps,
     ChartLegendState,
 } from "./components/chart-legend.tsx";
 export type { ChartLegendItemProps } from "./components/chart-legend-item.tsx";
 export type { ChartLineProps } from "./components/chart-line.tsx";
+export type {
+    ChartLiveRegionProps,
+    ChartLiveRegionState,
+} from "./components/chart-live-region.tsx";
 export type {
     ChartPlotProps,
     ChartPlotState,
@@ -45,6 +62,10 @@ export type {
     ChartRootProps,
     ChartRootState,
 } from "./components/chart-root.tsx";
+export type {
+    ChartSelectedPointsProps,
+    ChartSelectedPointsState,
+} from "./components/chart-selected-points.tsx";
 export type {
     ChartSeriesLayerState,
     ChartSeriesProps,

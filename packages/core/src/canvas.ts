@@ -1,0 +1,37 @@
+// @poc/chart/canvas: the canvas renderer, an opt-in entry (Fragiola core-and-adapters.md,
+// "Optional features ship as opt-in subpath entries"). The main entry never imports it
+// (tests/canvas/entry.test.ts), so an app that draws only SVG never ships it.
+
+export { type BackingStore, backingStore } from "./canvas/backing-store.ts";
+export {
+    type CanvasHost,
+    canvasHostOf,
+    type TokenSource,
+} from "./canvas/canvas-host.ts";
+export {
+    type CanvasPainter,
+    type CanvasPainterOptions,
+    createCanvasPainter,
+    type PainterAction,
+    type PainterActionMap,
+    type PainterCanvas,
+    type PainterGetMap,
+    type PaintFunction,
+    type PaintMark,
+    type PaintState,
+    type PaintStats,
+    paintMark,
+} from "./canvas/create-canvas-painter.ts";
+export {
+    parseCanvasColor,
+    type RasterRegion,
+    type Rgba,
+    rasterSquares,
+} from "./canvas/raster-points.ts";
+export {
+    type ChartTokens,
+    type PointShape,
+    readChartTokens,
+    type SeriesTokens,
+    TOKEN_NAMES,
+} from "./canvas/read-chart-tokens.ts";

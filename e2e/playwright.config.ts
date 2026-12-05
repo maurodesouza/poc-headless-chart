@@ -20,7 +20,12 @@ export default defineConfig({
     projects: [
         {
             name: "e2e",
-            testMatch: ["behaviour/**/*.test.ts", "contract/**/*.test.ts"],
+            testMatch: [
+                "behaviour/**/*.test.ts",
+                "contract/**/*.test.ts",
+                "alignment/**/*.test.ts",
+                "a11y/**/*.test.ts",
+            ],
             fullyParallel: true,
         },
         {

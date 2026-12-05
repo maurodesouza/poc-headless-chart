@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "..");
 /** The comparison libraries: only the private baseline app may install or import them. */
-const BASELINE_ONLY = ["echarts", "uplot", "zrender"];
+const BASELINE_ONLY = ["echarts", "uplot", "zrender", "recharts"];
 
 function listFiles(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
@@ -15,7 +15,7 @@ function listFiles(dir: string): string[] {
 
 const packages = readdirSync(join(root, "packages"));
 
-// AGENTS.md rule 6: ECharts and uPlot are comparison points, installed in baseline/ only.
+// AGENTS.md rule 6: ECharts, uPlot and Recharts are comparison points, installed in baseline/ only.
 describe("the baseline libraries", () => {
     it("are in no package's manifest", () => {
         for (const name of [

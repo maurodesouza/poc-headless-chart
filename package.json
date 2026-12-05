@@ -16,6 +16,7 @@
         "test": "vitest run",
         "build": "pnpm -r --if-present build",
         "bench": "node scripts/bench.ts",
+        "size": "node scripts/size.ts",
         "e2e": "pnpm --filter e2e e2e",
         "perf": "pnpm --filter e2e perf",
         "playground": "pnpm --filter playground dev"

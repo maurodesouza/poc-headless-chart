@@ -1,14 +1,74 @@
 // What a measured page exposes to the harness (playground/src/kit/probe.ts, baseline/src/kit/probe.ts).
+// The chart's engine and painter are typed here by the few keys the tests read: the e2e package
+// does not depend on the chart packages.
 
-/** One chart frame: the core's view time and the whole render up to commit. */
+/** One chart frame: the core's view time, the canvas paint (if any) and the whole frame. */
 export interface FrameSample {
     readonly coreMs: number;
+    readonly paintMs?: number;
     readonly totalMs: number;
+}
+
+/** The engine, as the tests read it. */
+export interface ExposedEngine {
+    get(key: "view"): {
+        readonly series: readonly {
+            readonly seriesId: string;
+            readonly points: Float32Array;
+            readonly length: number;
+        }[];
+    };
+    get(key: "view-stats"): {
+        readonly computeMs: number;
+        readonly computations: number;
+    };
+    run(action: "hover-at", payload: { x: number; y: number }): unknown;
+    run(action: "clear-hover"): unknown;
+}
+
+/** The model, as the tests read it. */
+export interface ExposedModel {
+    run(
+        command: "viewport.zoom",
+        payload: { axisId: string; domain: readonly [number, number] },
+        options?: { transient?: boolean; meta?: Record<string, unknown> },
+    ): { ok: boolean };
+    check(
+        command: "viewport.zoom",
+        payload: { axisId: string; domain: readonly [number, number] },
+    ): { ok: boolean };
+    dispatch(
+        envelope: unknown,
+        options?: { transient?: boolean },
+    ): { ok: boolean };
+    get(key: "viewport"): Readonly<Record<string, readonly [number, number]>>;
+    use(
+        middleware: (context: unknown, next: () => unknown) => unknown,
+    ): () => void;
+    subscribe(listener: (event: unknown) => void): () => void;
+}
+
+/** The canvas painter, as the tests read it. */
+export interface ExposedPainter {
+    get(key: "paint-stats"): {
+        readonly paintMs: number;
+        readonly tokenMs: number;
+        readonly paints: number;
+        readonly tokenReads: number;
+        readonly rasterPoints: number;
+    };
 }
 
 declare global {
     interface Window {
         __pocFirstRender?: number;
         __pocFrames?: FrameSample[];
+        /** live-feed: each tick's `data.set` and each view it invalidated, ms */
+        __pocFeed?: { setMs: number[]; viewMs: number[]; ticks: number };
+        __pocChart?: {
+            readonly engine: ExposedEngine;
+            readonly model?: ExposedModel;
+            readonly painter?: ExposedPainter | null;
+        };
     }
 }

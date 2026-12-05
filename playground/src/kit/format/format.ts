@@ -45,6 +45,11 @@ function timeFormatter(
     return formatter;
 }
 
+const DAY = new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+});
+
 const FULL_TIME = new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -62,4 +67,6 @@ export const format = {
     ): string => timeFormatter(interval?.unit ?? "day", timeZone).format(value),
     /** an instant in a tooltip */
     instant: (value: number): string => FULL_TIME.format(value),
+    /** a day, for a daily series */
+    day: (value: number): string => DAY.format(value),
 };

@@ -8,12 +8,30 @@ import type { CommandResult } from "../commands/command-types.ts";
 import type { ChartData } from "../data/create-chart-data.ts";
 import { dataExtentOf } from "../data/data-extent-of.ts";
 import type { Direction } from "../geometry/inline-range.ts";
+import {
+    announcementOf,
+    type ChartAnnouncement,
+    KEYBOARD_META,
+} from "../keyboard/announcement.ts";
+import {
+    type KeyTargetContext,
+    keyTarget,
+    type NavigationAction,
+} from "../keyboard/key-target.ts";
+import {
+    actionFor,
+    type KeyAction,
+    type KeymapEntry,
+    keymapFor,
+} from "../keyboard/keymap.ts";
+import type { PointRef } from "../model/chart-types.ts";
 import type { ChartModel } from "../model/create-chart-model.ts";
 import { type ChartHost, hostOf, type Size } from "./chart-host.ts";
 import type {
     AxisView,
     ChartView,
     EngineChange,
+    FocusTarget,
     Hover,
     Insets,
     PlotRect,
@@ -29,6 +47,10 @@ const WHEEL_SPEED = 0.0015;
 const WHEEL_IDLE_MS = 150;
 /** A press that moves less than this is a click. */
 const CLICK_SLOP = 3;
+/** `+` zooms in to this share of the span around the focused point; `-` by its inverse. */
+const KEY_ZOOM = 0.8;
+/** Shift with an arrow pans by this share of the span. */
+const KEY_PAN = 0.1;
 const NO_INSETS: Insets = Object.freeze({
     top: 0,
     bottom: 0,
@@ -42,16 +64,33 @@ export interface EngineGetMap {
     hover: Hover | null;
     "plot-rect": PlotRect;
     "view-stats": ViewStats;
+    /** the keys the plot answers, for the page's direction (the app documents them) */
+    keymap: readonly KeymapEntry[];
+    /** the point with the keyboard focus, on a visible series, with its pixels */
+    "focused-point": FocusTarget | null;
+    /** the last announcement (a record: the app's formatter turns it into text) */
+    announcement: ChartAnnouncement | null;
 }
 
-/** Every `engine.is` key. */
-export type EngineIsKey = "hovering" | "panning" | "brushing" | "zooming";
+/**
+ * Every `engine.is` key: `focused` is the plot having the DOM focus, `focus-visible` the same
+ * from the keyboard (the browser's `:focus-visible`).
+ */
+export type EngineIsKey =
+    | "hovering"
+    | "panning"
+    | "brushing"
+    | "zooming"
+    | "focused"
+    | "focus-visible";
 
 /** Every `engine.run` action (screen actions: no dot) and its payload. */
 export interface EngineActionMap {
     measure: Size;
     "hover-at": { readonly x: number; readonly y: number };
     "clear-hover": undefined;
+    /** a key press on the plot, as the keyboard would send it (`KeyboardEvent.key`) */
+    key: { readonly key: string; readonly shift?: boolean };
 }
 
 /** What only an adapter calls. */
@@ -132,6 +171,16 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     let zooming = false;
     let wheelTimer: number | undefined;
     let frame: number | undefined;
+    let focused = false;
+    let focusVisible = false;
+    let announcement: ChartAnnouncement | null = null;
+    let focusCache:
+        | {
+              point: PointRef | null;
+              view: ChartView;
+              target: FocusTarget | null;
+          }
+        | undefined;
 
     const emit = (change: EngineChange) => {
         for (const listener of [...listeners]) listener(change);
@@ -261,7 +310,14 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         const at = epoch;
         users += 1;
         if (users === 1) {
-            const stopModel = model.subscribe(onSourceChange);
+            const stopModel = model.subscribe((event) => {
+                onSourceChange();
+                const next = announcementOf(event, data);
+                if (next) {
+                    announcement = next;
+                    emit("announcement");
+                }
+            });
             const stopData = data.subscribe(onSourceChange);
             stopSources = () => {
                 stopModel();
@@ -278,6 +334,164 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 stopSources = undefined;
             }
         };
+    };
+
+    /** The focused point, when it is on a visible series and inside its data. */
+    const focusedPoint = (): PointRef | null => {
+        const point = model.get("focused-point");
+        if (!point) return null;
+        const series = model.get("series-by", { id: point.seriesId });
+        const stored = data.get(point.seriesId);
+        if (!series || series.hidden || !stored) return null;
+        return point.index < stored.length ? point : null;
+    };
+
+    const focusTarget = (): FocusTarget | null => {
+        const point = focusedPoint();
+        const current = view();
+        if (
+            focusCache &&
+            focusCache.view === current &&
+            (focusCache.point === point ||
+                (point !== null &&
+                    focusCache.point?.seriesId === point.seriesId &&
+                    focusCache.point.index === point.index))
+        ) {
+            return focusCache.target;
+        }
+        let target: FocusTarget | null = null;
+        const series = point
+            ? current.series.find((entry) => entry.seriesId === point.seriesId)
+            : undefined;
+        const stored = point ? data.get(point.seriesId) : undefined;
+        if (point && series && stored) {
+            const xScale = current.axisBy[series.xAxisId]?.scale;
+            const yScale = current.axisBy[series.yAxisId]?.scale;
+            if (xScale && yScale) {
+                const x = stored.x[point.index] as number;
+                const y = stored.y[point.index] as number;
+                const px =
+                    xScale.kind === "band"
+                        ? xScale.position(point.index) + xScale.bandwidth / 2
+                        : xScale.map(x);
+                const py =
+                    yScale.kind === "band"
+                        ? yScale.position(point.index) + yScale.bandwidth / 2
+                        : yScale.map(y);
+                const { plot } = current;
+                target = Object.freeze({
+                    seriesId: point.seriesId,
+                    index: point.index,
+                    x,
+                    y,
+                    px,
+                    py,
+                    inPlot:
+                        px >= plot.x &&
+                        px <= plot.x + plot.width &&
+                        py >= plot.y &&
+                        py <= plot.y + plot.height,
+                });
+            }
+        }
+        focusCache = { point, view: current, target };
+        return target;
+    };
+
+    /** Pans the focused point's x axis, when it is zoomed, to bring the point into view. */
+    const bringIntoView = (point: PointRef) => {
+        const series = model.get("series-by", { id: point.seriesId });
+        const stored = data.get(point.seriesId);
+        if (!series || !stored) return;
+        const domain = model.get("viewport")[series.xAxisId];
+        if (!domain) return;
+        const x = stored.x[point.index] as number;
+        const span = domain[1] - domain[0];
+        const margin = span * KEY_PAN;
+        let by = 0;
+        if (x < domain[0]) by = x - domain[0] - margin;
+        else if (x > domain[1]) by = x - domain[1] + margin;
+        if (by !== 0) {
+            model.run(
+                "viewport.pan",
+                { axisId: series.xAxisId, by },
+                { meta: KEYBOARD_META },
+            );
+        }
+    };
+
+    /** Runs a key's action through the model (keyboard commands carry `KEYBOARD_META`). */
+    const runKey = (action: KeyAction) => {
+        const options = { meta: KEYBOARD_META };
+        const point = focusedPoint();
+        switch (action) {
+            case "zoom-in":
+            case "zoom-out":
+            case "pan-forward":
+            case "pan-back": {
+                const axis = zoomAxis();
+                if (!axis || axis.scale.kind === "band") return;
+                const [d0, d1] = axis.domain;
+                if (action === "pan-forward" || action === "pan-back") {
+                    const by = (d1 - d0) * KEY_PAN;
+                    model.run(
+                        "viewport.pan",
+                        {
+                            axisId: axis.axisId,
+                            by: action === "pan-forward" ? by : -by,
+                        },
+                        options,
+                    );
+                    return;
+                }
+                const target = point ? focusTarget() : null;
+                const around = target?.inPlot ? target.x : (d0 + d1) / 2;
+                model.run(
+                    "viewport.zoom",
+                    {
+                        axisId: axis.axisId,
+                        factor: action === "zoom-in" ? KEY_ZOOM : 1 / KEY_ZOOM,
+                        around,
+                    },
+                    options,
+                );
+                return;
+            }
+            case "select":
+            case "add-to-selection":
+                if (!point) return;
+                model.run(
+                    action === "select" ? "selection.set" : "selection.add",
+                    { points: [point] },
+                    options,
+                );
+                return;
+            case "clear":
+                if (model.get("brush")) {
+                    model.run("brush.clear", {}, options);
+                } else if (model.get("focused-point")) {
+                    model.run("point.blur", {}, options);
+                }
+                return;
+            default: {
+                const current = view();
+                const context: KeyTargetContext = {
+                    data,
+                    series: model.get("visible-series"),
+                    domainOf: (series) => {
+                        const axis = current.axisBy[series.xAxisId];
+                        return axis && axis.scale.kind !== "band"
+                            ? axis.domain
+                            : undefined;
+                    },
+                    focused: point,
+                };
+                const target = keyTarget(action as NavigationAction, context);
+                if (!target) return;
+                const result = model.run("point.focus", target, options);
+                if (result.ok) bringIntoView(target);
+            }
+        }
     };
 
     const local = (
@@ -335,7 +549,8 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 mode: event.shiftKey ? "brush" : "pan",
                 startX: at.x,
                 startValue: axis ? valueAt(axis, at.x) : Number.NaN,
-                additive: event.ctrlKey || event.metaKey,
+                // a Shift press that does not move adds, as Ctrl and Cmd do
+                additive: event.ctrlKey || event.metaKey || event.shiftKey,
                 lastX: at.x,
                 x: at.x,
                 moved: false,
@@ -439,6 +654,33 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         const onDoubleClick = () => {
             model.run("viewport.reset", {});
         };
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+            const action = actionFor(
+                keymapFor(layout.direction),
+                event.key,
+                event.shiftKey,
+            );
+            if (!action) return;
+            event.preventDefault();
+            if (focused && !focusVisible) {
+                // a key after a click: the focus is the keyboard's now
+                focusVisible = true;
+                emit("focus");
+            }
+            runKey(action);
+        };
+        const onFocus = () => {
+            focused = true;
+            focusVisible = element.matches?.(":focus-visible") ?? false;
+            emit("focus");
+        };
+        const onBlur = () => {
+            if (!focused) return;
+            focused = false;
+            focusVisible = false;
+            emit("focus");
+        };
 
         element.addEventListener("wheel", onWheel as EventListener, {
             passive: false,
@@ -449,7 +691,18 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         element.addEventListener("pointercancel", onPointerUp as EventListener);
         element.addEventListener("pointerleave", onPointerLeave);
         element.addEventListener("dblclick", onDoubleClick);
+        element.addEventListener("keydown", onKeyDown as EventListener);
+        element.addEventListener("focus", onFocus);
+        element.addEventListener("blur", onBlur);
         return () => {
+            element.removeEventListener("keydown", onKeyDown as EventListener);
+            element.removeEventListener("focus", onFocus);
+            element.removeEventListener("blur", onBlur);
+            if (focused) {
+                focused = false;
+                focusVisible = false;
+                emit("focus");
+            }
             release();
             stopObserving();
             clearTouchAction(element);
@@ -507,6 +760,26 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                     pointer = null;
                     setHover(null);
                     return { ok: true, value: null };
+                case "key": {
+                    const press = payload as { key: string; shift?: boolean };
+                    const action = actionFor(
+                        keymapFor(layout.direction),
+                        press.key,
+                        press.shift ?? false,
+                    );
+                    if (!action) {
+                        return {
+                            ok: false,
+                            error: {
+                                code: "not_found",
+                                message: `No key "${press.key}" in the keymap`,
+                                path: "/key",
+                            },
+                        };
+                    }
+                    runKey(action);
+                    return { ok: true, value: null };
+                }
                 default:
                     return {
                         ok: false,
@@ -527,6 +800,12 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                     return view().plot;
                 case "view-stats":
                     return viewComputer.stats();
+                case "keymap":
+                    return keymapFor(layout.direction);
+                case "focused-point":
+                    return focusTarget();
+                case "announcement":
+                    return announcement;
                 default:
                     return undefined;
             }
@@ -541,6 +820,10 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                     return drag?.moved === true && drag.mode === "brush";
                 case "zooming":
                     return zooming;
+                case "focused":
+                    return focused;
+                case "focus-visible":
+                    return focusVisible;
                 default:
                     return false;
             }

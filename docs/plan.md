@@ -44,7 +44,10 @@ of every other Fragiola library: a framework-free core, thin adapters, styling b
 | `line-1m-area` | playground | Q1: the same as areas |
 | `bars-composition` | playground | Q6: grouped and stacked bars from the small set, every part styled through Tailwind and `data-*`, dark theme switch |
 | `custom-render` | playground | Q6: the line chart re-composed (custom ticks, a `render` override on the tooltip, a dashed series by state) |
-| Epic B scenarios | playground | Q2–Q5 (planned in #10) |
+| `scatter-300k`, `line-1m-canvas` | playground; ECharts and uPlot in `baseline/` (scatter) | Q2: 300 k points on a headless canvas in token mode; lines on canvas in token and paint function modes |
+| `hybrid-alignment` | playground | Q3: one series on a canvas and in SVG over it, pixel-compared |
+| `a11y-line`, `a11y-scatter` | playground | Q4: keyboard, live region, focus indicator and data table on SVG and canvas |
+| `synced-charts`, `url-state`, `undo`, `ai-driven`, `cross-filter`, `live-feed` | playground | Q5: interaction state through the model API |
 
 ## Measurements
 
@@ -81,7 +84,20 @@ The references below are used only for the reports' verdicts.
 - **Q6 yes** when every scenario is styled only through `className`, `data-*` and children
   functions, with no reach into `engine.adapter`, no DOM query and no cosmetic inline style, and
   the awkward points listed are API changes, not architecture changes.
-- Q2–Q5: written by Epic B (#10).
+- **Q2 yes** when `scatter-300k` on the canvas keeps about 60 fps unthrottled and about 30 fps at
+  4× CPU during zoom and pan, in the same order as the uPlot and ECharts baselines on the same
+  data; hover and selection work through the core's hit-testing; and a theme switch repaints from
+  the CSS custom properties with no reload. The report splits core, paint and React.
+- **Q3 yes** when the SVG and canvas strokes of the same series stay within one device pixel of
+  each other (`hybrid-alignment`, Chebyshev distance of the ink) at rest and zoomed, at DPR 1 and
+  2, and the canvas paints in the same frame as the SVG overlays.
+- **Q4 yes** when every keyboard path works on SVG and on canvas (e2e), axe finds no violation,
+  every announcement is the app's text (contract test), and the manual screen reader pass
+  (`docs/reports/screen-readers.md`) hears what the checklist expects. Until that pass is done the
+  verdict is **provisional**.
+- **Q5 yes** when the synced, URL, undo, AI-driven, cross-filter and live-feed scenarios are each
+  built through `run`/`subscribe`/`dispatch` and middleware only, with no reach into the engine
+  and no extra state store, and the model's cost per gesture step stays a small share of a frame.
 
 A "no" on Q1 or Q6 does not stop the POC: Epic A finishes and writes the verdict honestly, and
 Epic B's report weighs it.
@@ -91,7 +107,7 @@ Epic B's report weighs it.
 | Epic | content | status |
 | --- | --- | --- |
 | A (#5) | foundation; the core's math, model and engine; the React adapter with the SVG renderer; Q1 and Q6 (`docs/reports/svg.md`) | done: Q1 yes, Q6 yes |
-| B (#10) | canvas, hybrid layers, accessibility, synced charts and URL state; Q2–Q5; the final report | planned (after A) |
+| B (#10) | canvas, hybrid layers, accessibility, synced charts and URL state; Q2–Q5; the final report (`docs/reports/final.md`) | done: Q2 yes (one gap), Q3 yes, Q4 yes (provisional: screen reader pass pending), Q5 yes; recommendation: go, with changes |
 
 ## Status
 
@@ -101,3 +117,7 @@ Epic B's report weighs it.
 | #2 | core math: scales, ticks, downsampling, geometry, hit-testing | done |
 | #3 | core model and engine: data store, model API, gestures, view | done |
 | #4 | React adapter (SVG), Q1 and Q6 scenarios, baseline, `docs/reports/svg.md` | done |
+| #6 | canvas renderer (token and paint modes), hybrid layers, Q2 and Q3, `docs/reports/canvas.md` | done |
+| #7 | keyboard, announcements, live region, focus indicator, data table, Q4, `docs/reports/accessibility.md`, `docs/reports/screen-readers.md` | done (manual screen reader pass pending a person) |
+| #8 | model API scenarios, overhead, data outside the model, Q5, `docs/reports/model-api.md` | done |
+| #9 | `pnpm size`, `docs/reports/final.md`, `docs/reports/production-scope.md`, close-out | done |

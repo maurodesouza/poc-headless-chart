@@ -27,3 +27,6 @@ Thumbs.db
 
 # Local worktrees
 .worktrees/
+
+# pnpm size work folders
+.size-*/

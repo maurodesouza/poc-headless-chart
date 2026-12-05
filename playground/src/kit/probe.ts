@@ -1,11 +1,25 @@
+import type { ChartEngine, ChartModel } from "@poc/chart-react";
+import type { CanvasPainter } from "@poc/chart-react/canvas";
+
 // What the performance harness (e2e/src/perf) reads from a page: the first render's time, and
 // the per-frame split between the chart core and React's render and commit. Every scenario and
 // both baselines mark the same way, so their numbers compare.
 
-/** One frame of a chart: how long the core's view took, and the whole render up to commit. */
+/**
+ * One frame of a chart: how long the core's view took, the canvas paint when the chart has one,
+ * and the whole frame from the command to React's commit (core, paint and React together).
+ */
 export interface FrameSample {
     readonly coreMs: number;
+    readonly paintMs?: number;
     readonly totalMs: number;
+}
+
+/** What a scenario hands the harness for in-page measurements (hit-testing, theme repaint). */
+export interface ExposedChart {
+    readonly engine: ChartEngine;
+    readonly model?: ChartModel;
+    readonly painter?: CanvasPainter | null;
 }
 
 declare global {
@@ -14,6 +28,8 @@ declare global {
         __pocFirstRender?: number;
         /** per-frame samples, appended while the harness records */
         __pocFrames?: FrameSample[];
+        /** the measured chart's engine and painter */
+        __pocChart?: ExposedChart;
     }
 }
 
@@ -26,6 +42,10 @@ export const probe = {
         requestAnimationFrame(() => {
             window.__pocFirstRender ??= performance.now();
         });
+    },
+    /** hands the chart to the harness */
+    expose: (chart: ExposedChart): void => {
+        window.__pocChart = chart;
     },
     /** records one frame's split */
     frame: (sample: FrameSample): void => {
