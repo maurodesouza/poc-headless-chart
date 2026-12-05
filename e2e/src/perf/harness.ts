@@ -1,10 +1,23 @@
 // The performance harness (docs/plan.md, "Measurements"). For one page and one interaction it:
 // sets the CPU throttling (CDP `Emulation.setCPUThrottlingRate`), loads the page and waits for its
-// first render (`window.__pocFirstRender`), records every frame's time (requestAnimationFrame
-// deltas) and the long tasks (`PerformanceObserver`) while the interaction runs, and reads the JS
-// heap (CDP `Performance.getMetrics`) and the DOM size. Its numbers are reports, never a gate.
-import type { Locator, Page } from "@playwright/test";
+// first render (`window.__pocFirstRender`), then records a Chromium trace while the interaction
+// runs, between two marks. The trace gives what a person sees: every frame the browser presented,
+// the frames it dropped, and where each frame's time went (script, GC, style and layout, paint,
+// raster, the display compositor: `trace-reader.ts`). Beside it: the page's own frame cadence
+// (requestAnimationFrame deltas, which only says the main thread was free, not that a frame was
+// shown), the chart's frame probe (core, paint, React), the JS heap (CDP `Performance.getMetrics`)
+// and the DOM size. Its numbers are reports, never a gate.
+import type { Browser, Locator, Page } from "@playwright/test";
 import { INTERACTIONS, type Interaction } from "./interactions.ts";
+import {
+    type Distribution,
+    distribution,
+    readTrace,
+    type TraceFrames,
+} from "./trace-reader.ts";
+import { startTracing } from "./tracing.ts";
+
+export { type Distribution, distribution } from "./trace-reader.ts";
 
 export interface PerfCase {
     /** what is measured: `fragiola`, `echarts`, `uplot`, `placeholder` */
@@ -18,12 +31,6 @@ export interface PerfCase {
     readonly prepare?: (page: Page, target: Locator) => Promise<void>;
 }
 
-export interface Distribution {
-    readonly p50: number;
-    readonly p95: number;
-    readonly max: number;
-}
-
 export interface PerfRun {
     readonly renderer: string;
     readonly interaction: Interaction;
@@ -31,12 +38,10 @@ export interface PerfRun {
     readonly cpuThrottling: number;
     readonly durationMs: number;
     readonly firstRenderMs: number;
-    readonly frames: number;
-    readonly frameMs: Distribution;
-    /** frames missed against 60 Hz: each delta counts its whole extra 16.7 ms periods */
-    readonly droppedFrames: number;
-    readonly longTasks: number;
-    readonly longTaskMs: number;
+    /** the frames the browser presented during the interaction, from the trace */
+    readonly presented: TraceFrames;
+    /** the main thread's requestAnimationFrame deltas (its cadence, not presented frames) */
+    readonly rafMs: Distribution;
     readonly heapMb: number;
     readonly domNodes: number;
     readonly svgNodes: number;
@@ -52,43 +57,17 @@ export interface PerfRun {
     };
 }
 
-const FRAME_MS = 1000 / 60;
-
-function quantile(sorted: readonly number[], q: number): number {
-    if (sorted.length === 0) {
-        return 0;
-    }
-    const index = Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1);
-    return sorted[Math.max(0, index)] ?? 0;
-}
-
 const round = (value: number) => Math.round(value * 100) / 100;
 
-export function distribution(values: readonly number[]): Distribution {
-    const sorted = [...values].sort((a, b) => a - b);
-    return {
-        p50: round(quantile(sorted, 0.5)),
-        p95: round(quantile(sorted, 0.95)),
-        max: round(sorted.at(-1) ?? 0),
-    };
-}
-
-/** Frames missed at 60 Hz, from the frame deltas. */
-export function droppedFrames(deltas: readonly number[]): number {
-    return deltas.reduce(
-        (sum, delta) => sum + Math.max(0, Math.round(delta / FRAME_MS) - 1),
-        0,
-    );
-}
+const START_MARK = "poc:interaction:start";
+const END_MARK = "poc:interaction:end";
 
 /** Starts recording frames and long tasks in the page. */
 async function startRecording(page: Page): Promise<void> {
     await page.evaluate(() => {
         const state = {
             deltas: [] as number[],
-            longTasks: [] as number[],
             running: true,
-            observer: undefined as PerformanceObserver | undefined,
         };
         (window as unknown as { __pocRecording: typeof state }).__pocRecording =
             state;
@@ -105,16 +84,6 @@ async function startRecording(page: Page): Promise<void> {
             last = time;
             requestAnimationFrame(tick);
         });
-        try {
-            state.observer = new PerformanceObserver((list) => {
-                for (const entry of list.getEntries()) {
-                    state.longTasks.push(entry.duration);
-                }
-            });
-            state.observer.observe({ type: "longtask", buffered: false });
-        } catch {
-            // no long task support: the count stays 0
-        }
     });
 }
 
@@ -124,19 +93,15 @@ async function stopRecording(page: Page) {
             window as unknown as {
                 __pocRecording: {
                     deltas: number[];
-                    longTasks: number[];
                     running: boolean;
-                    observer?: PerformanceObserver;
                 };
             }
         ).__pocRecording;
         state.running = false;
-        state.observer?.disconnect();
         const frames = window.__pocFrames ?? [];
         window.__pocFrames = undefined;
         return {
             deltas: state.deltas,
-            longTasks: state.longTasks,
             chartFrames: frames,
             domNodes: document.querySelectorAll("*").length,
             svgNodes: document.querySelectorAll("svg, svg *").length,
@@ -146,6 +111,7 @@ async function stopRecording(page: Page) {
 
 /** Measures one case at one CPU throttling rate, on a fresh page load. */
 export async function measure(
+    browser: Browser,
     page: Page,
     perfCase: PerfCase,
     cpuThrottling: number,
@@ -170,15 +136,23 @@ export async function measure(
         // let the page settle after the load and the preparation
         await page.waitForTimeout(500);
 
+        const stopTracing = await startTracing(browser);
         await startRecording(page);
+        await page.evaluate((name) => performance.mark(name), START_MARK);
         await INTERACTIONS[perfCase.interaction](
             page,
+            cdp,
             target,
             perfCase.durationMs,
         );
         // the last frames of the interaction
         await page.waitForTimeout(100);
+        await page.evaluate((name) => performance.mark(name), END_MARK);
         const recorded = await stopRecording(page);
+        const presented = readTrace(await stopTracing(), {
+            startMark: START_MARK,
+            endMark: END_MARK,
+        });
 
         const { metrics } = await cdp.send("Performance.getMetrics");
         const heap =
@@ -191,13 +165,8 @@ export async function measure(
             cpuThrottling,
             durationMs: perfCase.durationMs,
             firstRenderMs: round(firstRenderMs),
-            frames: deltas.length,
-            frameMs: distribution(deltas),
-            droppedFrames: droppedFrames(deltas),
-            longTasks: recorded.longTasks.length,
-            longTaskMs: round(
-                recorded.longTasks.reduce((sum, value) => sum + value, 0),
-            ),
+            presented,
+            rafMs: distribution(deltas),
             heapMb: round(heap / 1024 / 1024),
             domNodes: recorded.domNodes,
             svgNodes: recorded.svgNodes,

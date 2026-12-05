@@ -12,7 +12,8 @@
             "**/*.js",
             "**/*.json",
             "**/*.css",
-            "!docs/reports/data"
+            "!docs/reports/data",
+            "!tests/fixtures"
         ]
     },
     "formatter": {

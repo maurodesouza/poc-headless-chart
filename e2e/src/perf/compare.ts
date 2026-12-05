@@ -1,0 +1,90 @@
+// One comparison run: every renderer of a scenario (the Fragiola ones and the baselines), every
+// interaction, unthrottled and at 4× CPU, each repeated, in one browser, one page at a time, so
+// their numbers compare (docs/plan.md, "Measurements"). A report only (AGENTS.md rule 8).
+import type { Browser, Locator, Page } from "@playwright/test";
+import { measure, type PerfCase, type PerfRun } from "./harness.ts";
+import type { Interaction } from "./interactions.ts";
+import { narrow, REPEATS, THROTTLING } from "./report.ts";
+
+export type Renderer = Omit<PerfCase, "interaction" | "durationMs">;
+
+export const ALL_INTERACTIONS: readonly Interaction[] = [
+    "wheel-zoom",
+    "drag-pan",
+    "pointer-sweep",
+];
+
+/** A Fragiola chart's plot (the element that takes the input). */
+export const plotOf = (page: Page): Locator =>
+    page.getByTestId("chart").locator('[data-chart-part="plot"]');
+
+/** A baseline's chart container. */
+export const chartOf = (page: Page): Locator => page.getByTestId("chart");
+
+/** Wheel notches into the centre before a pan, so the drag has room to move. */
+export function zoomInBy(notches: number) {
+    return async (page: Page, target: Locator): Promise<void> => {
+        const box = await target.boundingBox();
+        if (!box) throw new Error("no target box");
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        for (let notch = 0; notch < notches; notch++) {
+            await page.mouse.wheel(0, -100);
+            await page.waitForTimeout(50);
+        }
+    };
+}
+
+export interface Comparison {
+    readonly renderers: readonly Renderer[];
+    readonly interactions?: readonly Interaction[];
+    readonly durationMs?: number;
+    /** wheel notches before a drag pan; default 8 */
+    readonly panZoomNotches?: number;
+    /** runs once per throttling rate after the renderers (in-page measurements) */
+    readonly extra?: (page: Page, cpuThrottling: number) => Promise<void>;
+}
+
+export async function compare(
+    browser: Browser,
+    page: Page,
+    comparison: Comparison,
+): Promise<PerfRun[]> {
+    const runs: PerfRun[] = [];
+    const interactions = narrow(
+        "PERF_INTERACTIONS",
+        comparison.interactions ?? ALL_INTERACTIONS,
+        (interaction) => interaction,
+    );
+    const renderers = narrow(
+        "PERF_RENDERERS",
+        comparison.renderers,
+        (renderer) => renderer.renderer,
+    );
+    const prepare = zoomInBy(comparison.panZoomNotches ?? 8);
+    for (const cpuThrottling of THROTTLING) {
+        for (const renderer of renderers) {
+            for (const interaction of interactions) {
+                for (let repeat = 0; repeat < REPEATS; repeat++) {
+                    runs.push(
+                        await measure(
+                            browser,
+                            page,
+                            {
+                                ...renderer,
+                                interaction,
+                                durationMs: comparison.durationMs ?? 5000,
+                                ...(interaction === "drag-pan" &&
+                                !renderer.prepare
+                                    ? { prepare }
+                                    : {}),
+                            },
+                            cpuThrottling,
+                        ),
+                    );
+                }
+            }
+        }
+        await comparison.extra?.(page, cpuThrottling);
+    }
+    return runs;
+}

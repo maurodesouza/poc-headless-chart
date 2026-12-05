@@ -30,3 +30,4 @@ Thumbs.db
 
 # pnpm size work folders
 .size-*/
+docs/reports/data/*.partial.json
