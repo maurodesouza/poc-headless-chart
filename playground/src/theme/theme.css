@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+/*
+ * The Fragiola palette roles (base, soft, line, contrast, accent, ring) as CSS custom properties,
+ * plus three series colours. Light by default; dark from `data-theme="dark"` on <html>, or from
+ * `prefers-color-scheme` when the page has no `data-theme` (the theme switch's "system").
+ * Utilities read the variables, so `bg-base`, `stroke-series-1`, ... follow the theme with no
+ * `dark:` variant.
+ */
+@theme {
+    --color-base: var(--palette-base);
+    --color-soft: var(--palette-soft);
+    --color-line: var(--palette-line);
+    --color-contrast: var(--palette-contrast);
+    --color-muted: var(--palette-muted);
+    --color-accent: var(--palette-accent);
+    --color-ring: var(--palette-ring);
+    --color-series-1: var(--palette-series-1);
+    --color-series-2: var(--palette-series-2);
+    --color-series-3: var(--palette-series-3);
+}
+
+:root {
+    color-scheme: light;
+    --palette-base: #ffffff;
+    --palette-soft: #f4f4f5;
+    --palette-line: #e4e4e7;
+    --palette-contrast: #18181b;
+    --palette-muted: #5f5f68;
+    --palette-accent: #be123c;
+    --palette-ring: #e11d48;
+    --palette-series-1: #2563eb;
+    --palette-series-2: #d97706;
+    --palette-series-3: #059669;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --palette-base: #0c0c0f;
+        --palette-soft: #18181b;
+        --palette-line: #2e2e33;
+        --palette-contrast: #fafafa;
+        --palette-muted: #a1a1aa;
+        --palette-accent: #fb7185;
+        --palette-ring: #fb7185;
+        --palette-series-1: #60a5fa;
+        --palette-series-2: #fbbf24;
+        --palette-series-3: #34d399;
+    }
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --palette-base: #0c0c0f;
+    --palette-soft: #18181b;
+    --palette-line: #2e2e33;
+    --palette-contrast: #fafafa;
+    --palette-muted: #a1a1aa;
+    --palette-accent: #fb7185;
+    --palette-ring: #fb7185;
+    --palette-series-1: #60a5fa;
+    --palette-series-2: #fbbf24;
+    --palette-series-3: #34d399;
+}
+
+body {
+    @apply bg-base text-contrast antialiased;
+}
