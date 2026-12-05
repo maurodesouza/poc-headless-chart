@@ -39,6 +39,12 @@ export {
 } from "./data/create-chart-data.ts";
 export { dataExtentOf } from "./data/data-extent-of.ts";
 export type { SeriesData } from "./data/series-data.ts";
+export {
+    type DensityGrid,
+    type DensityRegion,
+    type DensitySeries,
+    densityGrid,
+} from "./density/density-grid.ts";
 export { downsampleLttb } from "./downsample/downsample-lttb.ts";
 export { downsampleMinMax } from "./downsample/downsample-min-max.ts";
 export type {
@@ -85,6 +91,11 @@ export {
 export { type Direction, inlineRange } from "./geometry/inline-range.ts";
 export { linePath } from "./geometry/line-path.ts";
 export { type PixelMap, projectPoints } from "./geometry/project-points.ts";
+export {
+    createScatterIndex,
+    type IndexScale,
+    type ScatterIndex,
+} from "./hit/create-scatter-index.ts";
 export {
     createSpatialIndex,
     type IndexedSeries,

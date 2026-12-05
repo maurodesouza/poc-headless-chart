@@ -5,7 +5,15 @@
 // layer over it. Framework-free: the painter subscribes to the engine itself and never waits for
 // a framework render. The look comes from tokens (CSS custom properties, `read-chart-tokens.ts`),
 // read on a theme change only, or from the app's paint function.
+//
+// Its frame pipeline (docs/decisions.md, Epic C): during a zoom or pan gesture a step is first
+// drawn as the last exact frame scaled and moved (the preview: one `drawImage`, exact in position
+// for linear and time axes), and painted exactly again when the preview drifts too far or two
+// frames after the gesture's last step; dense square points are aggregated per device pixel
+// (level of detail) and round ones stamped from a mask; downsampled lines are filled as their
+// per-column envelope instead of stroked.
 import type { CommandResult } from "../commands/command-types.ts";
+import type { DensityGrid } from "../density/density-grid.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
 import type {
     ChartView,
@@ -15,14 +23,19 @@ import type {
 import type { BarRect } from "../geometry/bar-rects.ts";
 import type { SeriesKind } from "../model/chart-types.ts";
 import type { ChartModel } from "../model/create-chart-model.ts";
+import { type AxisLine, axisLine } from "./axis-line.ts";
 import { backingStore } from "./backing-store.ts";
-import { type CanvasHost, canvasHostOf } from "./canvas-host.ts";
+import {
+    type CanvasHost,
+    canvasHostOf,
+    type OffPageCanvas,
+} from "./canvas-host.ts";
 import {
     parseCanvasColor,
     type RasterRegion,
     type Rgba,
-    rasterSquares,
 } from "./raster-points.ts";
+import { rasterScatterLayers } from "./raster-scatter-layers.ts";
 import {
     type ChartTokens,
     readChartTokens,
@@ -71,13 +84,20 @@ export type PaintFunction = (
 
 /** What the last paints cost (a report for the perf harness, never a gate). */
 export interface PaintStats {
-    /** the last paint, ms */
+    /** the last paint (exact or preview), ms */
     readonly paintMs: number;
-    /** points of the last paint written as pixels (token mode's square scatter points) */
+    /** points of the last exact paint written as pixels (token mode's scatter points) */
     readonly rasterPoints: number;
+    /** device pixels the last exact paint's level of detail drew points in (0: none) */
+    readonly densityCells: number;
     /** the last token read, ms */
     readonly tokenMs: number;
+    /** paints, previews included */
     readonly paints: number;
+    /** paints that were previews (the last exact frame transformed) */
+    readonly previews: number;
+    /** the last paint was a preview */
+    readonly previewing: boolean;
     readonly tokenReads: number;
 }
 
@@ -98,6 +118,16 @@ export interface CanvasPainterOptions {
     readonly paint?: PaintFunction;
     /** only the series of these kinds (the others drawn in SVG); default: every series */
     readonly kind?: SeriesKind | readonly SeriesKind[];
+    /**
+     * During a zoom or pan gesture, draw each step as the last exact frame transformed and paint
+     * exactly when it drifts or the gesture rests (needs `host.createCanvas`); default true.
+     */
+    readonly preview?: boolean;
+    /**
+     * Token mode: when opaque square points outnumber the plot's device pixels, aggregate them per
+     * pixel and paint the pixels (the same picture); default true.
+     */
+    readonly levelOfDetail?: boolean;
 }
 
 /** Every `painter.get` key and its value. */
@@ -181,6 +211,149 @@ function traceArea(
     close(length - 1);
 }
 
+/**
+ * The highest point (least y) a segment stroked `r` wide with round ends and joins reaches over
+ * the columns `[a, b]`: `+Infinity` when it does not reach them. The stroke is the segment's
+ * capsule; its top over a band beside the columns is convex in the distance, so its least value
+ * is at the stationary point clamped to the band.
+ */
+function capsuleTop(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    a: number,
+    b: number,
+    r: number,
+): number {
+    if (x1 < a - r || x0 > b + r) return Number.POSITIVE_INFINITY;
+    const slope = x1 > x0 ? (y1 - y0) / (x1 - x0) : 0;
+    const yAt = (x: number) =>
+        x1 > x0 ? y0 + slope * (x - x0) : Math.min(y0, y1);
+    let best = Number.POSITIVE_INFINITY;
+    const from = Math.max(a, x0);
+    const to = Math.min(b, x1);
+    if (from <= to) best = Math.min(yAt(from), yAt(to)) - r;
+    // beside the columns, at a distance d from their edge: y(edge ± d) − √(r² − d²)
+    const band = (lo: number, hi: number, edge: number, side: number) => {
+        if (lo > hi) return;
+        const near = side < 0 ? edge - hi : lo - edge;
+        const far = side < 0 ? edge - lo : hi - edge;
+        const k = side * slope;
+        const stationary = k < 0 ? (-k * r) / Math.sqrt(1 + k * k) : 0;
+        const d = Math.min(far, Math.max(near, stationary));
+        const top =
+            yAt(edge + side * d) - Math.sqrt(Math.max(0, r * r - d * d));
+        if (top < best) best = top;
+    };
+    band(Math.max(a - r, x0), Math.min(a, x1), a, -1);
+    band(Math.max(b, x0), Math.min(b + r, x1), b, 1);
+    return best;
+}
+
+/** Sample columns per device pixel column of a line's envelope (its anti-aliasing across). */
+const ENVELOPE_SAMPLES = 2;
+
+/**
+ * A downsampled line as the ink its stroke leaves, to be filled: in each device pixel column, the
+ * stretches the stroke covers along the column's centre line (each segment as a capsule of the
+ * line width: round ends and joins, as the SVG renderer strokes it), merged where they overlap and
+ * traced as rectangles one device pixel wide. The
+ * same ink as stroking the min-max zigzag, for a fraction of the cost: a wide stroke of thousands
+ * of joins is the canvas' most expensive path to rasterize, on the main thread.
+ */
+function traceEnvelope(
+    context: CanvasRenderingContext2D,
+    points: Float32Array,
+    length: number,
+    halfWidth: number,
+    ratio: number,
+): void {
+    const unit = 1 / (ratio * ENVELOPE_SAMPLES);
+    const r = halfWidth;
+    /** per column (by index), the stretch still growing: its top and bottom */
+    const tops = new Map<number, number>();
+    const bottoms = new Map<number, number>();
+    const emit = (k: number) => {
+        const top = tops.get(k) as number;
+        context.rect(k * unit, top, unit, (bottoms.get(k) as number) - top);
+    };
+    /** Adds one segment's capsule to the columns it reaches. */
+    const add = (x0: number, y0: number, x1: number, y1: number) => {
+        const [ax, ay, bx, by] = x0 <= x1 ? [x0, y0, x1, y1] : [x1, y1, x0, y0];
+        const from = Math.floor((ax - r) / unit);
+        const to = Math.floor((bx + r) / unit);
+        for (let k = from; k <= to; k++) {
+            // the stroke along the column's centre line: what a pixel centre there samples
+            const centre = (k + 0.5) * unit;
+            const top = capsuleTop(ax, ay, bx, by, centre, centre, r);
+            if (!Number.isFinite(top)) continue;
+            const bottom = -capsuleTop(ax, -ay, bx, -by, centre, centre, r);
+            const openTop = tops.get(k);
+            const openBottom = bottoms.get(k);
+            if (
+                openTop === undefined ||
+                openBottom === undefined ||
+                top > openBottom ||
+                bottom < openTop
+            ) {
+                // a stretch apart from the open one: the open one is done
+                if (openTop !== undefined) emit(k);
+                tops.set(k, top);
+                bottoms.set(k, bottom);
+            } else {
+                if (top < openTop) tops.set(k, top);
+                if (bottom > openBottom) bottoms.set(k, bottom);
+            }
+        }
+        // columns left behind are done
+        for (const k of tops.keys()) {
+            if (k >= from) continue;
+            emit(k);
+            tops.delete(k);
+            bottoms.delete(k);
+        }
+    };
+    let previousX = Number.NaN;
+    let previousY = Number.NaN;
+    for (let i = 0; i < length; i++) {
+        const x = points[i * 2] as number;
+        const y = points[i * 2 + 1] as number;
+        if (Number.isNaN(x) || Number.isNaN(y)) {
+            previousX = previousY = Number.NaN;
+            continue;
+        }
+        if (Number.isNaN(previousX)) add(x, y, x, y);
+        else add(previousX, previousY, x, y);
+        previousX = x;
+        previousY = y;
+    }
+    for (const k of tops.keys()) emit(k);
+}
+
+/** Strokes a line, or fills its envelope when it is downsampled (`traceEnvelope`). */
+function drawLine(
+    context: CanvasRenderingContext2D,
+    mark: PaintMark,
+    lineWidth: number,
+    pixelRatio: number,
+): void {
+    context.beginPath();
+    if (mark.series.downsampled) {
+        traceEnvelope(
+            context,
+            mark.points,
+            mark.length,
+            lineWidth / 2,
+            pixelRatio,
+        );
+        context.fill();
+        return;
+    }
+    traceLine(context, mark.points, mark.length);
+    context.stroke();
+}
+
 /** Token mode: draws a mark with its series' tokens. */
 export function paintMark(
     context: CanvasRenderingContext2D,
@@ -198,9 +371,7 @@ export function paintMark(
     context.lineCap = "round";
     switch (mark.kind) {
         case "line":
-            context.beginPath();
-            traceLine(context, mark.points, mark.length);
-            context.stroke();
+            drawLine(context, mark, tokens.lineWidth, state.pixelRatio);
             return;
         case "area": {
             const alpha = context.globalAlpha;
@@ -209,9 +380,7 @@ export function paintMark(
             traceArea(context, mark.points, mark.length, mark.baseline);
             context.fill();
             context.globalAlpha = alpha;
-            context.beginPath();
-            traceLine(context, mark.points, mark.length);
-            context.stroke();
+            drawLine(context, mark, tokens.lineWidth, state.pixelRatio);
             return;
         }
         case "scatter": {
@@ -284,10 +453,31 @@ function colorOf(
     return color ?? undefined;
 }
 
+/** What `rasterScatter` drew. */
+interface Rastered {
+    readonly series: ReadonlySet<string>;
+    readonly points: number;
+    readonly densityCells: number;
+}
+
+const NOTHING: Rastered = {
+    series: NOTHING_RASTERED,
+    points: 0,
+    densityCells: 0,
+};
+
+/** The buffers rasterScatter keeps between paints of one size. */
+interface RasterBuffers {
+    image: (width: number, height: number) => ImageData | undefined;
+    grid?: DensityGrid;
+}
+
 /**
- * Writes the square scatter points of every visible series into one pixel buffer of the plot and
- * puts it on the canvas; returns the series drawn so. A series whose colour the context does not
- * normalize to RGB, or whose points are circles, is left to the paths.
+ * Writes the scatter points of every visible series into one pixel buffer of the plot and puts it
+ * on the canvas; returns what it drew. Square points are written as pixels, round ones stamped
+ * from a coverage mask; when every series is opaque squares of one size and the points outnumber
+ * the plot's device pixels, they are aggregated per pixel first (level of detail). A series whose
+ * colour the context does not normalize to RGB is left to the paths.
  */
 function rasterScatter(
     context: CanvasRenderingContext2D,
@@ -296,46 +486,105 @@ function rasterScatter(
     scaleX: number,
     scaleY: number,
     opacityOf: (seriesId: string) => number,
-    imageOf: (width: number, height: number) => ImageData | undefined,
-): ReadonlySet<string> {
-    const candidates = view.series.filter((series) => {
-        const own = tokens.series[series.seriesId];
-        return (
+    buffers: RasterBuffers,
+    levelOfDetail: boolean,
+): Rastered {
+    const candidates = view.series.filter(
+        (series) =>
             series.kind === "scatter" &&
-            own?.pointShape === "square" &&
-            colorOf(context, tokens, series.seriesId) !== undefined
-        );
-    });
-    if (candidates.length === 0) return NOTHING_RASTERED;
+            tokens.series[series.seriesId] !== undefined &&
+            colorOf(context, tokens, series.seriesId) !== undefined,
+    );
+    if (candidates.length === 0) return NOTHING;
     const { plot } = view;
     const x = Math.round(plot.x * scaleX);
     const y = Math.round(plot.y * scaleY);
     const width = Math.round((plot.x + plot.width) * scaleX) - x;
     const height = Math.round((plot.y + plot.height) * scaleY) - y;
-    if (width <= 0 || height <= 0) return NOTHING_RASTERED;
-    const image = imageOf(width, height);
-    if (!image?.data) return NOTHING_RASTERED;
+    if (width <= 0 || height <= 0) return NOTHING;
+    const image = buffers.image(width, height);
+    if (!image?.data) return NOTHING;
     const region: RasterRegion = { x, y, width, height, pixels: image.data };
-    for (const series of candidates) {
-        const own = tokens.series[series.seriesId] as SeriesTokens;
-        rasterSquares(
-            region,
-            series.points,
-            series.length,
-            scaleX,
-            scaleY,
-            own.pointSize,
-            colorOf(context, tokens, series.seriesId) as Rgba,
-            opacityOf(series.seriesId),
-        );
-    }
+    const own = (series: SeriesView) =>
+        tokens.series[series.seriesId] as SeriesTokens;
+    let points = 0;
+    for (const series of candidates) points += series.length;
+    const { grid, densityCells } = rasterScatterLayers(
+        region,
+        candidates.map((series) => ({
+            points: series.points,
+            length: series.length,
+            color: colorOf(context, tokens, series.seriesId) as Rgba,
+            opacity: opacityOf(series.seriesId),
+            size: own(series).pointSize,
+            shape: own(series).pointShape,
+        })),
+        scaleX,
+        scaleY,
+        levelOfDetail,
+        buffers.grid,
+    );
+    buffers.grid = grid;
     context.putImageData(image, x, y);
-    return new Set(candidates.map((series) => series.seriesId));
+    return {
+        series: new Set(candidates.map((series) => series.seriesId)),
+        points,
+        densityCells,
+    };
 }
 
 const sameKey = (a: readonly unknown[], b: readonly unknown[]) =>
     a.length === b.length &&
     a.every((value, index) => Object.is(value, b[index]));
+
+/** A preview's transform, CSS pixels: new = s × old + t on each axis. */
+interface PreviewTransform {
+    readonly sx: number;
+    readonly tx: number;
+    readonly sy: number;
+    readonly ty: number;
+}
+
+/** How far a preview may drift from its exact frame before the painter paints exactly again. */
+const PREVIEW_SCALE = 1.25;
+/** The least share of the plot the transformed exact frame must still cover. */
+const PREVIEW_COVERAGE = 0.85;
+
+/** The same transform on every axis of one dimension, or undefined. */
+function dimensionTransform(
+    view: ChartView,
+    axisIds: readonly string[],
+    exact: ReadonlyMap<string, AxisLine>,
+): { s: number; t: number } | undefined {
+    let result: { s: number; t: number } | undefined;
+    for (const axisId of axisIds) {
+        const axis = view.axisBy[axisId];
+        const now = axis && axisLine(axis);
+        const then = exact.get(axisId);
+        if (!now || !then) return undefined;
+        const s = now.a / then.a;
+        const t = now.p0 + now.a * (then.d0 - now.d0) - s * then.p0;
+        if (!Number.isFinite(s) || !Number.isFinite(t)) return undefined;
+        if (
+            result &&
+            (Math.abs(result.s - s) > 1e-9 * Math.abs(s) ||
+                Math.abs(result.t - t) > 1e-6)
+        ) {
+            return undefined;
+        }
+        result = { s, t };
+    }
+    return result;
+}
+
+/** The share of [start, start + length] the transformed span still covers. */
+function covered(start: number, length: number, s: number, t: number) {
+    const a = s * start + t;
+    const b = s * (start + length) + t;
+    const from = Math.max(start, Math.min(a, b));
+    const to = Math.min(start + length, Math.max(a, b));
+    return length > 0 ? Math.max(0, to - from) / length : 0;
+}
 
 /** Creates the painter of one canvas, over a chart's engine. */
 export function createCanvasPainter(
@@ -344,6 +593,9 @@ export function createCanvasPainter(
     const { engine, model, canvas } = options;
     const host = options.host ?? canvasHostOf(canvas);
     let paint = options.paint ?? paintMark;
+    const levelOfDetail = options.levelOfDetail ?? true;
+    const previews =
+        (options.preview ?? true) && host.createCanvas !== undefined;
     const kinds =
         options.kind === undefined
             ? undefined
@@ -374,27 +626,40 @@ export function createCanvasPainter(
     // the raster buffer, kept while the plot's size holds: a gesture paints every frame, and a
     // new buffer per frame (a megabyte or more) is garbage the collector pays for mid-gesture
     let image: ImageData | undefined;
-    const imageOf = (
-        context: CanvasRenderingContext2D,
-        width: number,
-        height: number,
-    ) => {
-        if (image && image.width === width && image.height === height) {
-            image.data.fill(0);
+    let context2d: CanvasRenderingContext2D | null = null;
+    const buffers: RasterBuffers = {
+        image: (width, height) => {
+            if (image && image.width === width && image.height === height) {
+                image.data.fill(0);
+                return image;
+            }
+            image = context2d?.createImageData?.(width, height);
             return image;
-        }
-        image = context.createImageData?.(width, height);
-        return image;
+        },
     };
     let painted: readonly unknown[] = [];
     let force = 0;
     let stats: PaintStats = {
         paintMs: 0,
         rasterPoints: 0,
+        densityCells: 0,
         tokenMs: 0,
         paints: 0,
+        previews: 0,
+        previewing: false,
         tokenReads: 0,
     };
+    /** the last exact frame, copied off the page, and the axes it was drawn with */
+    let exact:
+        | {
+              surface: OffPageCanvas;
+              axes: Map<string, AxisLine>;
+              xAxisIds: readonly string[];
+              yAxisIds: readonly string[];
+          }
+        | undefined;
+    let previewedSince = false;
+    let refineFrame: number | undefined;
 
     const readTokens = (seriesIds: readonly string[]) => {
         const started = host.now();
@@ -408,8 +673,90 @@ export function createCanvasPainter(
         return tokens;
     };
 
+    /** Keeps a copy of the frame just painted, for the previews that follow it. */
+    const keepExact = (view: ChartView) => {
+        if (!previews || !host.createCanvas) return;
+        const xAxisIds = [
+            ...new Set(view.series.map((series) => series.xAxisId)),
+        ];
+        const yAxisIds = [
+            ...new Set(view.series.map((series) => series.yAxisId)),
+        ];
+        const axes = new Map<string, AxisLine>();
+        for (const axisId of [...xAxisIds, ...yAxisIds]) {
+            const axis = view.axisBy[axisId];
+            const line = axis && axisLine(axis);
+            if (!line) {
+                exact = undefined;
+                return;
+            }
+            axes.set(axisId, line);
+        }
+        let surface = exact?.surface;
+        if (!surface) {
+            surface = host.createCanvas(canvas.width, canvas.height);
+        }
+        if (surface.width !== canvas.width) surface.width = canvas.width;
+        if (surface.height !== canvas.height) surface.height = canvas.height;
+        const copy = surface.getContext("2d");
+        if (!copy) {
+            exact = undefined;
+            return;
+        }
+        copy.setTransform(1, 0, 0, 1, 0, 0);
+        copy.clearRect(0, 0, surface.width, surface.height);
+        copy.drawImage(canvas as unknown as CanvasImageSource, 0, 0);
+        exact = { surface, axes, xAxisIds, yAxisIds };
+    };
+
+    /** The transform from the last exact frame to `view`, while a preview may stand for it. */
+    const previewOf = (view: ChartView): PreviewTransform | undefined => {
+        if (!exact || view.series.length === 0) return undefined;
+        if (!(engine.is("zooming") || engine.is("panning"))) return undefined;
+        const xAxisIds = [
+            ...new Set(view.series.map((series) => series.xAxisId)),
+        ];
+        const yAxisIds = [
+            ...new Set(view.series.map((series) => series.yAxisId)),
+        ];
+        if (
+            !sameKey(xAxisIds, exact.xAxisIds) ||
+            !sameKey(yAxisIds, exact.yAxisIds)
+        ) {
+            return undefined;
+        }
+        const x = dimensionTransform(view, xAxisIds, exact.axes);
+        const y = dimensionTransform(view, yAxisIds, exact.axes);
+        if (!x || !y) return undefined;
+        const { plot } = view;
+        const drift = (s: number) => s > PREVIEW_SCALE || s < 1 / PREVIEW_SCALE;
+        if (drift(x.s) || drift(y.s)) return undefined;
+        const coverage =
+            covered(plot.x, plot.width, x.s, x.t) *
+            covered(plot.y, plot.height, y.s, y.t);
+        if (coverage < PREVIEW_COVERAGE) return undefined;
+        return { sx: x.s, tx: x.t, sy: y.s, ty: y.t };
+    };
+
+    const scheduleRefine = () => {
+        refineFrame ??= host.requestFrame(onRefine);
+    };
+    /** Paints exactly once a whole frame passed with no preview (the gesture rests or ended). */
+    const onRefine = () => {
+        refineFrame = undefined;
+        if (previewedSince) {
+            previewedSince = false;
+            scheduleRefine();
+            return;
+        }
+        if (stats.previewing) {
+            force += 1;
+            paintIfChanged(true);
+        }
+    };
+
     /** Paints when anything drawn changed since the last paint. */
-    const paintIfChanged = () => {
+    const paintIfChanged = (exactOnly = false) => {
         const all = engine.get("view");
         const view = kinds ? ofKinds(all, kinds) : all;
         const ids = model.get("chart-state").series.map((entry) => entry.id);
@@ -435,13 +782,59 @@ export function createCanvasPainter(
             force,
         ];
         if (sameKey(key, painted)) return;
+        const onlyGeometry =
+            !exactOnly &&
+            painted.length > 0 &&
+            sameKey(key.slice(1), painted.slice(1));
         painted = key;
 
         const started = host.now();
         const store = backingStore(view.width, view.height, pixelRatio);
+        const transform = onlyGeometry ? previewOf(view) : undefined;
+        if (transform && exact) {
+            // the preview: the last exact frame, scaled and moved, clipped to the plot
+            const context = canvas.getContext("2d");
+            if (!context) return;
+            const { plot } = view;
+            context.setTransform(1, 0, 0, 1, 0, 0);
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            context.save();
+            context.setTransform(store.scaleX, 0, 0, store.scaleY, 0, 0);
+            context.beginPath();
+            context.rect(plot.x, plot.y, plot.width, plot.height);
+            context.clip();
+            context.setTransform(
+                transform.sx,
+                0,
+                0,
+                transform.sy,
+                transform.tx * store.scaleX,
+                transform.ty * store.scaleY,
+            );
+            // nearest pixels: a smoothed resample blurs thin strokes below the ink they had
+            context.imageSmoothingEnabled = false;
+            context.drawImage(
+                exact.surface as unknown as CanvasImageSource,
+                0,
+                0,
+            );
+            context.restore();
+            previewedSince = true;
+            scheduleRefine();
+            stats = {
+                ...stats,
+                paintMs: host.now() - started,
+                paints: stats.paints + 1,
+                previews: stats.previews + 1,
+                previewing: true,
+            };
+            return;
+        }
+
         if (canvas.width !== store.width) canvas.width = store.width;
         if (canvas.height !== store.height) canvas.height = store.height;
         const context = canvas.getContext("2d");
+        context2d = context;
         if (!context) return;
         context.setTransform(1, 0, 0, 1, 0, 0);
         context.clearRect(0, 0, store.width, store.height);
@@ -458,7 +851,7 @@ export function createCanvasPainter(
             selecting && !selected.has(seriesId)
                 ? current.unselectedOpacity
                 : 1;
-        // token mode: square scatter points as pixels, under every other mark
+        // token mode: scatter points as pixels, under every other mark
         const rastered =
             paint === paintMark
                 ? rasterScatter(
@@ -468,12 +861,13 @@ export function createCanvasPainter(
                       store.scaleX,
                       store.scaleY,
                       opacityOf,
-                      (width, height) => imageOf(context, width, height),
+                      buffers,
+                      levelOfDetail,
                   )
-                : NOTHING_RASTERED;
+                : NOTHING;
         for (const series of view.series) {
             const seriesTokens = current.series[series.seriesId];
-            if (!seriesTokens || rastered.has(series.seriesId)) continue;
+            if (!seriesTokens || rastered.series.has(series.seriesId)) continue;
             context.save();
             paint(
                 context,
@@ -497,16 +891,15 @@ export function createCanvasPainter(
             );
             context.restore();
         }
-        let rasterPoints = 0;
-        for (const series of view.series) {
-            if (rastered.has(series.seriesId)) rasterPoints += series.length;
-        }
         context.restore();
+        keepExact(view);
         stats = {
             ...stats,
             paintMs: host.now() - started,
-            rasterPoints,
+            rasterPoints: rastered.points,
+            densityCells: rastered.densityCells,
             paints: stats.paints + 1,
+            previewing: false,
         };
     };
 
@@ -520,7 +913,7 @@ export function createCanvasPainter(
     let frame: number | undefined;
     const onFrame = () => {
         frame = undefined;
-        paintIfChanged();
+        paintIfChanged(true);
     };
     /** a change from the page (the theme, the pixel ratio): painted on the next frame */
     const schedule = () => {
@@ -531,7 +924,7 @@ export function createCanvasPainter(
         tokens = undefined;
         schedule();
     });
-    paintIfChanged();
+    paintIfChanged(true);
 
     return {
         get: ((key: keyof PainterGetMap) => {
@@ -557,16 +950,16 @@ export function createCanvasPainter(
                     paint =
                         (payload as PainterActionMap["set-paint"] | undefined)
                             ?.paint ?? paintMark;
-                    paintIfChanged();
+                    paintIfChanged(true);
                     return { ok: true, value: null };
                 case "refresh-tokens":
                     tokens = undefined;
                     force += 1;
-                    paintIfChanged();
+                    paintIfChanged(true);
                     return { ok: true, value: null };
                 case "repaint":
                     force += 1;
-                    paintIfChanged();
+                    paintIfChanged(true);
                     return { ok: true, value: null };
                 default:
                     return {
@@ -583,7 +976,9 @@ export function createCanvasPainter(
             stopRatio();
             stopTheme();
             if (frame !== undefined) host.cancelFrame(frame);
+            if (refineFrame !== undefined) host.cancelFrame(refineFrame);
             frame = undefined;
+            refineFrame = undefined;
         },
     };
 }

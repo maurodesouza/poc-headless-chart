@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+    circleMask,
     parseCanvasColor,
     type RasterRegion,
+    rasterMask,
     rasterSquares,
 } from "../../src/canvas/raster-points.ts";
 
@@ -125,5 +127,38 @@ describe("rasterSquares", () => {
             0.5,
         );
         expect(pixel(empty, 0, 0)).toEqual([0, 0, 255, 128]);
+    });
+});
+
+describe("circleMask and rasterMask", () => {
+    it("covers a disc: full in the middle, partial at the rim, symmetric", () => {
+        const mask = circleMask(6);
+        expect(mask.side).toBe(6);
+        const at = (x: number, y: number) => mask.coverage[y * 6 + x] as number;
+        expect(at(2, 2)).toBe(1);
+        expect(at(0, 0)).toBeLessThan(0.2);
+        expect(at(0, 2)).toBeGreaterThan(0);
+        expect(at(0, 2)).toBeLessThan(1);
+        expect(at(5, 3)).toBe(at(0, 2));
+        expect(circleMask(6)).toBe(mask);
+    });
+
+    it("stamps opaque cover as words and blends the rim", () => {
+        const target = region(10, 10);
+        rasterMask(
+            target,
+            new Float32Array([5, 5, Number.NaN, 1]),
+            2,
+            1,
+            1,
+            circleMask(4),
+            [0, 0, 255, 1],
+            1,
+        );
+        expect(pixel(target, 4, 4)).toEqual([0, 0, 255, 255]);
+        const rim = pixel(target, 3, 3);
+        expect(rim[3]).toBeGreaterThan(0);
+        expect(rim[3]).toBeLessThan(255);
+        expect(pixel(target, 0, 0)).toEqual([0, 0, 0, 0]);
     });
 });

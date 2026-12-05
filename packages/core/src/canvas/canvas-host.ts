@@ -24,7 +24,24 @@ export interface CanvasHost {
     observeTheme(callback: () => void): () => void;
     /** the element's computed style (read on a theme change only, never per frame) */
     readStyle(element: Element): TokenSource;
+    /**
+     * A canvas off the page, for the painter's copy of its last exact frame (the zoom preview).
+     * Without it the painter never previews.
+     */
+    createCanvas?(width: number, height: number): OffPageCanvas;
 }
+
+/** A canvas the painter draws into off the page (an `HTMLCanvasElement` or an `OffscreenCanvas`). */
+export interface OffPageCanvas {
+    width: number;
+    height: number;
+    getContext(type: "2d"): CanvasDrawingContext | null;
+}
+
+/** The part of a 2D context the painter uses (an `HTMLCanvasElement`'s or an `OffscreenCanvas`'). */
+export type CanvasDrawingContext =
+    | CanvasRenderingContext2D
+    | OffscreenCanvasRenderingContext2D;
 
 /** The canvas host of an element's window. */
 export function canvasHostOf(element: Element): CanvasHost {
@@ -73,5 +90,11 @@ export function canvasHostOf(element: Element): CanvasHost {
             };
         },
         readStyle: (target) => view.getComputedStyle(target),
+        createCanvas: (width, height) => {
+            const surface = element.ownerDocument.createElement("canvas");
+            surface.width = width;
+            surface.height = height;
+            return surface;
+        },
     };
 }

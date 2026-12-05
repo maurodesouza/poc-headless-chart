@@ -219,7 +219,7 @@ describe("the canvas painter", () => {
         expect(canvas.named("fillRect")).toHaveLength(2);
     });
 
-    it("token mode writes square scatter points as pixels under the paths; circles stay paths", () => {
+    it("token mode writes scatter points as pixels under the paths, circles stamped from a mask", () => {
         const data = createChartData();
         const model = createChartModel(
             {
@@ -271,8 +271,10 @@ describe("the canvas painter", () => {
         );
         // three 2 px squares at ratio 2: 4 × 4 device pixels each, clipped at the plot's corners
         expect(painted.length).toBeGreaterThan(16);
-        expect(painter.get("paint-stats").rasterPoints).toBe(3);
-        expect(canvas.named("arc")).toHaveLength(3);
+        expect(painter.get("paint-stats").rasterPoints).toBe(6);
+        // no path per point, round ones included
+        expect(canvas.named("arc")).toHaveLength(0);
+        expect(canvas.named("rect")).toHaveLength(1);
         // paint function mode draws every series itself
         canvas.clear();
         const seen: string[] = [];
