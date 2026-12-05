@@ -7,9 +7,12 @@ import { chartFrame } from "../kit/chart-frame.ts";
 import { clusters } from "../kit/clusters.ts";
 import { probe } from "../kit/probe.ts";
 
-export function scatterEcharts(root: HTMLElement): void {
-    const container = chartFrame(root, "ECharts: scatter-300k");
-    const data = clusters.create();
+export function scatterEcharts(root: HTMLElement, points = 300_000): void {
+    const container = chartFrame(
+        root,
+        `ECharts: scatter-${points === 300_000 ? "300k" : `${points / 1_000_000}m`}`,
+    );
+    const data = clusters.create(points);
     const chart = echarts.init(container, undefined, { renderer: "canvas" });
     chart.on("finished", () => probe.firstRender());
     chart.setOption({

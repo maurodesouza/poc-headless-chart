@@ -11,9 +11,12 @@ import { probe } from "../kit/probe.ts";
 /** A wheel notch of 100 zooms by e^(100 × this), as the Fragiola engine. */
 const WHEEL_SPEED = 0.0015;
 
-export function scatterUplot(root: HTMLElement): void {
-    const container = chartFrame(root, "uPlot: scatter-300k");
-    const data = clusters.create();
+export function scatterUplot(root: HTMLElement, points = 300_000): void {
+    const container = chartFrame(
+        root,
+        `uPlot: scatter-${points === 300_000 ? "300k" : `${points / 1_000_000}m`}`,
+    );
+    const data = clusters.create(points);
     let xMin = Number.POSITIVE_INFINITY;
     let xMax = Number.NEGATIVE_INFINITY;
     for (const cluster of data) {

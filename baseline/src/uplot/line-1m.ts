@@ -10,9 +10,12 @@ import { walks } from "../kit/walks.ts";
 /** A wheel notch of 100 zooms by e^(100 × this), as the Fragiola engine. */
 const WHEEL_SPEED = 0.0015;
 
-export function lineUplot(root: HTMLElement): void {
-    const container = chartFrame(root, "uPlot: line-1m");
-    const series = walks.create();
+export function lineUplot(root: HTMLElement, count = 3): void {
+    const container = chartFrame(
+        root,
+        `uPlot: ${count === 3 ? "line-1m" : `line-${count}m`}`,
+    );
+    const series = walks.create(count);
     const first = series[0];
     if (!first) return;
     const data: uPlot.AlignedData = [first.x, ...series.map((walk) => walk.y)];
@@ -29,9 +32,9 @@ export function lineUplot(root: HTMLElement): void {
             scales: { x: { time: true } },
             series: [
                 {},
-                ...walks.names.map((name, index) => ({
-                    label: name,
-                    stroke: walks.colors[index],
+                ...series.map((_, index) => ({
+                    label: walks.nameOf(index),
+                    stroke: walks.colorOf(index),
                     width: 1.25,
                     points: { show: false },
                 })),
