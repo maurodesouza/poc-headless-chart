@@ -13,12 +13,12 @@ in [`docs/decisions.md`](docs/decisions.md).
 
 | workspace | name | contains | depends on |
 | --- | --- | --- | --- |
-| `packages/core` | `@poc/chart` | the renderer-agnostic core: scales, ticks, downsampling, geometry, hit-testing, the data store, the model (model API) and the engine (measure, gestures, view) | nothing at runtime |
-| `packages/react` | `@poc/chart-react` | the React adapter: the `Chart.*` primitives rendering SVG over the core's view, and the part hooks | `@poc/chart`; peers `react`, `react-dom` |
+| `packages/core` | `@poc/chart` | the renderer-agnostic core: scales, ticks, downsampling, geometry, hit-testing, the data store, the model (model API), the engine (measure, gestures, keyboard, view); the opt-in canvas painter at `@poc/chart/canvas` | nothing at runtime |
+| `packages/react` | `@poc/chart-react` | the React adapter: the `Chart.*` primitives rendering SVG over the core's view (with the keyboard parts: focus indicator, live region, data table) and the part hooks; `ChartCanvas` at `@poc/chart-react/canvas` | `@poc/chart`; peers `react`, `react-dom` |
 | `packages/datasets` | `@poc/datasets` (private) | seeded synthetic data: random walks (1 M × 3), clustered scatter (300 k), small categorical sets | none |
 | `playground` | private | the scenarios at `/<scenario>` (Vite, React, Tailwind with the palette roles, light and dark) | the three packages |
-| `baseline` | private | the same scenarios in ECharts and uPlot, for comparison only | `echarts`, `uplot` (devDependencies) |
-| `e2e` | private | Playwright: behaviour and contract tests (CI), and the performance harness (`pnpm perf`, local only) | |
+| `baseline` | private | the same scenarios in ECharts and uPlot, for comparison only; Recharts as a size subject only | `echarts`, `uplot`, `recharts` (devDependencies) |
+| `e2e` | private | Playwright: behaviour, contract, alignment and accessibility tests (CI), and the performance harness (`pnpm perf`, local only) | |
 
 ## Non-negotiable rules
 
@@ -58,8 +58,8 @@ implementation detail.
    question 5, recorded in `docs/decisions.md` with its cost.
 6. **No code from references.** ECharts, uPlot, d3, visx and Recharts may be read to understand
    behaviour; nothing is copied, adapted or translated (Fragiola guidelines,
-   `core-and-adapters.md#upstream-references`). ECharts and uPlot are installed only in
-   `baseline/`, a private comparison app, and never imported by `packages/*`
+   `core-and-adapters.md#upstream-references`). ECharts and uPlot (and Recharts, for the
+   size report of Epic B) are installed only in `baseline/`, a private comparison app, and never imported by `packages/*`
    (`tests/dependencies.test.ts`). Code reused from a Fragiola project carries
    `// Adapted from <project> (fragiola/<repo>, <path>), same author and licence.`
 7. **Nothing is published.** Private workspaces only: no npm release, no docs site. The
@@ -79,16 +79,17 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
   (`createLinearScale` → `create-linear-scale.ts`, `ChartLine` → `chart-line.tsx`). Tool
   suffixes stay (`.test.ts`, `.perf.ts`, `.config.ts`). The only exceptions are names a tool
   fixes (`README.md`, `AGENTS.md`, `LICENSE`, `index.html`, `package.json`).
-- **A package's `src/` is never flat.** Its root holds only its entries (`index.ts`, `parts.ts`).
+- **A package's `src/` is never flat.** Its root holds only its entries (`index.ts`, `parts.ts`,
+  `canvas.ts`).
 
   | workspace | folders |
   | --- | --- |
-  | `core` | one per domain: `scale/`, `tick/`, `time-zone/`, `downsample/`, `geometry/`, `hit/`, `data/`, `model/`, `commands/`, `schema/`, `engine/` |
-  | `react` | `components/`, `hooks/`, `utils/`; the namespace in `parts.ts` |
+  | `core` | one per domain: `scale/`, `tick/`, `time-zone/`, `downsample/`, `geometry/`, `hit/`, `data/`, `model/`, `commands/`, `schema/`, `engine/`, `keyboard/`, `canvas/` (reached only from the `canvas.ts` entry) |
+  | `react` | `components/`, `hooks/`, `utils/`, `canvas/`; the namespace in `parts.ts` |
   | `datasets` | `random/`, `series/`, `scatter/`, `categories/` |
-  | `playground` | `app/` (shell), `scenarios/<scenario>/` (and the manifest `scenarios.ts`), `kit/` (router, theme, probes), `theme/` |
+  | `playground` | `app/` (shell), `scenarios/<scenario>/` (and the manifest `scenarios.ts`), `kit/` (router, theme, probes, and the app code scenarios share: undo, URL state, announcements), `theme/` |
   | `baseline` | `echarts/`, `uplot/`, `kit/` |
-  | `e2e` | `behaviour/`, `contract/`, `perf/` |
+  | `e2e` | `behaviour/`, `contract/`, `alignment/` (canvas against SVG, pixel by pixel), `a11y/`, `perf/` |
 
 - **One public function, component or hook per file**, with its types beside it. Functions used
   only together may share a file.
@@ -112,7 +113,7 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
 | Vitest | 5 |
 | Playwright | 1.65 (Chromium), `@axe-core/playwright` |
 | Biome | 2.6 |
-| ECharts 6, uPlot 1.6 | `baseline/` only |
+| ECharts 6, uPlot 1.6, Recharts 3 | `baseline/` only (Recharts: the size report only) |
 
 **Pin dependencies to exact versions published at least 7 days before install**
 (`npm view <pkg> time`), and check the current version on the registry when installing.
@@ -128,6 +129,7 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
 | `pnpm test` | Vitest: the repo's own tests and every package's |
 | `pnpm build` | the playground and the baseline (production builds) |
 | `pnpm bench` | the core's bench (`scripts/bench.ts`) → `docs/reports/data/core-bench.json`; a report |
+| `pnpm size` | the size report (`scripts/size.ts`): the entries and the baselines bundled the same way → `docs/reports/data/size.json`; a report |
 | `pnpm e2e` | the Playwright suite (`e2e/`, project `e2e`: behaviour and contract), against production builds |
 | `pnpm perf` | the performance harness (`e2e/`, project `perf`) → `docs/reports/data/<scenario>.json`; local only, a report (`PERF_REPEATS`, default 3) |
 | `pnpm playground` | the playground's dev server on 5310 |
@@ -136,7 +138,8 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
 
 `.github/workflows/ci.yml` runs on pull requests and on a manual run:
 
-- **Checks**: `pnpm check`, `typecheck`, `test`, `build`.
+- **Checks**: `pnpm check`, `typecheck`, `test`, `build`, and `pnpm size` as a smoke check (it
+  must write its JSON; no value is asserted).
 - **E2E**: `pnpm e2e` in `mcr.microsoft.com/playwright:v<version>-noble`, `<version>` being the
   exact pinned `@playwright/test`. No `playwright install`. `tests/ci-workflow.test.ts` ties the
   tag to the pin.

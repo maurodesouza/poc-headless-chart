@@ -53,3 +53,40 @@ thousand lines, and pulls d3-array, d3-interpolate, d3-format and d3-time with i
 
 None of these blocks Epic A's scenarios; most would come back as opt-in subpaths in a real
 `@fragiola/charts`, written fresh.
+
+## Completed in Epic B: the whole core
+
+Counted again at the end of Epic B (2026-12-05, `packages/core/src/<module>/`; "code" leaves out
+comments and blank lines). The math above is a third of the core; the rest is what no
+dependency would have given anyway (the model API, the engine, the keyboard, the painter).
+
+| module | what it holds | lines | code |
+| --- | --- | --- | --- |
+| math: `scale/`, `tick/`, `time-zone/`, `downsample/`, `geometry/`, `hit/` | as above, plus the min-max block index (decision 12) | 1 500 | 1 228 |
+| `data/` | the data store: typed arrays per series, revisions, extents | 173 | 150 |
+| `model/`, `commands/`, `schema/` | the model API: state, bus, middleware, events, 14 commands with JSON Schemas, a JSON Schema validator | 1 881 | 1 685 |
+| `engine/` | measure, wheel / drag / pinch / brush / click gestures batched per frame, hover, view memoisation, structural style | 1 693 | 1 528 |
+| `keyboard/` | the keymap (RTL), x order for unsorted series, key targets, announcement records | 481 | 403 |
+| `canvas/` (opt-in entry) | the painter, tokens from CSS custom properties, backing store, raster fast path | 896 | 738 |
+| **core total** | | **6 624** | **5 732** |
+
+Tests: 3 683 lines in `packages/core/tests` (223 tests across the repo). The React adapter adds
+2 477 lines (2 058 code) for 25 `Chart.*` parts, 7 hooks and `ChartCanvas`.
+
+### What d3 would still not cover
+
+Besides the scale, tick, shape and data gaps listed above, a production chart needs pieces no
+d3 module gives either, and the POC does not have: log and band-on-band (grouped) axes, stacked
+areas, a second y axis' tick alignment, annotations and reference lines, legends with overflow,
+touch gestures tested on real devices, export (PNG, SVG, CSV), and number and date formatting
+helpers on `Intl` (the app writes its own today).
+
+### Effort to production scope
+
+A rough order, with the POC's measured lines as the unit (`production-scope.md` lists the work):
+the core's math grows by about half again (log and pow scales, curves, stacks, week ticks,
+formatting helpers: ~600–900 lines), the engine and model mostly harden rather than grow
+(append path, hover by value, tests on touch devices), and the canvas entry gains circles,
+bars and heatmaps as raster paths (~300–500 lines). Written without dependencies, that is weeks,
+not months, for one person who knows the POC; the cost the zero-deps rule adds over a d3 base is
+concentrated in time ticks and scales, which this POC already paid.

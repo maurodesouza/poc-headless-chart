@@ -6,7 +6,9 @@ Fragiola model API, all at once?
 
 - The question, the scenarios, the measurements and the verdict rules: [`docs/plan.md`](docs/plan.md).
 - The rules, the layout and the toolchain: [`AGENTS.md`](AGENTS.md).
-- The results: [`docs/reports/`](docs/reports).
+- **The answer: [`docs/reports/final.md`](docs/reports/final.md)** (go, with changes), with the
+  per-question reports in [`docs/reports/`](docs/reports) and the road to a library in
+  [`production-scope.md`](docs/reports/production-scope.md).
 
 Nothing here is published: every workspace is private.
 
@@ -21,6 +23,7 @@ pnpm test           # unit tests (core, adapter, datasets, repo guards)
 pnpm e2e            # Playwright: behaviour and contract, against production builds
 pnpm perf           # the performance harness: writes docs/reports/data/*.json (local only)
 pnpm bench          # the core's bench: writes docs/reports/data/core-bench.json
+pnpm size           # the size report: writes docs/reports/data/size.json
 ```
 
 `pnpm check`, `pnpm typecheck` and `pnpm build` are what CI runs besides the tests.
