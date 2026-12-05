@@ -130,10 +130,10 @@ export function ScatterChart(props: { points: number }) {
     return (
         <div className="flex flex-col gap-3">
             <p className="text-sm text-muted">
-                {props.points.toLocaleString("en")} points in six
-                clusters, drawn on a canvas. Wheel to zoom, drag to pan,
-                shift-drag to brush, click to select (shift-click adds),
-                double-click to reset. Tab to the chart for the keyboard.
+                {props.points.toLocaleString("en")} points in six clusters,
+                drawn on a canvas. Wheel to zoom, drag to pan, shift-drag to
+                brush, click to select (shift-click adds), double-click to
+                reset. Tab to the chart for the keyboard.
             </p>
             <Chart.Root
                 document={DOCUMENT}
