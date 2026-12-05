@@ -1,0 +1,77 @@
+// What the canvas painter needs from the page, injected like the engine's host
+// (`engine/chart-host.ts`): frames, the device pixel ratio and its changes, the theme's changes and
+// the computed style tokens are read from. By default all of it comes from the canvas' own window
+// (`ownerDocument.defaultView`), never from globals (AGENTS.md rule 2); tests pass a fake one.
+import { hostOf } from "../engine/chart-host.ts";
+
+/** The part of a computed style the painter reads: custom properties. */
+export interface TokenSource {
+    getPropertyValue(name: string): string;
+}
+
+export interface CanvasHost {
+    requestFrame(callback: (time: number) => void): number;
+    cancelFrame(id: number): void;
+    now(): number;
+    /** the device pixels per CSS pixel now */
+    pixelRatio(): number;
+    /** calls back when the device pixel ratio changes (a zoom, a move to another screen) */
+    observePixelRatio(callback: () => void): () => void;
+    /**
+     * Calls back when the theme may have changed: an attribute of the root element (`data-theme`,
+     * `class`, `style`) or `prefers-color-scheme`.
+     */
+    observeTheme(callback: () => void): () => void;
+    /** the element's computed style (read on a theme change only, never per frame) */
+    readStyle(element: Element): TokenSource;
+}
+
+/** The canvas host of an element's window. */
+export function canvasHostOf(element: Element): CanvasHost {
+    const view = element.ownerDocument.defaultView;
+    if (!view) {
+        throw new Error("The chart's canvas is not in a window");
+    }
+    const frames = hostOf(element);
+    return {
+        requestFrame: frames.requestFrame,
+        cancelFrame: frames.cancelFrame,
+        now: frames.now,
+        pixelRatio: () => view.devicePixelRatio || 1,
+        observePixelRatio: (callback) => {
+            // a media query on the current ratio fires once when it stops matching: re-armed on
+            // every change
+            let query: MediaQueryList | undefined;
+            const arm = () => {
+                query?.removeEventListener("change", onChange);
+                query = view.matchMedia?.(
+                    `(resolution: ${view.devicePixelRatio || 1}dppx)`,
+                );
+                query?.addEventListener("change", onChange);
+            };
+            const onChange = () => {
+                arm();
+                callback();
+            };
+            arm();
+            return () => query?.removeEventListener("change", onChange);
+        },
+        observeTheme: (callback) => {
+            const root = element.ownerDocument.documentElement;
+            const observer = view.MutationObserver
+                ? new view.MutationObserver(() => callback())
+                : undefined;
+            observer?.observe(root, {
+                attributes: true,
+                attributeFilter: ["data-theme", "class", "style"],
+            });
+            const scheme = view.matchMedia?.("(prefers-color-scheme: dark)");
+            scheme?.addEventListener("change", callback);
+            return () => {
+                observer?.disconnect();
+                scheme?.removeEventListener("change", callback);
+            };
+        },
+        readStyle: (target) => view.getComputedStyle(target),
+    };
+}
