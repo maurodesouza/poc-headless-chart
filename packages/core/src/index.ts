@@ -94,6 +94,7 @@ export {
 export type { Hit } from "./hit/hit.ts";
 export { nearestByX } from "./hit/nearest-by-x.ts";
 export {
+    type AnnouncedChange,
     type AnnounceFormatter,
     type ChartAnnouncement,
     KEYBOARD_META,

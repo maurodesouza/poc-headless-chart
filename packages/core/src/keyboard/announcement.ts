@@ -8,7 +8,13 @@ import type { Range } from "../scale/range.ts";
 import { seriesOrder } from "./series-order.ts";
 
 /** What changed, for the app to say. */
-export type ChartAnnouncement =
+export type ChartAnnouncement = AnnouncedChange & {
+    /** the commit's meta: who made the change (`{ source: "keyboard" }`, or the app's own tag) */
+    readonly meta: Readonly<Record<string, unknown>>;
+};
+
+/** The change itself, by kind. */
+export type AnnouncedChange =
     | {
           /** a point got the keyboard focus */
           readonly kind: "focus";
@@ -64,6 +70,14 @@ export function announcementOf(
     event: CommandEvent,
     data: ChartData,
 ): ChartAnnouncement | null {
+    const change = changeOf(event, data);
+    return change && { ...change, meta: event.meta };
+}
+
+function changeOf(
+    event: CommandEvent,
+    data: ChartData,
+): AnnouncedChange | null {
     const { before, after } = event;
     if (event.transient) return null;
     const keyboard = event.meta.source === KEYBOARD_META.source;

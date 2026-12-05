@@ -53,6 +53,7 @@ describe("the engine's keyboard", () => {
             position: 3,
             count: 1000,
             selected: false,
+            meta: { source: "keyboard" },
         });
         const target = engine.get("focused-point");
         expect(target?.seriesId).toBe("b");
@@ -97,6 +98,7 @@ describe("the engine's keyboard", () => {
             kind: "viewport",
             axisId: "x",
             domain: zoomed,
+            meta: { source: "keyboard" },
         });
         engine.run("key", { key: "ArrowRight", shift: true });
         expect(model.get("viewport").x?.[0]).toBeGreaterThan(zoomed?.[0] ?? 0);
@@ -121,10 +123,18 @@ describe("the engine's keyboard", () => {
         model.run("brush.set", { axisId: "x", range: [0, 1000] });
         engine.run("key", { key: "Escape" });
         expect(model.get("brush")).toBeNull();
-        expect(announcements.at(-1)).toEqual({ kind: "clear", what: "brush" });
+        expect(announcements.at(-1)).toEqual({
+            kind: "clear",
+            what: "brush",
+            meta: { source: "keyboard" },
+        });
         engine.run("key", { key: "Escape" });
         expect(model.get("focused-point")).toBeNull();
-        expect(announcements.at(-1)).toEqual({ kind: "clear", what: "focus" });
+        expect(announcements.at(-1)).toEqual({
+            kind: "clear",
+            what: "focus",
+            meta: { source: "keyboard" },
+        });
     });
 
     it("never focuses a hidden series, and starts again when the focused one is hidden", () => {
@@ -180,6 +190,8 @@ describe("the engine's keyboard", () => {
         const { model, announcements } = setup();
         model.run("selection.set", { points: [{ seriesId: "a", index: 3 }] });
         expect(announcements.at(-1)?.kind).toBe("selection");
+        // the commit's meta rides along: an app can stay quiet for its own changes
+        expect(announcements.at(-1)?.meta).toEqual({});
         const count = announcements.length;
         model.run("viewport.zoom", { axisId: "x", domain: [0, 5000] });
         model.run(

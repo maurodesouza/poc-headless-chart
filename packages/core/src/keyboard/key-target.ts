@@ -113,8 +113,8 @@ function nearestTo(
 
 /**
  * The point a navigation key focuses, or null when it stays (an edge, no visible series). With no
- * focused point, every navigation key focuses the first point in view of the first visible
- * series.
+ * focused point, End focuses the last point in view of the first visible series, and every other
+ * navigation key its first point in view.
  */
 export function keyTarget(
     action: NavigationAction,
@@ -133,7 +133,7 @@ export function keyTarget(
             context,
             first,
             data.get(first.id) as StoredSeries,
-            "first",
+            action === "last-point" ? "last" : "first",
         );
     }
     const order = seriesOrder(stored);

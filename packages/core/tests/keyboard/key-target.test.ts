@@ -53,6 +53,11 @@ describe("keyTarget", () => {
         });
     });
 
+    it("starts on the last point in view with End", () => {
+        const { context } = setup([10.5, 40]);
+        expect(keyTarget("last-point", context(null))?.index).toBe(40);
+    });
+
     it("steps to the next and previous point, skipping gaps, and stays at the ends", () => {
         const { context } = setup();
         expect(
