@@ -30,8 +30,8 @@ export const PlotClipContext = React.createContext<string | undefined>(
     undefined,
 );
 
-/** The plot area's rectangle in the clip path (re-renders when the plot moves only). */
-function PlotClip(props: { id: string }) {
+/** @internal The plot area's rectangle in a clip path (re-renders when the plot moves only). */
+export function PlotClip(props: { id: string }) {
     const plot: PlotRect = useEngineValue(
         ["view"],
         (engine) => engine.get("view").plot,

@@ -7,7 +7,7 @@ import { mergeProps } from "./merge-props.ts";
 /** A callback ref that forwards to every ref in `refs`. */
 function mergeRefs<T>(
     ...refs: (React.Ref<T> | undefined)[]
-): React.RefCallback<T> {
+): (value: T | null) => () => void {
     return (value) => {
         const cleanups = refs.map((ref) => {
             if (typeof ref === "function") {
@@ -107,14 +107,6 @@ interface RenderOptions<State> {
 
 type AnyProps = Record<string, unknown>;
 
-/** What stands for any callback ref in the merged ref's identity. */
-const CALLBACK_REF = {};
-
-function refIdentity(ref: React.Ref<Element> | undefined): object | null {
-    if (ref == null) return null;
-    return typeof ref === "function" ? CALLBACK_REF : ref;
-}
-
 /**
  * Renders a part's element: resolves `className`/`style` functions against the state, merges the
  * consumer's props over the part's (handlers composed, internal first; structural style keys
@@ -140,23 +132,41 @@ export function useRenderElement<State>(
     const elementRef = renderElement?.props.ref as
         | React.Ref<Element>
         | undefined;
-    // consumer callback refs are read when the element attaches, not memoized on their identity:
-    // swapping one callback ref for another on a mounted element calls the new one at the next
-    // attach only (pass a stable callback, React's identity contract)
+    // The part's own ref is merged once (its identity is the part's), and the consumer's refs are
+    // attached beside it: when one changes on a mounted element (an inline callback ref, a new
+    // ref object), a layout effect detaches the old one and attaches the new one, as React does
+    // for a ref on a host element. The part's own ref (an engine attach) is never re-run for it.
     const consumerRefs = React.useRef<(React.Ref<Element> | undefined)[]>([]);
     consumerRefs.current = [externalRef, elementRef];
-    const externalIdentity = refIdentity(externalRef);
-    const elementIdentity = refIdentity(elementRef);
+    const mounted = React.useRef<Element | null>(null);
+    const attached = React.useRef<{
+        refs: readonly (React.Ref<Element> | undefined)[];
+        cleanup: () => void;
+    } | null>(null);
     const ref = React.useMemo<React.RefCallback<Element>>(
-        () => (element: Element | null) =>
-            mergeRefs(
-                internalRef,
-                ...(externalIdentity || elementIdentity
-                    ? consumerRefs.current
-                    : []),
-            )(element),
-        [internalRef, externalIdentity, elementIdentity],
+        () => (element: Element | null) => {
+            const cleanupOwn = mergeRefs(internalRef)(element);
+            const refs = consumerRefs.current;
+            attached.current = { refs, cleanup: mergeRefs(...refs)(element) };
+            mounted.current = element;
+            return () => {
+                attached.current?.cleanup();
+                attached.current = null;
+                mounted.current = null;
+                cleanupOwn?.();
+            };
+        },
+        [internalRef],
     );
+    React.useLayoutEffect(() => {
+        const element = mounted.current;
+        const current = attached.current;
+        if (!element || !current) return;
+        const refs = consumerRefs.current;
+        if (refs.every((entry, index) => entry === current.refs[index])) return;
+        current.cleanup();
+        attached.current = { refs, cleanup: mergeRefs(...refs)(element) };
+    });
 
     const resolvedClassName =
         typeof className === "function" ? className(options.state) : className;

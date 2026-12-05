@@ -41,6 +41,19 @@ function LineChart(props: {
     );
 }
 
+/** A chart whose plot takes the given callback ref. */
+function RefPlot(props: {
+    refCallback: (element: Element | null) => void;
+    into: { current: ChartContextValue | null };
+}) {
+    return (
+        <Chart.Root document={LINES} data={createData()} host={fakeHost()}>
+            <Chart.Plot ref={props.refCallback} />
+            <Capture into={props.into} />
+        </Chart.Root>
+    );
+}
+
 describe("Chart.Root, Chart.Plot, Chart.Series", () => {
     it("draws each visible series as a path from the engine's view", () => {
         const { container } = render(<LineChart />);
@@ -314,6 +327,26 @@ describe("the primitive contract", () => {
                 '[data-chart-part="line"], [data-chart-part="series"]',
             ),
         ).toHaveLength(0);
+    });
+    it("swaps a consumer's callback ref on a mounted part without re-attaching the engine", () => {
+        const first = vi.fn();
+        const second = vi.fn();
+        const into = { current: null as ChartContextValue | null };
+        const { rerender, unmount } = render(
+            <RefPlot refCallback={first} into={into} />,
+        );
+        const plot = first.mock.calls[0]?.[0] as Element;
+        expect(plot.getAttribute("data-chart-part")).toBe("plot");
+        const adapter = into.current?.engine.adapter;
+        if (!adapter) throw new Error("no engine");
+        const attach = vi.spyOn(adapter, "attach");
+        rerender(<RefPlot refCallback={second} into={into} />);
+        // the old ref is detached, the new one gets the same element; the engine stays attached
+        expect(first).toHaveBeenLastCalledWith(null);
+        expect(second).toHaveBeenCalledWith(plot);
+        expect(attach).not.toHaveBeenCalled();
+        unmount();
+        expect(second).toHaveBeenLastCalledWith(null);
     });
 });
 

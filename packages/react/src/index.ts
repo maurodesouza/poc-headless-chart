@@ -26,6 +26,10 @@ export type {
     ChartGridlinesProps,
 } from "./components/chart-gridlines.tsx";
 export type {
+    ChartLayerProps,
+    ChartLayerState,
+} from "./components/chart-layer.tsx";
+export type {
     ChartLegendProps,
     ChartLegendState,
 } from "./components/chart-legend.tsx";
@@ -45,6 +49,10 @@ export type {
     ChartRootProps,
     ChartRootState,
 } from "./components/chart-root.tsx";
+export type {
+    ChartSelectedPointsProps,
+    ChartSelectedPointsState,
+} from "./components/chart-selected-points.tsx";
 export type {
     ChartSeriesLayerState,
     ChartSeriesProps,
