@@ -15,12 +15,12 @@ export type ChartLineProps = SvgPartProps<
     series?: SeriesView;
 };
 
-/** `Chart.Line`: a line series' `path` (the downsampled line). Unstyled: no fill, no stroke. */
+/** `Chart.Line`: the `path` of a series' line (an area's top edge), downsampled. Unstyled: no fill, no stroke. */
 export function ChartLine(props: ChartLineProps): React.ReactElement {
     const { series, ...rest } = props;
     const { state, props: own } = useChartSeries(series);
     return useRenderElement("path", rest, {
         state,
-        props: { ...own, "data-chart-part": "line", d: state.series.path },
+        props: { ...own, "data-chart-part": "line", d: state.series.line },
     });
 }

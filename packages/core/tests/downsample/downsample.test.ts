@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SeriesData } from "../../src/data/series-data.ts";
 import { downsampleLttb } from "../../src/downsample/downsample-lttb.ts";
 import { downsampleMinMax } from "../../src/downsample/downsample-min-max.ts";
+import { createMinMaxIndex } from "../../src/downsample/min-max-index.ts";
 import { visibleRange } from "../../src/downsample/visible-range.ts";
 
 const [walk] = randomWalk({
@@ -130,6 +131,56 @@ describe("downsampleMinMax", () => {
         expect(result.y).toBeInstanceOf(Float64Array);
         expect(result.length).toBeLessThanOrEqual(8000);
         expect(result.length).toBeGreaterThan(2000);
+    });
+});
+
+describe("downsampleMinMax with the block index", () => {
+    const walk = randomWalk({
+        points: 200_000,
+        series: 1,
+        seed: 11,
+    })[0] as SeriesData;
+    const index = createMinMaxIndex(walk);
+
+    it("gives exactly the full scan's points, on any range and bucket count", () => {
+        expect(index).toBeDefined();
+        const x0 = walk.x[0] as number;
+        const x1 = walk.x[walk.x.length - 1] as number;
+        const span = x1 - x0;
+        for (const [from, to, buckets] of [
+            [x0, x1, 1000],
+            [x0, x1, 997],
+            [x0 + span * 0.1, x0 + span * 0.73, 640],
+            [x0 - span, x1 + span, 333],
+            [x0 + span * 0.5, x0 + span * 0.5 + 60_000 * 5000, 120],
+        ] as const) {
+            const options = { from, to, buckets };
+            const full = downsampleMinMax(walk, options);
+            const indexed = downsampleMinMax(walk, options, index);
+            expect(indexed.length).toBe(full.length);
+            expect([...indexed.x]).toEqual([...full.x]);
+            expect([...indexed.y]).toEqual([...full.y]);
+        }
+    });
+
+    it("keeps the first index of a tie, as the full scan", () => {
+        const x = new Float64Array(10_000).map((_, i) => i);
+        const y = new Float64Array(10_000).map((_, i) =>
+            i % 7 === 0 ? 5 : i % 3,
+        );
+        const flat = { x, y };
+        const options = { from: 0, to: 9999, buckets: 20 };
+        expect([
+            ...downsampleMinMax(flat, options, createMinMaxIndex(flat)).x,
+        ]).toEqual([...downsampleMinMax(flat, options).x]);
+    });
+
+    it("has no index for a series with a gap", () => {
+        const y = new Float64Array(1000).fill(1);
+        y[500] = Number.NaN;
+        expect(
+            createMinMaxIndex({ x: new Float64Array(1000), y }),
+        ).toBeUndefined();
     });
 });
 

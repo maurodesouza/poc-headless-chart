@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { downsampleLttb } from "../packages/core/src/downsample/downsample-lttb.ts";
 import { downsampleMinMax } from "../packages/core/src/downsample/downsample-min-max.ts";
 import type { Downsampled } from "../packages/core/src/downsample/downsampled.ts";
+import { createMinMaxIndex } from "../packages/core/src/downsample/min-max-index.ts";
 import { linePath } from "../packages/core/src/geometry/line-path.ts";
 import { projectPoints } from "../packages/core/src/geometry/project-points.ts";
 import { createSpatialIndex } from "../packages/core/src/hit/create-spatial-index.ts";
@@ -107,6 +108,31 @@ for (const [label, from, to] of [
     );
 }
 
+record(
+    "min-max block index: build, 3 × 1 M (once per series)",
+    time(() => {
+        for (const walk of walks) createMinMaxIndex(walk);
+    }, 9),
+);
+const indexes = walks.map((walk) => createMinMaxIndex(walk));
+for (const [label, from, to] of [
+    ["full range", xMin, xMax],
+    ["10% zoom", zoomFrom, zoomTo],
+] as const) {
+    record(
+        `downsample min-max with the block index: 3 × 1 M, ${label}`,
+        time(() => {
+            walks.forEach((walk, i) => {
+                downsampleMinMax(
+                    walk,
+                    { from, to, buckets: WIDTH },
+                    indexes[i],
+                );
+            });
+        }),
+    );
+}
+
 const xScale = createTimeScale({ domain: [xMin, xMax], range: [0, WIDTH] });
 const yScale = createLinearScale({ domain: [-1500, 1500], range: [HEIGHT, 0] });
 const downsampled = walks.map((walk) =>
@@ -121,6 +147,22 @@ record(
                 d.length,
             );
         }
+    }),
+);
+record(
+    "frame core (zoom out): 3 × (indexed min-max + project + linePath), full range",
+    time(() => {
+        walks.forEach((walk, i) => {
+            const d = downsampleMinMax(
+                walk,
+                { from: xMin, to: xMax, buckets: WIDTH },
+                indexes[i],
+            );
+            linePath(
+                projectPoints(d.x, d.y, d.length, xScale, yScale),
+                d.length,
+            );
+        });
     }),
 );
 record(

@@ -45,6 +45,11 @@ export type {
     Downsampled,
     DownsampleOptions,
 } from "./downsample/downsampled.ts";
+export {
+    createMinMaxIndex,
+    MIN_MAX_BLOCK,
+    type MinMaxIndex,
+} from "./downsample/min-max-index.ts";
 export { lowerBound, visibleRange } from "./downsample/visible-range.ts";
 export {
     type ChartEngine,

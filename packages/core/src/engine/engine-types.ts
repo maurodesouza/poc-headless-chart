@@ -59,6 +59,8 @@ export interface SeriesView {
     readonly downsampled: boolean;
     /** SVG path data: the line, or the area down to zero; empty for scatter and bars */
     readonly path: string;
+    /** SVG path data of the line through the points (an area's top edge); empty for scatter and bars */
+    readonly line: string;
     /** a bar series' rectangles */
     readonly bars: readonly BarRect[];
 }

@@ -5,6 +5,10 @@
 // only the series drawn on it.
 import type { ChartData, StoredSeries } from "../data/create-chart-data.ts";
 import { downsampleMinMax } from "../downsample/downsample-min-max.ts";
+import {
+    createMinMaxIndex,
+    type MinMaxIndex,
+} from "../downsample/min-max-index.ts";
 import { areaPath } from "../geometry/area-path.ts";
 import { type BarRect, barRects } from "../geometry/bar-rects.ts";
 import { type Direction, inlineRange } from "../geometry/inline-range.ts";
@@ -103,6 +107,21 @@ function barDomain(
     return low < high ? [low, high] : undefined;
 }
 
+/** Series at least this long get a min-max block index (built once, on first use). */
+const INDEXED_LENGTH = 100_000;
+/** By stored series (a new object on every `data.set`); null: the series has gaps. */
+const minMaxIndexes = new WeakMap<StoredSeries, MinMaxIndex | null>();
+
+function minMaxIndexOf(stored: StoredSeries): MinMaxIndex | undefined {
+    if (stored.length < INDEXED_LENGTH) return undefined;
+    let index = minMaxIndexes.get(stored);
+    if (index === undefined) {
+        index = createMinMaxIndex(stored) ?? null;
+        minMaxIndexes.set(stored, index);
+    }
+    return index ?? undefined;
+}
+
 function buildAxis(
     axis: AxisDescriptor,
     domain: Range,
@@ -198,6 +217,7 @@ function buildSeries(
             start: 0,
             downsampled: false,
             path: "",
+            line: "",
             bars,
         });
     }
@@ -211,6 +231,7 @@ function buildSeries(
             start: 0,
             downsampled: false,
             path: "",
+            line: "",
             bars,
         });
     }
@@ -229,15 +250,20 @@ function buildSeries(
             start: 0,
             downsampled: false,
             path: "",
+            line: "",
             bars,
         });
     }
     const [from, to] = xAxis.domain;
-    const sampled = downsampleMinMax(stored, {
-        from: Math.min(from, to),
-        to: Math.max(from, to),
-        buckets: Math.max(1, Math.round(plot.width)),
-    });
+    const sampled = downsampleMinMax(
+        stored,
+        {
+            from: Math.min(from, to),
+            to: Math.max(from, to),
+            buckets: Math.max(1, Math.round(plot.width)),
+        },
+        minMaxIndexOf(stored),
+    );
     const points = projectPoints(
         sampled.x,
         sampled.y,
@@ -249,10 +275,11 @@ function buildSeries(
     const zero = yScale.map(
         Math.min(Math.max(0, Math.min(d0, d1)), Math.max(d0, d1)),
     );
+    const line = linePath(points, sampled.length);
     const path =
         descriptor.kind === "area"
             ? areaPath(points, sampled.length, zero)
-            : linePath(points, sampled.length);
+            : line;
     return Object.freeze({
         ...base,
         points,
@@ -260,6 +287,7 @@ function buildSeries(
         start: sampled.start,
         downsampled: sampled.length < sampled.end - sampled.start,
         path,
+        line,
         bars,
     });
 }

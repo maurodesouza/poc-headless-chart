@@ -57,6 +57,10 @@ describe("the engine's view", () => {
         expect(a?.path.startsWith("M")).toBe(true);
         expect(a?.points).toBeInstanceOf(Float32Array);
         expect(view.series[2]?.path.endsWith("Z")).toBe(true);
+        // an area's line is its top edge, open; a line's is its path
+        expect(view.series[2]?.line.startsWith("M")).toBe(true);
+        expect(view.series[2]?.line.endsWith("Z")).toBe(false);
+        expect(a?.line).toBe(a?.path);
         model.run("series.hide", { seriesId: "b" });
         expect(
             engine.get("view").series.map((series) => series.seriesId),
