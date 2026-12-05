@@ -79,9 +79,14 @@ test.describe("line-1m: 3 × 1 M points in SVG", () => {
     }) => {
         const { root, x, y } = await centre(page, "line-1m");
         await page.mouse.move(x, y);
-        await expect(
-            root.locator('[data-chart-part="crosshair-line"]'),
-        ).toBeAttached();
+        const crosshair = root.locator('[data-chart-part="crosshair-line"]');
+        await expect(crosshair).toBeAttached();
+        // the crosshair follows the pointer (to the point under it)
+        const at = Number(await crosshair.getAttribute("x1"));
+        await page.mouse.move(x + 150, y);
+        await expect
+            .poll(async () => Number(await crosshair.getAttribute("x1")))
+            .toBeGreaterThan(at + 120);
         const tooltip = page.getByTestId("tooltip");
         await expect(tooltip).toBeVisible();
         await expect(tooltip).toContainText(/Alpha|Beta|Gamma/);

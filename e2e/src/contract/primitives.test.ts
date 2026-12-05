@@ -49,6 +49,16 @@ test.describe("the primitive contract", () => {
             .locator('[data-chart-part="plot"]')
             .boundingBox();
         if (!box) throw new Error("no plot box");
+        // a shift-drag, so the brush renders too
+        await page.keyboard.down("Shift");
+        await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2, {
+            steps: 5,
+        });
+        await page.mouse.up();
+        await page.keyboard.up("Shift");
+        await expect(root.locator('[data-chart-part="brush"]')).toBeAttached();
         // hover, so the crosshair and the tooltip render too
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await expect(
