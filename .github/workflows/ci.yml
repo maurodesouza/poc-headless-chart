@@ -1,0 +1,76 @@
+# CI for the POC.
+#
+#   Checks   Biome, the source layout check, TypeScript, the unit tests and the build.
+#   E2E      the Playwright suite (e2e/, project `e2e`: behaviour and contract), in Playwright's
+#            image (mcr.microsoft.com/playwright, the tag of the pinned @playwright/test, checked
+#            by tests/ci-workflow.test.ts: no browser install). The suite builds and serves the
+#            playground and the baseline itself (e2e/playwright.config.ts webServer).
+#
+# `pnpm perf` never runs here: its numbers are reports, taken on one machine (docs/plan.md).
+# Tests run on pull requests and on a manual run; a push to main runs nothing (main is what its PR
+# tested).
+
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Reads the pnpm version from `packageManager` in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm check
+
+      - run: pnpm typecheck
+
+      - run: pnpm test
+
+      - run: pnpm build
+
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: e2e/test-results
+          retention-days: 7
