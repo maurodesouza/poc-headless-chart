@@ -66,6 +66,7 @@ export type {
     AxisView,
     ChartView,
     EngineChange,
+    FocusTarget,
     Hover,
     HoverTarget,
     Insets,
@@ -92,6 +93,17 @@ export {
 } from "./hit/create-spatial-index.ts";
 export type { Hit } from "./hit/hit.ts";
 export { nearestByX } from "./hit/nearest-by-x.ts";
+export {
+    type AnnounceFormatter,
+    type ChartAnnouncement,
+    KEYBOARD_META,
+} from "./keyboard/announcement.ts";
+export {
+    actionFor,
+    type KeyAction,
+    type KeymapEntry,
+    keymapFor,
+} from "./keyboard/keymap.ts";
 export type {
     ChartGetKey,
     ChartGetMap,
