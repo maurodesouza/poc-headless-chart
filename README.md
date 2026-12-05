@@ -1,3 +1,30 @@
 # POC: headless chart
 
-A proof of concept for a future Fragiola library, `@fragiola/charts`. Work in progress.
+A proof of concept for a future Fragiola library, `@fragiola/charts`: can a chart library be
+headless, handle a million points, be accessible and expose its interaction state through the
+Fragiola model API, all at once?
+
+- The question, the scenarios, the measurements and the verdict rules: [`docs/plan.md`](docs/plan.md).
+- The rules, the layout and the toolchain: [`AGENTS.md`](AGENTS.md).
+- The results: [`docs/reports/`](docs/reports).
+
+Nothing here is published: every workspace is private.
+
+## Run it
+
+Node 24 or later and pnpm 12 (the pinned version comes from `packageManager`).
+
+```sh
+pnpm install
+pnpm playground     # the scenarios, on http://localhost:5310
+pnpm test           # unit tests (core, adapter, datasets, repo guards)
+pnpm e2e            # Playwright: behaviour and contract, against production builds
+pnpm perf           # the performance harness: writes docs/reports/data/*.json (local only)
+pnpm bench          # the core's bench: writes docs/reports/data/core-bench.json
+```
+
+`pnpm check`, `pnpm typecheck` and `pnpm build` are what CI runs besides the tests.
+
+## Licence
+
+MIT.
