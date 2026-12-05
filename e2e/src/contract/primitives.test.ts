@@ -85,7 +85,56 @@ test.describe("the primitive contract", () => {
         expect(styles.filter((name) => !STRUCTURAL.includes(name))).toEqual([]);
     });
 
-    for (const scenario of ["line-1m", "bars-composition", "custom-render"]) {
+    test("bars, points, a layer, the canvas and the selected points keep the same contract", async ({
+        page,
+    }) => {
+        await page.goto(`${PLAYGROUND}/contract-bare`);
+        const root = page
+            .getByTestId("contract-small")
+            .locator('[data-chart-part="root"]');
+        await expect(root.locator('[data-chart-part="bar"]')).toHaveCount(12);
+        const point = root.locator('[data-chart-part="point"]').nth(4);
+        await expect(point).toBeAttached();
+        const box = await point.boundingBox();
+        if (!box) throw new Error("no point box");
+        // select the point: the selected-points layer renders its mark
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await expect(
+            root.locator(
+                '[data-chart-part="selected-points"] [data-chart-part="point"]',
+            ),
+        ).toHaveCount(1);
+        await expect(root.locator('[data-chart-part="canvas"]')).toBeAttached();
+        await expect(
+            root.locator(
+                '[data-chart-part="layer"] [data-chart-part="gridline"]',
+            ),
+        ).not.toHaveCount(0);
+
+        const unmarked = await root.evaluate((element) =>
+            [element, ...element.querySelectorAll("*")]
+                .filter((node) => !node.hasAttribute("data-chart-part"))
+                .map((node) => node.outerHTML.slice(0, 80)),
+        );
+        expect(unmarked).toEqual([]);
+        expect(await root.textContent()).toBe("");
+        await expect(
+            root.locator(
+                "[aria-label], [aria-labelledby], [title], title, desc",
+            ),
+        ).toHaveCount(0);
+        await expect(root.locator("[class]")).toHaveCount(0);
+        const styles = await inlineStyles(root);
+        expect(styles.filter((name) => !STRUCTURAL.includes(name))).toEqual([]);
+    });
+
+    for (const scenario of [
+        "line-1m",
+        "bars-composition",
+        "custom-render",
+        "scatter-300k",
+        "line-1m-canvas",
+    ]) {
         test(`${scenario}: styled through className and data-* only`, async ({
             page,
         }) => {

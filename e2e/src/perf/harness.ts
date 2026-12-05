@@ -40,10 +40,14 @@ export interface PerfRun {
     readonly heapMb: number;
     readonly domNodes: number;
     readonly svgNodes: number;
-    /** per chart frame: the core's view time and the whole render up to commit (Fragiola only) */
+    /**
+     * Per chart frame (Fragiola only): the core's view time, the canvas paint (frames that
+     * painted, on a canvas chart), and the whole frame from the command to React's commit.
+     */
     readonly chartFrames?: {
         readonly count: number;
         readonly coreMs: Distribution;
+        readonly paintMs?: Distribution;
         readonly totalMs: Distribution;
     };
 }
@@ -204,6 +208,19 @@ export async function measure(
                           coreMs: distribution(
                               recorded.chartFrames.map((frame) => frame.coreMs),
                           ),
+                          ...(recorded.chartFrames.some(
+                              (frame) => frame.paintMs !== undefined,
+                          )
+                              ? {
+                                    paintMs: distribution(
+                                        recorded.chartFrames.flatMap((frame) =>
+                                            frame.paintMs === undefined
+                                                ? []
+                                                : [frame.paintMs],
+                                        ),
+                                    ),
+                                }
+                              : {}),
                           totalMs: distribution(
                               recorded.chartFrames.map(
                                   (frame) => frame.totalMs,
