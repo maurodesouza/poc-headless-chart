@@ -19,6 +19,10 @@ export interface ChartPlotState {
     readonly brushing: boolean;
     readonly zooming: boolean;
     readonly hovering: boolean;
+    /** the plot has the DOM focus */
+    readonly focused: boolean;
+    /** it has it from the keyboard (`:focus-visible`, or a key pressed after a click) */
+    readonly focusVisible: boolean;
 }
 
 export type ChartPlotProps = SvgPartProps<ChartPlotState, SVGSVGElement> & {
@@ -54,7 +58,9 @@ export function PlotClip(props: { id: string }) {
 /**
  * `Chart.Plot`: the `svg` the chart draws in, over the whole root. The engine measures it and
  * listens to its gestures (wheel zoom, drag pan, shift-drag brush, hover, click to select,
- * double click to reset).
+ * double click to reset) and keys (arrows, Home/End, PageUp/PageDown, +/-, Enter, Escape).
+ * It is the chart's one tab stop: `tabIndex={0}` and `role="group"` by default; its accessible
+ * name (`aria-label`) and `aria-roledescription` are the app's text.
  */
 export function ChartPlot(props: ChartPlotProps): React.ReactElement {
     const { children, ...rest } = props;
@@ -71,8 +77,18 @@ export function ChartPlot(props: ChartPlotProps): React.ReactElement {
     const hovering = useEngineValue(["hover"], (engine) =>
         engine.is("hovering"),
     );
+    const focused = useEngineValue(["focus"], (engine) => engine.is("focused"));
+    const focusVisible = useEngineValue(["focus"], (engine) =>
+        engine.is("focus-visible"),
+    );
     const gesture = useChartGesture();
-    const state: ChartPlotState = { zoomed, hovering, ...gesture };
+    const state: ChartPlotState = {
+        zoomed,
+        hovering,
+        focused,
+        focusVisible,
+        ...gesture,
+    };
     return useRenderElement("svg", rest, {
         state,
         ref: attach,
@@ -81,10 +97,14 @@ export function ChartPlot(props: ChartPlotProps): React.ReactElement {
                 "chart-part": "plot",
                 zoomed,
                 hovering,
+                focused,
+                "focus-visible": focusVisible,
                 panning: gesture.panning,
                 brushing: gesture.brushing,
                 zooming: gesture.zooming,
             }),
+            tabIndex: 0,
+            role: "group",
             children: (
                 <PlotClipContext.Provider value={clipId}>
                     <PlotClip id={clipId} />
