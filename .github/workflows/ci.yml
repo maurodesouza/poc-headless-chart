@@ -1,6 +1,7 @@
 # CI for the POC.
 #
-#   Checks   Biome, the source layout check, TypeScript, the unit tests and the build.
+#   Checks   Biome, the source layout check, TypeScript, the unit tests, the build, and the size
+#            report as a smoke check (`pnpm size`: a report, never a budget).
 #   E2E      the Playwright suite (e2e/, project `e2e`: behaviour and contract), in Playwright's
 #            image (mcr.microsoft.com/playwright, the tag of the pinned @playwright/test, checked
 #            by tests/ci-workflow.test.ts: no browser install). The suite builds and serves the
@@ -47,6 +48,9 @@ jobs:
       - run: pnpm test
 
       - run: pnpm build
+
+      # a smoke check of the size report: it must run and write its JSON; no value is asserted
+      - run: pnpm size
 
   e2e:
     name: E2E
