@@ -15,6 +15,36 @@ export interface Scenario {
 
 export const SCENARIOS: readonly Scenario[] = [
     {
+        id: "line-1m",
+        title: "Lines, 3 × 1 M points",
+        question: "Q1",
+        load: () => import("./line-1m/line-1m.tsx"),
+    },
+    {
+        id: "line-1m-area",
+        title: "Areas, 3 × 1 M points",
+        question: "Q1",
+        load: () => import("./line-1m-area/line-1m-area.tsx"),
+    },
+    {
+        id: "bars-composition",
+        title: "Bars composed with Tailwind",
+        question: "Q6",
+        load: () => import("./bars-composition/bars-composition.tsx"),
+    },
+    {
+        id: "custom-render",
+        title: "A re-composed line chart",
+        question: "Q6",
+        load: () => import("./custom-render/custom-render.tsx"),
+    },
+    {
+        id: "contract-bare",
+        title: "Contract: bare parts",
+        hidden: true,
+        load: () => import("./contract-bare/contract-bare.tsx"),
+    },
+    {
         id: "perf-placeholder",
         title: "Harness placeholder",
         hidden: true,
