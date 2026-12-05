@@ -46,6 +46,13 @@ test.describe("line-1m: 3 × 1 M points in SVG", () => {
         const { root, plot, x, y } = await centre(page, "line-1m");
         const line = root.locator('[data-chart-part="line"]').first();
         const full = await line.getAttribute("d");
+        const ticks = () =>
+            root
+                .locator('[data-axis-id="time"] [data-chart-part="axis-tick"]')
+                .evaluateAll((nodes) =>
+                    nodes.map((node) => node.getAttribute("data-value")).join(),
+                );
+        const fullTicks = await ticks();
 
         await page.mouse.move(x, y);
         await page.mouse.wheel(0, -400);
@@ -53,11 +60,14 @@ test.describe("line-1m: 3 × 1 M points in SVG", () => {
         await expect(plot).toHaveAttribute("data-zoomed", "");
         const zoomed = await line.getAttribute("d");
         expect(zoomed).not.toBe(full);
+        await expect.poll(ticks).not.toBe(fullTicks);
+        const zoomedTicks = await ticks();
 
         await page.mouse.down();
         await page.mouse.move(x - 200, y, { steps: 8 });
         await page.mouse.up();
         await expect(line).not.toHaveAttribute("d", zoomed ?? "");
+        await expect.poll(ticks).not.toBe(zoomedTicks);
 
         await page.mouse.dblclick(x, y);
         await expect(root).not.toHaveAttribute("data-zoomed");
