@@ -90,7 +90,7 @@ Epic B's report weighs it.
 
 | Epic | content | status |
 | --- | --- | --- |
-| A (#5) | foundation; the core's math, model and engine; the React adapter with the SVG renderer; Q1 and Q6 (`docs/reports/svg.md`) | in progress |
+| A (#5) | foundation; the core's math, model and engine; the React adapter with the SVG renderer; Q1 and Q6 (`docs/reports/svg.md`) | done: Q1 yes, Q6 yes |
 | B (#10) | canvas, hybrid layers, accessibility, synced charts and URL state; Q2–Q5; the final report | planned (after A) |
 
 ## Status
@@ -100,4 +100,4 @@ Epic B's report weighs it.
 | #1 | foundation: monorepo, rules, plan, playground shell, datasets, perf harness, CI | done |
 | #2 | core math: scales, ticks, downsampling, geometry, hit-testing | done |
 | #3 | core model and engine: data store, model API, gestures, view | done |
-| #4 | React adapter (SVG), Q1 and Q6 scenarios, baseline, `docs/reports/svg.md` | pending |
+| #4 | React adapter (SVG), Q1 and Q6 scenarios, baseline, `docs/reports/svg.md` | done |
