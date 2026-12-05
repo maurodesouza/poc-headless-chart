@@ -4,9 +4,10 @@ Epic A (#5), Issue #4. Verdicts by the rules of [`docs/plan.md`](../plan.md#verd
 **The numbers are reports, never gates** (AGENTS.md rule 8): they compare only with each other,
 taken on one machine in one run.
 
-- **Q1 — yes.** `line-1m` (3 × 1 M points, SVG rendered by React) keeps 60 fps during a continuous
-  wheel zoom and a drag pan, unthrottled and at 4× CPU, where ECharts and uPlot drop to ~10 fps
-  at 4×. First render is between uPlot's and ECharts'.
+- **Q1 — yes.** `line-1m` (3 × 1 M points, SVG rendered by React) keeps a frame p95 of 16.7–16.8 ms
+  during a continuous wheel zoom and a drag pan, unthrottled and at 4× CPU, where ECharts and
+  uPlot reach a frame p95 of 100 ms at 4× (~10 fps at the 95th percentile; their p50 stays at
+  16.7 ms). First render is between uPlot's and ECharts'.
 - **Q6 — yes.** The three composed scenarios are styled only through `className`, `data-*`,
   children functions and `render`; no `engine.adapter`, no DOM query, no cosmetic inline style
   (enforced by `e2e/src/contract/primitives.test.ts`). Every awkward point is an API change.
@@ -30,6 +31,11 @@ taken on one machine in one run.
   the block index (decision 12).
 - "core" is the engine's view computation (downsample + project + path strings, `view-stats`);
   "frame total" runs from the command (a model middleware) to React's commit (a layout effect).
+- **The input rate bounds the chart's updates.** Playwright's scripted wheel and drag events
+  reach the page at about 16 (zoom) to 27 (pan) a second, so the chart updated on 77–145 of the
+  ~310 frames of a 5 s run (at 4×: 61–76). The page's frame p95 therefore includes idle frames;
+  the per-update cost is the "frame total" column, which is the number to read for "does an
+  update fit a frame". The baselines get the same input, so the comparison holds.
 
 ## Q1: volume through downsampling and SVG
 
@@ -57,7 +63,8 @@ taken on one machine in one run.
 | 4× | uPlot | hover sweep | 749 | 16.7 | 16.8 | 16.8 | 0 | 0 | 42.8 | | |
 
 **DOM size.** The whole `line-1m` page has 121–206 elements, of which 74–155 are SVG (three
-`path`s of ~8 000 vertices each, the ticks, gridlines, crosshair): a million points per series
+`path`s of at most 4 × 920 = 3 680 vertices each on the 920 px plot, the ticks, gridlines,
+crosshair): a million points per series
 become at most four vertices per pixel column. ECharts' and uPlot's pages have 28 and 46
 elements (one canvas each).
 
@@ -66,8 +73,14 @@ commit, of which ~14 ms is the core and ~3.5 ms React's render and commit of thr
 strings and the moved ticks. The core is the cost to watch, not React: the frame's p95 is 25 ms
 total, still inside one 33 ms frame at 4× and inside 16.7 ms unthrottled (18.6 ms p95 at 1×: the
 odd frame where a zoom-out spans the whole range). The core's own bench (`pnpm bench`,
-[`data/core-bench.json`](data/core-bench.json)): 3 × 1 M min-max at full range 3.7 ms with the
-block index (23 ms without), at a 10 % zoom 3.1 ms; paths for 3 × ~7 800 points 3.3 ms.
+[`data/core-bench.json`](data/core-bench.json), at 2 000 buckets, wider than the page's 920 px):
+3 × 1 M min-max at full range 3.7 ms with the block index (23 ms without), at a 10 % zoom 3.1 ms;
+paths for 3 × ~7 800 points 3.3 ms.
+
+Read with the input-rate note above: at 4× the median update takes ~17 ms and the p95 ~25 ms
+from command to commit, inside the ~33 ms budget of the 30 fps rule but not inside 16.7 ms; at
+1× the p95 update (18.6 ms) slightly exceeds a 60 Hz frame on the odd zoom-out spanning the whole
+range, which the page's frames absorbed (2 dropped frames in 5 s).
 
 **What changed on the way.** The first run, before the block index, had the core at a p95 of
 ~106 ms per frame during the 4× wheel zoom (each zoom-out frame scanned the full 3 M points), and
@@ -96,8 +109,9 @@ frame now and then (p95 one 33 ms frame), still within the ~30 fps rule.
 
 The heap is in the same range as the baselines (18–74 MB against 19–54 MB). On this machine the
 Fragiola renderer kept its frames during zoom and pan where both canvas baselines dropped to
-~10 fps at 4×; the difference is the downsampling done before drawing (ECharts' LTTB runs over the
-data on every frame, uPlot draws every point), not SVG against canvas.
+~10 fps at 4×; the likely difference is the work per update over the visible points (ECharts runs LTTB over
+them, uPlot decimates them per pixel while building its path, every frame) against the core's
+block index, not SVG against canvas; this run does not profile the baselines to confirm it.
 
 ## Q6: the headless API
 
@@ -110,7 +124,8 @@ data on every frame, uPlot draws every point), not SVG against canvas.
 | `custom-render` | 189 | value ticks as pills, month-start ticks by a `data-*` the app adds to `AxisTick`, a dashed series by `className` of the state, the tooltip replaced with `render` (an `aside`), a legend built on `useChartLegendItem`, a readout outside the plot on `useChartHover` |
 
 About half of each file is the app's own content (names, colours, formats, the document); the
-chart composition itself is 30–40 lines of JSX. Every scenario passes axe in light and dark.
+chart composition itself is 30–40 lines of JSX. Each scenario passes axe (light theme; the bars
+in light and dark).
 
 ### Awkward points (each an API change, none an architecture change)
 
