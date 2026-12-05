@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { createScatterIndex } from "../../src/hit/create-scatter-index.ts";
+import { createLinearScale } from "../../src/scale/create-linear-scale.ts";
+
+/** A seeded generator, so a failure replays. */
+function seeded(seed: number) {
+    let state = seed;
+    return () => {
+        state = (state * 16807) % 2147483647;
+        return state / 2147483647;
+    };
+}
+
+describe("createScatterIndex", () => {
+    it("finds the nearest point in pixels, through any zoom of the scales", () => {
+        const next = seeded(11);
+        const length = 5000;
+        const x = new Float64Array(length).map(() => next() * 100);
+        const y = new Float64Array(length).map(() => next() * next() * 50);
+        const index = createScatterIndex(x, y, length);
+        for (const [xDomain, yDomain] of [
+            [
+                [0, 100],
+                [0, 50],
+            ],
+            [
+                [40, 45],
+                [0, 50],
+            ],
+            [
+                [10, 12],
+                [5, 6],
+            ],
+        ] as const) {
+            const xScale = createLinearScale({
+                domain: xDomain,
+                range: [0, 800],
+            });
+            const yScale = createLinearScale({
+                domain: yDomain,
+                range: [400, 0],
+            });
+            for (let query = 0; query < 200; query++) {
+                const px = next() * 800;
+                const py = next() * 400;
+                let best = -1;
+                let bestDistance = 24 * 24;
+                for (let i = 0; i < length; i++) {
+                    const dx = xScale.map(x[i] as number) - px;
+                    const dy = yScale.map(y[i] as number) - py;
+                    const distance = dx * dx + dy * dy;
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        best = i;
+                    }
+                }
+                const hit = index.nearest(xScale, yScale, px, py, 24);
+                expect(hit?.index ?? -1).toBe(best);
+                if (hit)
+                    expect(hit.distance).toBeCloseTo(
+                        Math.sqrt(bestDistance),
+                        9,
+                    );
+            }
+        }
+    });
+
+    it("is built on the first query only, and never again for a new zoom", () => {
+        const index = createScatterIndex(
+            new Float64Array([1, 2]),
+            new Float64Array([1, 2]),
+            2,
+        );
+        expect(index.built).toBe(false);
+        const scale = createLinearScale({ domain: [0, 3], range: [0, 300] });
+        index.nearest(scale, scale, 100, 100, 10);
+        expect(index.built).toBe(true);
+    });
+
+    it("skips gaps, answers nothing far away, and breaks ties by the lower index", () => {
+        const index = createScatterIndex(
+            new Float64Array([Number.NaN, 5, 5, 9]),
+            new Float64Array([5, 5, 5, Number.NaN]),
+            4,
+        );
+        const scale = createLinearScale({ domain: [0, 10], range: [0, 100] });
+        expect(index.nearest(scale, scale, 50, 50, 5)?.index).toBe(1);
+        expect(index.nearest(scale, scale, 95, 95, 5)).toBeUndefined();
+        expect(index.nearest(scale, scale, -500, -500, 5)).toBeUndefined();
+    });
+});

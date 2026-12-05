@@ -202,6 +202,8 @@ function buildSeries(
     yAxis: AxisView,
     plot: PlotRect,
     bars: readonly BarRect[],
+    /** runs a lazy part (projection, downsampling) when it is first read, counting its time */
+    timed: <T>(work: () => T) => T,
 ): SeriesView {
     const base = {
         seriesId: descriptor.id,
@@ -236,60 +238,101 @@ function buildSeries(
         });
     }
     if (descriptor.kind === "scatter") {
-        const points = projectPoints(
-            stored.x,
-            stored.y,
-            stored.length,
-            xScale,
-            yScale,
-        );
-        return Object.freeze({
+        // projected on first read: a renderer that previews a zoom by transforming its last frame,
+        // and the hover (which queries the data through the scales), never pay for it
+        let points: Float32Array | undefined;
+        const view = {
             ...base,
-            points,
             length: stored.length,
             start: 0,
             downsampled: false,
             path: "",
             line: "",
             bars,
+        };
+        Object.defineProperty(view, "points", {
+            enumerable: true,
+            get: () => {
+                points ??= timed(() =>
+                    projectPoints(
+                        stored.x,
+                        stored.y,
+                        stored.length,
+                        xScale,
+                        yScale,
+                    ),
+                );
+                return points;
+            },
+        });
+        return Object.freeze(view) as SeriesView;
+    }
+    // downsampled and projected on first read: a renderer that draws the data itself (WebGL,
+    // zoomed by uniforms) never pays for it, and neither does a frame nobody draws lines in
+    let geometry:
+        | {
+              points: Float32Array;
+              length: number;
+              start: number;
+              downsampled: boolean;
+              path: string;
+              line: string;
+          }
+        | undefined;
+    const build = () => {
+        const [from, to] = xAxis.domain;
+        const sampled = downsampleMinMax(
+            stored,
+            {
+                from: Math.min(from, to),
+                to: Math.max(from, to),
+                buckets: Math.max(1, Math.round(plot.width)),
+            },
+            minMaxIndexOf(stored),
+        );
+        const points = projectPoints(
+            sampled.x,
+            sampled.y,
+            sampled.length,
+            xScale,
+            yScale,
+        );
+        const [d0, d1] = yAxis.domain;
+        const zero = yScale.map(
+            Math.min(Math.max(0, Math.min(d0, d1)), Math.max(d0, d1)),
+        );
+        const line = linePath(points, sampled.length);
+        return {
+            points,
+            length: sampled.length,
+            start: sampled.start,
+            downsampled: sampled.length < sampled.end - sampled.start,
+            path:
+                descriptor.kind === "area"
+                    ? areaPath(points, sampled.length, zero)
+                    : line,
+            line,
+        };
+    };
+    const compute = () => {
+        geometry ??= timed(build);
+        return geometry;
+    };
+    const view = { ...base, bars };
+    for (const key of [
+        "points",
+        "length",
+        "start",
+        "downsampled",
+        "path",
+        "line",
+    ] as const) {
+        Object.defineProperty(view, key, {
+            enumerable: true,
+            get: () => compute()[key],
         });
     }
-    const [from, to] = xAxis.domain;
-    const sampled = downsampleMinMax(
-        stored,
-        {
-            from: Math.min(from, to),
-            to: Math.max(from, to),
-            buckets: Math.max(1, Math.round(plot.width)),
-        },
-        minMaxIndexOf(stored),
-    );
-    const points = projectPoints(
-        sampled.x,
-        sampled.y,
-        sampled.length,
-        xScale,
-        yScale,
-    );
-    const [d0, d1] = yAxis.domain;
-    const zero = yScale.map(
-        Math.min(Math.max(0, Math.min(d0, d1)), Math.max(d0, d1)),
-    );
-    const line = linePath(points, sampled.length);
-    const path =
-        descriptor.kind === "area"
-            ? areaPath(points, sampled.length, zero)
-            : line;
-    return Object.freeze({
-        ...base,
-        points,
-        length: sampled.length,
-        start: sampled.start,
-        downsampled: sampled.length < sampled.end - sampled.start,
-        path,
-        line,
-        bars,
-    });
+    return Object.freeze(view) as SeriesView;
 }
 
 /** A memoised view computer over a model and a data store. */
@@ -316,6 +359,16 @@ export function createViewComputer(
         computeMs: 0,
         recomputedSeries: 0,
         computations: 0,
+    };
+    /** the lazy parts' time, added to the view that made them (read with the stats) */
+    let lazyMs = 0;
+    const timed = <T>(work: () => T): T => {
+        const started = now();
+        try {
+            return work();
+        } finally {
+            lazyMs += now() - started;
+        }
     };
 
     function compute(layout: ViewLayout): ChartView {
@@ -454,6 +507,7 @@ export function createViewComputer(
                         yAxis,
                         plot,
                         Object.freeze(bars),
+                        timed,
                     ),
                 };
             }
@@ -496,6 +550,7 @@ export function createViewComputer(
             series: sameSeries ? previousView.series : Object.freeze(series),
         });
         last = { state, revision, layout, view };
+        lazyMs = 0;
         stats = {
             computeMs: now() - started,
             recomputedSeries: recomputed,
@@ -506,6 +561,10 @@ export function createViewComputer(
 
     return {
         compute,
-        stats: () => stats,
+        /** the last view's cost, its lazy parts read so far included */
+        stats: (): ViewStats => ({
+            ...stats,
+            computeMs: stats.computeMs + lazyMs,
+        }),
     };
 }
