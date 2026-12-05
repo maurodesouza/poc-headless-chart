@@ -1,0 +1,10 @@
+packages:
+  # the core (@poc/chart), the React adapter (@poc/chart-react) and the datasets (@poc/datasets)
+  - "packages/*"
+  # the scenarios, live (pnpm playground)
+  - "playground"
+  # ECharts and uPlot on the same data, for comparison only (private)
+  - "baseline"
+  # the Playwright suites: behaviour, contract and the performance harness
+  - "e2e"
+
