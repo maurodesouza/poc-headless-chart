@@ -57,6 +57,24 @@ export const SCENARIOS: readonly Scenario[] = [
         load: () => import("./scatter-1m/scatter-1m.tsx"),
     },
     {
+        id: "scatter-1m-worker",
+        title: "Scatter, 1 M points painted in a worker",
+        question: "Q7",
+        load: () => import("./scatter-1m-worker/scatter-1m-worker.tsx"),
+    },
+    {
+        id: "scatter-5m",
+        title: "Scatter, 5 M points with WebGL",
+        question: "Q7",
+        load: () => import("./scatter-5m/scatter-5m.tsx"),
+    },
+    {
+        id: "scatter-10m",
+        title: "Scatter, 10 M points with WebGL",
+        question: "Q7",
+        load: () => import("./scatter-10m/scatter-10m.tsx"),
+    },
+    {
         id: "line-10m",
         title: "Lines, 10 × 1 M points",
         question: "Q7",

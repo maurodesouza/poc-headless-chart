@@ -1,12 +1,15 @@
 // Q3: one series drawn twice, on the canvas (red, token mode) and in SVG over it (blue, the same
 // width), so the e2e alignment test can show either layer alone and compare where their strokes
-// fall, pixel by pixel, at rest and zoomed, at DPR 1 and 2 (docs/plan.md, Q3). Wheel zoom and drag
-// pan as in every chart.
+// fall, pixel by pixel, at rest, zoomed and mid-zoom (the canvas' preview), at DPR 1 and 2
+// (docs/plan.md, Q3). With `?renderer=webgl` the red layer is the WebGL painter's instead, for the
+// same test at rest and zoomed. Wheel zoom and drag pan as in every chart.
 import { Chart, type ChartDocument, createChartData } from "@poc/chart-react";
 import { ChartCanvas } from "@poc/chart-react/canvas";
+import { ChartWebgl } from "@poc/chart-react/webgl";
 import { randomWalk } from "@poc/datasets";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FrameProbe } from "../../kit/frame-probe.tsx";
+import type { ProbedPainter } from "../../kit/probe.ts";
 
 const INSETS = { top: 16, bottom: 16, start: 16, end: 16 };
 
@@ -42,6 +45,15 @@ const drawLine = () => (
 
 export default function HybridAlignment() {
     const [shown, setShown] = useState<Shown>("both");
+    const painter = useRef<ProbedPainter | null>(null);
+    const keep = (value: ProbedPainter | null) => {
+        painter.current = value;
+    };
+    const webgl =
+        new URLSearchParams(window.location.search).get("renderer") === "webgl";
+    const layerClassName = `[--chart-color:#ff0000] [--chart-line-width:2] ${
+        shown === "svg" ? "invisible" : ""
+    }`;
     return (
         <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2 text-sm">
@@ -68,13 +80,14 @@ export default function HybridAlignment() {
                 data={data}
                 insets={INSETS}
                 data-testid="chart"
+                data-renderer={webgl ? "webgl" : "canvas"}
                 className="h-[360px] w-full select-none rounded-lg border border-line bg-[#ffffff]"
             >
-                <ChartCanvas
-                    className={`[--chart-color:#ff0000] [--chart-line-width:2] ${
-                        shown === "svg" ? "invisible" : ""
-                    }`}
-                />
+                {webgl ? (
+                    <ChartWebgl painterRef={keep} className={layerClassName} />
+                ) : (
+                    <ChartCanvas painterRef={keep} className={layerClassName} />
+                )}
                 <Chart.Plot className="cursor-crosshair">
                     <Chart.Series
                         className={shown === "canvas" ? "invisible" : ""}
@@ -82,7 +95,7 @@ export default function HybridAlignment() {
                         {drawLine}
                     </Chart.Series>
                 </Chart.Plot>
-                <FrameProbe />
+                <FrameProbe painter={painter} />
             </Chart.Root>
         </div>
     );

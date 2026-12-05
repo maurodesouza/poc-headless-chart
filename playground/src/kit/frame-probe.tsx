@@ -4,13 +4,12 @@
 // The start is stamped by a model middleware, before the commit any part hears of; the end is
 // this component's layout effect, placed last in the root, so after every other part's commit.
 import { useChart, useChartView } from "@poc/chart-react";
-import type { CanvasPainter } from "@poc/chart-react/canvas";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
-import { probe } from "./probe.ts";
+import { type ProbedPainter, probe } from "./probe.ts";
 
 export function FrameProbe(props: {
-    /** a canvas chart's painter: its paint time is split out of the frame */
-    painter?: RefObject<CanvasPainter | null>;
+    /** a canvas, WebGL or worker chart's painter: its paint time is split out of the frame */
+    painter?: RefObject<ProbedPainter | null>;
 }) {
     const { engine, model } = useChart();
     const view = useChartView();

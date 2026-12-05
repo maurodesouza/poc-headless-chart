@@ -2,7 +2,9 @@
 // properties on the canvas, from the palette roles), under an SVG layer for the axes, brush,
 // crosshair, tooltip and the selected points. Wheel zoom, drag pan, shift-drag brush, hover, click
 // and shift-click selection; the theme switch repaints the canvas from the new tokens
-// (docs/plan.md, Q2). Shared by `scatter-300k` and `scatter-1m`.
+// (docs/plan.md, Q2). Shared by `scatter-300k`, `scatter-1m` and Q7's other volumes, which draw
+// the same points with the WebGL painter (`scatter-5m`, `scatter-10m`) or in a worker
+// (`scatter-1m-worker`); the overlay is the same SVG layer in every case.
 import {
     Chart,
     type ChartDocument,
@@ -11,12 +13,15 @@ import {
     type SeriesDescriptor,
     type Tick,
 } from "@poc/chart-react";
-import { type CanvasPainter, ChartCanvas } from "@poc/chart-react/canvas";
+import { ChartCanvas } from "@poc/chart-react/canvas";
+import { ChartWebgl } from "@poc/chart-react/webgl";
+import { ChartWorkerCanvas } from "@poc/chart-react/worker";
 import { useRef } from "react";
 import { announce } from "../../kit/announce/announce.ts";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
 import { FrameProbe } from "../../kit/frame-probe.tsx";
+import type { ProbedPainter } from "../../kit/probe.ts";
 
 const NAMES = ["North", "East", "South", "West", "Centre", "Edge"];
 const COLORS = [
@@ -124,14 +129,45 @@ const legendItem = (series: SeriesDescriptor) => (
     </Chart.LegendItem>
 );
 
-export function ScatterChart(props: { points: number }) {
+/** The page's worker of the worker painter. */
+const startWorker = () =>
+    new Worker(new URL("../../kit/paint-worker.ts", import.meta.url), {
+        type: "module",
+    });
+
+const DRAWN_ON = {
+    canvas: "drawn on a canvas",
+    webgl: "drawn with WebGL",
+    worker: "drawn on a canvas by a worker",
+} as const;
+
+type Renderer = keyof typeof DRAWN_ON;
+
+/** `?renderer=canvas|webgl|worker` in the URL, for the perf harness' "which renderer when". */
+function rendererOf(search: string): Renderer | undefined {
+    const value = new URLSearchParams(search).get("renderer");
+    return value === "canvas" || value === "webgl" || value === "worker"
+        ? value
+        : undefined;
+}
+
+export function ScatterChart(props: {
+    points: number;
+    /** the painter of the points; default the canvas painter (the URL may choose another) */
+    renderer?: Renderer;
+}) {
+    const renderer =
+        rendererOf(window.location.search) ?? props.renderer ?? "canvas";
     const data = dataset.scatter(props.points);
-    const painter = useRef<CanvasPainter | null>(null);
+    const painter = useRef<ProbedPainter | null>(null);
+    const keep = (value: ProbedPainter | null) => {
+        painter.current = value;
+    };
     return (
         <div className="flex flex-col gap-3">
             <p className="text-sm text-muted">
-                {props.points.toLocaleString("en")} points in six clusters,
-                drawn on a canvas. Wheel to zoom, drag to pan, shift-drag to
+                {props.points.toLocaleString("en")} points in six clusters,{" "}
+                {DRAWN_ON[renderer]}. Wheel to zoom, drag to pan, shift-drag to
                 brush, click to select (shift-click adds), double-click to
                 reset. Tab to the chart for the keyboard.
             </p>
@@ -140,13 +176,24 @@ export function ScatterChart(props: { points: number }) {
                 data={data}
                 insets={INSETS}
                 data-testid="chart"
+                data-renderer={renderer}
                 className="h-[420px] w-full select-none rounded-lg border border-line bg-base"
             >
                 <Chart.Layer>
                     <Chart.Gridlines axisId="y" lineClassName="stroke-line" />
                     <Chart.Gridlines axisId="x" lineClassName="stroke-line" />
                 </Chart.Layer>
-                <ChartCanvas className={CANVAS_TOKENS} painterRef={painter} />
+                {renderer === "webgl" ? (
+                    <ChartWebgl className={CANVAS_TOKENS} painterRef={keep} />
+                ) : renderer === "worker" ? (
+                    <ChartWorkerCanvas
+                        className={CANVAS_TOKENS}
+                        painterRef={keep}
+                        worker={startWorker}
+                    />
+                ) : (
+                    <ChartCanvas className={CANVAS_TOKENS} painterRef={keep} />
+                )}
                 <Chart.Plot
                     aria-label="Six clusters of points"
                     aria-roledescription="scatter plot"
