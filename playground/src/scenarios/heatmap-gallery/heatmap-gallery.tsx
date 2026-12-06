@@ -17,6 +17,7 @@ import { createStatsLayout } from "@poc/chart-react/stats";
 import { random } from "@poc/datasets";
 import { useMemo } from "react";
 import { bottomTick, leftTick } from "../../kit/axis-ticks.tsx";
+import { ExposeChart } from "../../kit/expose-chart.tsx";
 import { FamilyChart } from "../../kit/family-chart.tsx";
 import { usePalette } from "../../kit/use-palette.ts";
 
@@ -244,6 +245,7 @@ export default function HeatmapGallery() {
                 </Chart.Axis>
                 <Chart.Marks selected>{overlayMark}</Chart.Marks>
                 <Chart.Marks hovered>{overlayMark}</Chart.Marks>
+                <ExposeChart />
             </FamilyChart>
             <FamilyChart
                 id="calendar"

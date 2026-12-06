@@ -1,6 +1,7 @@
 // Q8, the network family in the built playground: 5 000 nodes painted on a canvas by the marks
 // painter while the force simulation cools; the keyboard walks nodes and neighbours; a drag
 // pins a node with one committed `node.pin`, and the app's button unpins every node.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { PLAYGROUND } from "../ports.ts";
 
@@ -74,6 +75,9 @@ test.describe("graph-5k", () => {
             "data-index",
             "0",
         );
+        // the canvas family passes axe like the SVG ones, with a node focused
+        const results = await new AxeBuilder({ page }).analyze();
+        expect(results.violations).toEqual([]);
     });
 
     test("a drag pins a node in one commit; unpin frees every node", async ({
