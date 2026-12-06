@@ -8,6 +8,7 @@ import {
     type ChartLayout,
     createChartData,
 } from "@poc/chart-react";
+import { createGeoLayout, type GeoFeature } from "@poc/chart-react/geo";
 import {
     createGraphLayout,
     createHierarchyLayout,
@@ -15,7 +16,6 @@ import {
     graphData,
     hierarchyData,
 } from "@poc/chart-react/layout";
-import { createGeoLayout, type GeoFeature } from "@poc/chart-react/geo";
 import { createPolarLayout } from "@poc/chart-react/polar";
 import { createStatsLayout } from "@poc/chart-react/stats";
 import { createSceneLayout } from "@poc/chart-react/webgl";
@@ -194,7 +194,10 @@ export default function ContractFamilies() {
                     const data = values({ r: [1, 2] });
                     data.set(
                         "p",
-                        { x: Float64Array.of(5, 30), y: Float64Array.of(5, 12) },
+                        {
+                            x: Float64Array.of(5, 30),
+                            y: Float64Array.of(5, 12),
+                        },
                         { sorted: false },
                     );
                     return data;
