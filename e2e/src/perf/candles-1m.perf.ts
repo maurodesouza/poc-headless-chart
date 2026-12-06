@@ -32,7 +32,7 @@ test("perf: candles-1m, Fragiola canvas beside ECharts and uPlot", async ({
             },
         ],
     });
-    writeReport("candles-1m", browser, runs);
+    await writeReport("candles-1m", browser, runs);
 });
 
 test("perf: heatmap, Fragiola canvas beside ECharts", async ({
@@ -57,5 +57,5 @@ test("perf: heatmap, Fragiola canvas beside ECharts", async ({
             },
         ],
     });
-    writeReport("heatmap", browser, runs);
+    await writeReport("heatmap", browser, runs);
 });

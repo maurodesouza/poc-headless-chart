@@ -42,7 +42,7 @@ test("perf: line-1m on canvas beside line-1m in SVG", async ({
             );
         },
     });
-    writeReport("line-1m-canvas", browser, runs, {
+    await writeReport("line-1m-canvas", browser, runs, {
         hitTest: hit,
         themeRepaint: theme,
     });

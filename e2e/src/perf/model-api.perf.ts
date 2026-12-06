@@ -138,7 +138,7 @@ test("perf: the model API per gesture step, and the live feed's data path", asyn
             },
         );
     }
-    writeReport("model-api", browser, [], {
+    await writeReport("model-api", browser, [], {
         gestureStep: steps,
         liveFeed: feed,
     });

@@ -27,5 +27,5 @@ test("perf: graph-5k, Fragiola canvas beside ECharts", async ({
             },
         ],
     });
-    writeReport("graph-5k", browser, runs);
+    await writeReport("graph-5k", browser, runs);
 });

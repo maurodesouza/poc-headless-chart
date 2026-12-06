@@ -36,5 +36,5 @@ test("perf: line-10m, Fragiola SVG and canvas beside ECharts and uPlot", async (
         ],
         panZoomNotches: 15,
     });
-    writeReport("line-10m", browser, runs);
+    await writeReport("line-10m", browser, runs);
 });

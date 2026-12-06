@@ -6,6 +6,8 @@
     "scripts": {
         "e2e": "playwright test --project e2e",
         "perf": "playwright test --project perf",
+        "perf:gpu": "playwright test --project perf-gpu",
+        "perf:profile": "PERF_PROFILE=1 playwright test src/perf/profile.perf.ts --project perf",
         "typecheck": "tsc -p tsconfig.json"
     },
     "devDependencies": {

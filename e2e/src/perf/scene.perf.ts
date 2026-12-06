@@ -29,6 +29,6 @@ for (const scenario of ["scatter-3d", "surface-3d"]) {
                 },
             ],
         });
-        writeReport(scenario, browser, runs);
+        await writeReport(scenario, browser, runs);
     });
 }

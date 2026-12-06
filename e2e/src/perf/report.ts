@@ -1,12 +1,17 @@
 // Writes the harness's runs to docs/reports/data/<scenario>.json, with the machine they ran on
-// (numbers only compare within one machine and one run: docs/plan.md, "Measurements").
+// and the GPU they drew on (numbers only compare within one machine and one run: docs/plan.md,
+// "Measurements"). Every file says which WebGL renderer it ran on and whether that was a hardware
+// GPU (`renderer`, `gpu`); a `perf-gpu` run writes to docs/reports/data/gpu/, and a software one
+// there to `<scenario>.software.json`, so software and GPU numbers never mix (`gpu.ts`).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, platform, release, totalmem } from "node:os";
 import { join } from "node:path";
-import type { Browser } from "@playwright/test";
+import { type Browser, test } from "@playwright/test";
+import { probeGpu } from "./gpu.ts";
 import type { PerfRun } from "./harness.ts";
 
-const dataDir = join(
+/** The perf JSON folder: docs/reports/data. */
+export const DATA_DIR = join(
     import.meta.dirname,
     "..",
     "..",
@@ -47,13 +52,19 @@ export function narrow<T>(
         : entries;
 }
 
-export function writeReport(
+/** Whether this run is the real-GPU project (`pnpm perf:gpu`). */
+export function gpuProject(): boolean {
+    return test.info().project.name === "perf-gpu";
+}
+
+export async function writeReport(
     scenario: string,
     browser: Browser,
     runs: readonly PerfRun[],
-    /** measurements beside the runs (hit-testing, theme repaint), by name */
+    /** measurements beside the runs (hit-testing, theme repaint, load), by name */
     extras: Readonly<Record<string, unknown>> = {},
-): string {
+): Promise<string> {
+    const gpu = await probeGpu(browser);
     const cpu = cpus();
     const report = {
         scenario,
@@ -64,17 +75,23 @@ export function writeReport(
             memoryGb: Math.round(totalmem() / 1024 ** 3),
             os: `${platform()} ${release()}`,
             node: process.version,
-            browser: `chromium ${browser.version()}`,
+            browser: `${gpuProject() ? "chrome" : "chromium"} ${browser.version()}`,
         },
+        renderer: gpu.renderer,
+        gpu: gpu.gpu,
         repeats: REPEATS,
         runs,
         ...extras,
     };
-    mkdirSync(dataDir, { recursive: true });
-    const path = join(
-        dataDir,
-        NARROWED ? `${scenario}.partial.json` : `${scenario}.json`,
-    );
+    const dir = gpuProject() ? join(DATA_DIR, "gpu") : DATA_DIR;
+    mkdirSync(dir, { recursive: true });
+    const name = [
+        scenario,
+        ...(gpuProject() && !gpu.gpu ? ["software"] : []),
+        ...(NARROWED ? ["partial"] : []),
+        "json",
+    ].join(".");
+    const path = join(dir, name);
     writeFileSync(path, `${JSON.stringify(report, null, 4)}\n`);
     return path;
 }

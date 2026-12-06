@@ -27,7 +27,7 @@ test("perf: world-choropleth, Fragiola SVG beside ECharts", async ({
             },
         ],
     });
-    writeReport("world-choropleth", browser, runs);
+    await writeReport("world-choropleth", browser, runs);
 });
 
 test("perf: map-points-100k, Fragiola canvas beside ECharts", async ({
@@ -49,5 +49,5 @@ test("perf: map-points-100k, Fragiola canvas beside ECharts", async ({
             },
         ],
     });
-    writeReport("map-points-100k", browser, runs);
+    await writeReport("map-points-100k", browser, runs);
 });

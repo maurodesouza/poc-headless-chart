@@ -19,6 +19,8 @@
         "size": "node scripts/size.ts",
         "e2e": "pnpm --filter e2e e2e",
         "perf": "pnpm --filter e2e perf",
+        "perf:gpu": "pnpm --filter e2e perf:gpu",
+        "perf:profile": "pnpm --filter e2e perf:profile",
         "playground": "pnpm --filter playground dev"
     },
     "devDependencies": {
