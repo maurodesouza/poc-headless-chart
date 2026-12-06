@@ -42,6 +42,11 @@ const ACTIONS: Record<KeyAction, string> = {
     "orbit-right": "Turn the camera right",
     "orbit-up": "Tilt the camera up",
     "orbit-down": "Tilt the camera down",
+    "go-north": "To the nearest place north",
+    "go-south": "To the nearest place south",
+    "go-east": "To the nearest place east",
+    "go-west": "To the nearest place west",
+    "reset-view": "Back to the whole view",
 };
 
 const KEYS: Record<string, string> = {

@@ -194,7 +194,7 @@ export function createSceneLayout(
             domains.z[1],
         ];
         const known = cache.get(seriesId);
-        if (known && known.key.every((value, i) => Object.is(value, key[i])))
+        if (known?.key.every((value, i) => Object.is(value, key[i])))
             return known.scene;
         const n = stored.length;
         const zs = stored.fields?.z ?? new Float64Array(n);

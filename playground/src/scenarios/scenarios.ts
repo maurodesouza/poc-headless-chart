@@ -177,6 +177,36 @@ export const SCENARIOS: readonly Scenario[] = [
         load: () => import("./heatmap-gallery/heatmap-gallery.tsx"),
     },
     {
+        id: "world-choropleth",
+        title: "Geographic: world choropleth",
+        question: "Q8",
+        load: () => import("./world-choropleth/world-choropleth.tsx"),
+    },
+    {
+        id: "map-points-100k",
+        title: "Geographic: 100 000 points on a map",
+        question: "Q8",
+        load: () => import("./map-points-100k/map-points-100k.tsx"),
+    },
+    {
+        id: "globe",
+        title: "Geographic: globe",
+        question: "Q8",
+        load: () => import("./globe/globe.tsx"),
+    },
+    {
+        id: "scatter-3d",
+        title: "3D: scatter",
+        question: "Q8",
+        load: () => import("./scatter-3d/scatter-3d.tsx"),
+    },
+    {
+        id: "surface-3d",
+        title: "3D: surface",
+        question: "Q8",
+        load: () => import("./surface-3d/surface-3d.tsx"),
+    },
+    {
         id: "contract-bare",
         title: "Contract: bare parts",
         hidden: true,

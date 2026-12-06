@@ -79,7 +79,7 @@ export function downsampleOhlc(
     while (end > start && (x[end - 1] as number) > options.to) end--;
     const count = end - start;
     const buckets = Math.max(1, Math.floor(options.buckets));
-    const size = count <= buckets ? count : buckets;
+    const size = Math.min(count, buckets);
     const out = {
         x: new Float64Array(size),
         open: new Float64Array(size),

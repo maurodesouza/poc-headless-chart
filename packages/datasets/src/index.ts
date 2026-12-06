@@ -34,6 +34,13 @@ export {
     type ScatterData,
 } from "./scatter/clustered-scatter.ts";
 export {
+    type Clusters3dOptions,
+    clusters3d,
+    type Points3d,
+    surfaceAt,
+    surfaceGrid,
+} from "./scene/scene-data.ts";
+export {
     type RandomWalkOptions,
     randomWalk,
     type SeriesData,

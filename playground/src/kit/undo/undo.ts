@@ -1,4 +1,4 @@
-// Undo and redo of a chart's viewport, brush and selection, as app code (copy it and change it
+// Undo and redo of a chart's viewport, brush, selection and camera, as app code (copy it and change it
 // freely): the packages ship no undo, because what counts as a step is the app's policy.
 //
 // It listens to the model's commits: a whole gesture (its transient steps, then its last commit)
@@ -29,7 +29,8 @@ export interface Undo {
 const moved = (a: ChartState, b: ChartState) =>
     a.viewport !== b.viewport ||
     a.brush !== b.brush ||
-    a.selection !== b.selection;
+    a.selection !== b.selection ||
+    a.camera !== b.camera;
 
 export function createUndo(model: ChartModel, limit = 100): Undo {
     const past: Interaction[] = [];
