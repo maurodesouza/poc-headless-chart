@@ -104,7 +104,7 @@ test("profile: scatter-5m and scatter-10m, load, zoom and pan", async ({
                 () => window.__pocFirstRender ?? 0,
             );
             const target = targetOf(page);
-            await target.waitFor();
+            await target.waitFor({ timeout: 120_000 });
             const phase = async (
                 interaction: "wheel-zoom" | "drag-pan",
             ): Promise<Record<string, unknown>> => {

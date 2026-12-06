@@ -11,12 +11,15 @@
 // report only (AGENTS.md rule 8).
 import type { Locator, Page } from "@playwright/test";
 import type { Renderer } from "./compare.ts";
+import { step, within } from "./deadline.ts";
 import { narrow, REPEATS, THROTTLING } from "./report.ts";
 
 /** A move answered within this (input to the next frame after its own) counts as interactive. */
 export const INTERACTIVE_MS = 50;
 /** How long the harness waits for each mark before it gives up (null). */
 const LOAD_TIMEOUT_MS = 120_000;
+/** One load run's whole budget: its marks and the pointer moves (decision 69). */
+const LOAD_RUN_TIMEOUT_MS = 8 * 60_000;
 
 export interface LoadRun {
     readonly renderer: string;
@@ -219,7 +222,14 @@ export async function compareLoads(
             (entry) => entry.renderer,
         )) {
             for (let repeat = 0; repeat < REPEATS; repeat++) {
-                runs.push(await measureLoad(page, renderer, cpuThrottling));
+                step(`${renderer.renderer} load ${cpuThrottling}x`);
+                runs.push(
+                    await within(
+                        `${renderer.renderer} load at ${cpuThrottling}x`,
+                        LOAD_RUN_TIMEOUT_MS,
+                        measureLoad(page, renderer, cpuThrottling),
+                    ),
+                );
             }
         }
     }

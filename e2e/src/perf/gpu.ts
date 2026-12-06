@@ -4,6 +4,7 @@
 // JSON carries `renderer` and `gpu`; `pnpm perf:gpu` refuses to measure on software unless told
 // to (PERF_GPU_ALLOW_SOFTWARE=1), and then writes its files apart.
 import type { Browser } from "@playwright/test";
+import { within } from "./deadline.ts";
 
 export interface GpuInfo {
     /** the unmasked WebGL renderer string (or the masked one, or "none" without WebGL) */
@@ -49,25 +50,29 @@ export function softwareMessage(info: GpuInfo): string {
 export async function probeGpu(browser: Browser): Promise<GpuInfo> {
     const page = await browser.newPage();
     try {
-        const { renderer, vendor } = await page.evaluate(() => {
-            const canvas = document.createElement("canvas");
-            const gl =
-                canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-            if (!gl) return { renderer: "none", vendor: "none" };
-            const debug = gl.getExtension("WEBGL_debug_renderer_info");
-            return {
-                renderer: String(
-                    gl.getParameter(
-                        debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER,
+        const { renderer, vendor } = await within(
+            "the GPU probe",
+            60_000,
+            page.evaluate(() => {
+                const canvas = document.createElement("canvas");
+                const gl =
+                    canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+                if (!gl) return { renderer: "none", vendor: "none" };
+                const debug = gl.getExtension("WEBGL_debug_renderer_info");
+                return {
+                    renderer: String(
+                        gl.getParameter(
+                            debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER,
+                        ),
                     ),
-                ),
-                vendor: String(
-                    gl.getParameter(
-                        debug ? debug.UNMASKED_VENDOR_WEBGL : gl.VENDOR,
+                    vendor: String(
+                        gl.getParameter(
+                            debug ? debug.UNMASKED_VENDOR_WEBGL : gl.VENDOR,
+                        ),
                     ),
-                ),
-            };
-        });
+                };
+            }),
+        );
         return { renderer, vendor, gpu: isHardwareRenderer(renderer) };
     } finally {
         await page.close();

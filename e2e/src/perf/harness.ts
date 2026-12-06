@@ -7,7 +7,9 @@
 // (requestAnimationFrame deltas, which only says the main thread was free, not that a frame was
 // shown), the chart's frame probe (core, paint, React), the JS heap (CDP `Performance.getMetrics`)
 // and the DOM size. Its numbers are reports, never a gate.
+
 import type { Browser, Locator, Page } from "@playwright/test";
+import { within } from "./deadline.ts";
 import { INTERACTIONS, type Interaction } from "./interactions.ts";
 import {
     type Distribution,
@@ -48,7 +50,7 @@ const SETTLE_TIMEOUT_MS = 60_000;
  * own is read. Returns the wait, ms (the timeout's when it never settled).
  */
 export async function settle(page: Page): Promise<number> {
-    return page.evaluate(
+    const waiting = page.evaluate(
         ([idleMs, periods, timeoutMs]) =>
             new Promise<number>((resolve) => {
                 const started = performance.now();
@@ -60,11 +62,16 @@ export async function settle(page: Page): Promise<number> {
                         resolve(Math.round(waited));
                         return;
                     }
-                    requestIdleCallback(check);
+                    requestIdleCallback(check, { timeout: 1000 });
                 };
-                requestIdleCallback(check);
+                requestIdleCallback(check, { timeout: 1000 });
             }),
         [SETTLED_IDLE_MS, SETTLED_PERIODS, SETTLE_TIMEOUT_MS] as const,
+    );
+    return within(
+        "the wait for a quiet page",
+        SETTLE_TIMEOUT_MS + 15_000,
+        waiting,
     );
 }
 
@@ -170,7 +177,7 @@ export async function measure(
             () => window.__pocFirstRender ?? 0,
         );
         const target = perfCase.target(page);
-        await target.waitFor();
+        await target.waitFor({ timeout: 120_000 });
         let settleMs = perfCase.settle ? await settle(page) : 0;
         await perfCase.prepare?.(page, target);
         if (perfCase.settle && perfCase.prepare) settleMs += await settle(page);
