@@ -40,7 +40,11 @@ export interface ChartRootState {
 interface ChartRootOwnProps {
     /** the chart's document (`version: 1`), read once; or pass `model` */
     document?: ChartDocument;
-    /** a model the app created (to share it, add middleware, or keep it across remounts) */
+    /**
+     * a model the app created (to share it, add middleware, or keep it across remounts). With a
+     * `layout`, create it with the layout's commands (`createChartModel(document, { commands:
+     * layout.commands })`): the root installs them only in a model it creates itself.
+     */
     model?: ChartModel;
     // `document`, `model`, `data`, `host`, `zoomAxisId` and `layout` are read on mount only (remount with
     // a `key` to swap them); the data store's own `set` is how data changes.
@@ -52,7 +56,8 @@ interface ChartRootOwnProps {
     zoomAxisId?: string;
     /**
      * The family's layout (`createPolarLayout()`, `createTreemapLayout()`, ...), read on mount:
-     * it places the marks (`Chart.Marks`) and its commands join the model.
+     * it places the marks (`Chart.Marks`) and its commands join the model. One layout per chart:
+     * a layout keeps its chart's keyboard and hit state, so two roots never share one.
      */
     layout?: ChartLayout;
     /** the space kept around the plot for the axes, in pixels (logical sides) */

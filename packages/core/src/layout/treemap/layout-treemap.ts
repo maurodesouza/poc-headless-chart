@@ -66,6 +66,8 @@ export function layoutTreemap(
         width: number,
         height: number,
         level: number,
+        /** the parent's value: when it is more than its children's, they keep their share of it */
+        whole: number,
     ) => {
         const items = nodes
             .filter((node) => (tree.sums[node] as number) > 0)
@@ -76,7 +78,7 @@ export function layoutTreemap(
         for (const node of items) total += tree.sums[node] as number;
         if (items.length === 0 || total <= 0 || width <= 0 || height <= 0)
             return;
-        const scale = (width * height) / total;
+        const scale = (width * height) / Math.max(total, whole);
         let bx = x;
         let by = y;
         let bw = width;
@@ -152,6 +154,7 @@ export function layoutTreemap(
                 inner.width,
                 Math.max(0, inner.height - paddingTop),
                 level + 1,
+                tree.sums[node] as number,
             );
         }
     };
@@ -163,6 +166,7 @@ export function layoutTreemap(
         rect.width,
         rect.height,
         1,
+        top < 0 ? 0 : (tree.sums[top] as number),
     );
     return out;
 }

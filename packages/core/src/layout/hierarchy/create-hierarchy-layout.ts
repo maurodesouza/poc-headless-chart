@@ -3,6 +3,7 @@
 // root. Keyboard as a tree: Left/Right the siblings, Down the first child, Up the parent, +/- drill
 // in and out; a double click drills into a node (or, on the centre, out). Announcements carry
 // the node's path.
+
 import type { KeymapEntry } from "../../keyboard/keymap.ts";
 import { keymapOf } from "../../keyboard/keymap.ts";
 import type { ChartLayout, LayoutInput } from "../../marks/chart-layout.ts";
@@ -14,11 +15,8 @@ import type { LayoutFrame, Mark } from "../../marks/mark.ts";
 import type { PointRef } from "../../model/chart-types.ts";
 import { layoutPartition } from "../partition/layout-partition.ts";
 import { layoutTreemap } from "../treemap/layout-treemap.ts";
-import {
-    ancestorsOf,
-    type HierarchyTree,
-    hierarchyOf,
-} from "./hierarchy-data.ts";
+import { ancestorsOf } from "./ancestors-of.ts";
+import { type HierarchyTree, hierarchyOf } from "./hierarchy-data.ts";
 import { hierarchyDrill } from "./hierarchy-drill.ts";
 
 export interface HierarchyLayoutOptions {

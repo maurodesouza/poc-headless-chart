@@ -200,6 +200,19 @@ describe("candlestick and OHLC", () => {
         expect((lowest - low) / (high - low)).toBeCloseTo(0.2);
     });
 
+    it("draws no volume pane with a volume share of 0", () => {
+        const { engine } = chart(
+            doc("candlestick"),
+            { c: candles(50) },
+            { volumeShare: 0 },
+        );
+        const all = marks(engine);
+        expect(all.filter((mark) => mark.part === "volume")).toHaveLength(0);
+        expect(all.filter((mark) => mark.shape.type === "candle")).toHaveLength(
+            50,
+        );
+    });
+
     it("aggregates a million bars per pixel column, keeping the envelope, and zooms back to bars", () => {
         const data = candles(1_000_000);
         const { engine, model } = chart(doc("ohlc"), { c: data });

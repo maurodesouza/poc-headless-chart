@@ -156,3 +156,19 @@ describe("downsampleOhlc", () => {
         expect(bars.high[b]).toBe(scanHigh);
     });
 });
+
+describe("binValues at the edges", () => {
+    it("thresholds and no finite value: one empty bin, finite edges", () => {
+        const bins = binValues([Number.NaN], { thresholds: [1, 2] });
+        expect(Array.from(bins.x).every(Number.isFinite)).toBe(true);
+        expect(Array.from(bins.fields.x1).every(Number.isFinite)).toBe(true);
+        expect(Array.from(bins.y)).toEqual([0]);
+    });
+
+    it("one huge constant value: one bin holding it, finite edges", () => {
+        const bins = binValues([1e20, 1e20]);
+        expect(bins.x).toHaveLength(1);
+        expect(Number.isFinite(bins.fields.x1[0])).toBe(true);
+        expect(bins.y[0]).toBe(2);
+    });
+});

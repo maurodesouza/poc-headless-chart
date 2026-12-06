@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createChartData } from "../../src/data/create-chart-data.ts";
 import { createChartEngine } from "../../src/engine/chart-engine.ts";
+import { ancestorsOf } from "../../src/layout/hierarchy/ancestors-of.ts";
 import { createHierarchyLayout } from "../../src/layout/hierarchy/create-hierarchy-layout.ts";
 import {
-    ancestorsOf,
     type HierarchyRow,
     hierarchyData,
     hierarchyOf,
@@ -141,6 +141,43 @@ describe("treemap and partition algorithms", () => {
         expect(
             layoutPartition(tree, -1, 2).every((cell) => cell.depth <= 2),
         ).toBe(true);
+    });
+});
+
+describe("a parent worth more than its children", () => {
+    // `p` is 10 on its own; its children only sum to 5, so they take half of its span or area
+    const rows: HierarchyRow[] = [
+        { id: "p", value: 10 },
+        { id: "k1", parentId: "p", value: 2 },
+        { id: "k2", parentId: "p", value: 3 },
+    ];
+    const tree = () => {
+        const { data } = stored(rows);
+        return hierarchyOf(
+            data.get("tree") as NonNullable<ReturnType<typeof data.get>>,
+        );
+    };
+
+    it("a partition gives the children their share of the parent's span", () => {
+        const cells = layoutPartition(tree(), -1);
+        const spans = cells
+            .filter((cell) => cell.depth === 2)
+            .map((cell) => cell.to - cell.from);
+        expect(spans.reduce((sum, span) => sum + span, 0)).toBeCloseTo(0.5);
+        expect(spans[0]).toBeCloseTo(0.2);
+    });
+
+    it("a treemap gives the children their share of the parent's area", () => {
+        const cells = layoutTreemap(
+            tree(),
+            -1,
+            { x: 0, y: 0, width: 100, height: 100 },
+            { padding: 0 },
+        );
+        const area = cells
+            .filter((cell) => cell.depth === 2)
+            .reduce((sum, cell) => sum + cell.width * cell.height, 0);
+        expect(area).toBeCloseTo(5000);
     });
 });
 

@@ -22,7 +22,6 @@ export {
     type HierarchyLayoutOptions,
 } from "./layout/hierarchy/create-hierarchy-layout.ts";
 export {
-    ancestorsOf,
     type HierarchyRow,
     type HierarchyTree,
     hierarchyData,
@@ -53,6 +52,9 @@ export {
 } from "./layout/treemap/layout-treemap.ts";
 
 import { nodePin, nodeUnpin } from "./layout/force/node-pin.ts";
+
+export { ancestorsOf } from "./layout/hierarchy/ancestors-of.ts";
+
 import { hierarchyDrill } from "./layout/hierarchy/hierarchy-drill.ts";
 
 /** The layout families' commands, for `createChartModel(document, { commands })`. */

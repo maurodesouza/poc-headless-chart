@@ -37,7 +37,12 @@ export function binValues(
     }
     let edges: number[];
     if (options.thresholds) {
-        const [d0, d1] = options.domain ?? [low, high];
+        let [d0, d1] = options.domain ?? [low, high];
+        if (!(d0 <= d1)) {
+            // no finite value and no domain: one empty bin on [0, 1]
+            d0 = 0;
+            d1 = 1;
+        }
         edges = [d0, ...options.thresholds.filter((t) => t > d0 && t < d1), d1];
     } else {
         const count =
@@ -52,16 +57,21 @@ export function binValues(
         let end = options.domain ? d1 : Math.ceil(d1 / step) * step;
         if (end === start) end = start + step;
         edges = [];
-        for (let i = 0; ; i++) {
-            const edge = options.domain
-                ? start + i * step
-                : Math.round((start + i * step) / step) * step;
-            if (edge >= end) {
-                edges.push(end);
-                break;
+        if (!(start + step > start) || !(end > start)) {
+            // a step lost in a huge value's precision: one bin around it
+            const width = Math.max(Math.abs(start), 1) * 1e-9;
+            edges.push(start, Math.max(end, start + width));
+        } else
+            for (let i = 0; ; i++) {
+                const edge = options.domain
+                    ? start + i * step
+                    : Math.round((start + i * step) / step) * step;
+                if (edge >= end) {
+                    edges.push(end);
+                    break;
+                }
+                edges.push(i === 0 ? start : edge);
             }
-            edges.push(i === 0 ? start : edge);
-        }
     }
     const bins = Math.max(1, edges.length - 1);
     const x = new Float64Array(bins);

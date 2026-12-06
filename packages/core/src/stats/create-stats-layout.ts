@@ -118,10 +118,9 @@ function heatmapGrid(stored: StoredSeries): Map<string, number> {
 export function createStatsLayout(
     options: StatsLayoutOptions = {},
 ): ChartLayout {
-    const volumeShare = Math.min(
-        0.9,
-        Math.max(0.05, options.volumeShare ?? 0.2),
-    );
+    // 0 (or less) turns the volume pane off; a share is never more than 0.9 of the plot
+    const share = options.volumeShare ?? 0.2;
+    const volumeShare = share > 0 ? Math.min(0.9, share) : 0;
     const boxWidth = options.boxWidth ?? 0.6;
     const candleWidth = options.candleWidth ?? 0.7;
     const minColumn = Math.max(1, options.minColumn ?? 3);
@@ -444,19 +443,24 @@ export function createStatsLayout(
                 }
                 case "heatmap": {
                     const values = stored.fields?.value ?? stored.y;
-                    const yUnit = Math.abs(ys.map(1) - ys.map(0));
                     for (let i = 0; i < stored.length; i++) {
-                        const cx = xs.map(stored.x[i] as number);
-                        const cy = ys.map(stored.y[i] as number);
-                        if (
-                            cx + unit / 2 < plot.x ||
-                            cx - unit / 2 > plot.x + plot.width
-                        )
+                        // a cell spans its value's unit, ± 0.5, on any scale (a log axis too)
+                        const vx = stored.x[i] as number;
+                        const vy = stored.y[i] as number;
+                        const xa = xs.map(vx - 0.5);
+                        const xb = xs.map(vx + 0.5);
+                        const ya = ys.map(vy - 0.5);
+                        const yb = ys.map(vy + 0.5);
+                        if (!Number.isFinite(xa + xb + ya + yb)) continue;
+                        const left = Math.min(xa, xb);
+                        const width = Math.abs(xb - xa);
+                        const top = Math.min(ya, yb);
+                        const height = Math.abs(yb - ya);
+                        const cx = left + width / 2;
+                        const cy = top + height / 2;
+                        if (left + width < plot.x || left > plot.x + plot.width)
                             continue;
-                        if (
-                            cy + yUnit / 2 < plot.y ||
-                            cy - yUnit / 2 > plot.y + plot.height
-                        )
+                        if (top + height < plot.y || top > plot.y + plot.height)
                             continue;
                         const value = values[i] as number;
                         marks.push({
@@ -464,10 +468,10 @@ export function createStatsLayout(
                             index: i,
                             shape: {
                                 type: "rect",
-                                x: cx - unit / 2,
-                                y: cy - yUnit / 2,
-                                width: unit,
-                                height: yUnit,
+                                x: left,
+                                y: top,
+                                width,
+                                height,
                             },
                             x: cx,
                             y: cy,

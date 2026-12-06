@@ -27,10 +27,13 @@ export function layoutPartition(
         from: number,
         to: number,
         level: number,
+        /** the parent's value: when it is more than its children's, they keep their share of it */
+        whole: number,
     ) => {
         let total = 0;
         for (const node of nodes)
             total += Math.max(0, tree.sums[node] as number);
+        total = Math.max(total, whole);
         if (total <= 0 || level > maxDepth) return;
         let at = from;
         for (const node of nodes) {
@@ -43,15 +46,22 @@ export function layoutPartition(
                 at,
                 at + span,
                 level + 1,
+                value,
             );
             at += span;
         }
     };
     if (top >= 0) {
         out.push({ index: top, from: 0, to: 1, depth: 0 });
-        visit(tree.children[top] as readonly number[], 0, 1, 1);
+        visit(
+            tree.children[top] as readonly number[],
+            0,
+            1,
+            1,
+            tree.sums[top] as number,
+        );
     } else {
-        visit(tree.roots, 0, 1, 1);
+        visit(tree.roots, 0, 1, 1, 0);
     }
     return out;
 }
