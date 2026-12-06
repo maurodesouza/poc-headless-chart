@@ -99,7 +99,9 @@ describe("the density pyramid", () => {
         expect(stepped.pyramid?.levels.length).toBe(direct.levels.length);
         stepped.pyramid?.levels.forEach((level, index) => {
             expect(Buffer.from(level.count.buffer)).toEqual(
-                Buffer.from(direct.levels[index]?.count.buffer ?? []),
+                Buffer.from(
+                    direct.levels[index]?.count.buffer ?? new ArrayBuffer(0),
+                ),
             );
             expect(Buffer.from(level.top)).toEqual(
                 Buffer.from(direct.levels[index]?.top ?? []),
