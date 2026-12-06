@@ -266,6 +266,9 @@ export function createGraphLayout(
         press: (context, _x, _y, hit): LayoutPress | null => {
             if (hit?.part !== "node" || hit.seriesId !== nodeId) return null;
             const { seriesId, index } = hit;
+            const before = context.input.state.pinned?.find(
+                (pin) => pin.seriesId === seriesId && pin.index === index,
+            );
             const at = (px: number, py: number) => ({
                 seriesId,
                 index,
@@ -280,6 +283,18 @@ export function createGraphLayout(
                 end(px, py) {
                     held = false;
                     context.run("node.pin", at(px, py));
+                },
+                cancel() {
+                    // back to the node's pin before the press, transiently: no undo step
+                    held = false;
+                    if (before)
+                        context.run("node.pin", before, { transient: true });
+                    else
+                        context.run(
+                            "node.unpin",
+                            { seriesId, index },
+                            { transient: true },
+                        );
                 },
             };
         },

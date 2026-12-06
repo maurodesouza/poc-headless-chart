@@ -1,9 +1,10 @@
 // The sankey layout: nodes in columns by their longest path from a source (sinks pushed to the
 // last column), a height by their flow, then a few relaxation passes that move each node towards
 // the flow-weighted centre of its neighbours and resolve overlaps; each link a band whose
-// thickness is its value. Written from the method's public description (layered flow diagrams,
-// as the sankey docs of ECharts and d3 describe it); nothing copied (AGENTS.md rule 6). A cycle
-// has no columns: the layout refuses it, as a typed result.
+// thickness is its value. Written from the layered-drawing method (Sugiyama, Tagawa and Toda,
+// 1981: layers by longest path, then barycentre sweeps down and up the layers), weighted by flow;
+// no library code (AGENTS.md rule 6). A cycle has no columns: the layout refuses it, as a typed
+// result.
 import type { CommandResult } from "../../commands/command-types.ts";
 
 export interface SankeyLinkInput {
@@ -234,7 +235,8 @@ export function layoutSankey(
         }
     };
     for (let pass = 0; pass < iterations; pass++) {
-        const alpha = 0.99 ** pass;
+        // a linear schedule: the first pass moves a node all the way, the last a little
+        const alpha = (iterations - pass) / iterations;
         for (let at = 1; at < layers; at++) {
             relax(columns[at] as number[], "incoming", alpha);
             resolve(columns[at] as number[]);

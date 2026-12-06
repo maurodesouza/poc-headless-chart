@@ -188,6 +188,44 @@ describe("the network layout", () => {
         ).toMatchObject({ ok: false, error: { code: "refused" } });
     });
 
+    it("a cancelled drag (the browser took the touch) leaves the node unpinned, with no commit", () => {
+        const { engine, model, element, fake, settle } = chart();
+        settle();
+        const node = engine
+            .get("view")
+            .layout?.marks.find(
+                (mark) => mark.part === "node" && mark.index === 5,
+            );
+        if (!node) throw new Error("no node");
+        const commits: boolean[] = [];
+        model.subscribe((event) => commits.push(event.transient));
+        element.dispatchEvent(
+            input("pointerdown", { clientX: node.x, clientY: node.y }),
+        );
+        element.dispatchEvent(
+            input("pointermove", {
+                clientX: node.x + 30,
+                clientY: node.y + 10,
+                buttons: 1,
+            }),
+        );
+        fake.frame();
+        expect(model.is("node-pinned", { seriesId: "nodes", index: 5 })).toBe(
+            true,
+        );
+        element.dispatchEvent(
+            input("pointercancel", {
+                clientX: node.x + 30,
+                clientY: node.y + 10,
+            }),
+        );
+        expect(model.is("node-pinned", { seriesId: "nodes", index: 5 })).toBe(
+            false,
+        );
+        expect(commits.length).toBeGreaterThan(0);
+        expect(commits.every(Boolean)).toBe(true);
+    });
+
     it("walks nodes in row order, neighbours with ArrowDown and back with ArrowUp", () => {
         const { engine } = chart();
         engine.run("key", { key: "ArrowRight" });

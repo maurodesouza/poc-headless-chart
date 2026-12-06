@@ -1,20 +1,17 @@
-// A force-directed simulation: nodes repel each other (an inverse-distance charge, summed with a
-// Barnes-Hut quadtree so a step is n log n), links pull their ends towards a rest length, a weak
-// pull keeps the graph centred, and the velocities decay. Its heat (`alpha`) cools each step and
-// the simulation stops when it is cold; pinning a node fixes it and warms the graph again.
-// Written from the method's public description (Fruchterman-Reingold forces, the Barnes-Hut
-// approximation, the force-layout docs of ECharts and d3); nothing copied (AGENTS.md rule 6).
-// Deterministic: the start is a phyllotaxis spiral, not random.
+// A force-directed layout after Fruchterman and Reingold ("Graph drawing by force-directed
+// placement", 1991): with an ideal edge length k, every pair of nodes repels with k² / d, every
+// link attracts with d² / k, and each step moves a node along its summed force by at most the
+// current temperature, which falls linearly to zero over `ticks` steps. The pairwise repulsion
+// is summed through a Barnes-Hut quadtree (Barnes and Hut, 1986), so a step is n log n. The
+// graph is kept centred by translating it, not by a force. Deterministic: the start is a Halton
+// sequence (bases 2 and 3) over a square sized for k, not random. Pinning a node fixes it and
+// warms the layout again. Written from the papers; no library code (AGENTS.md rule 6).
 
 export interface ForceOptions {
-    /** the charge between two nodes; negative repels (default -30) */
-    readonly charge?: number;
-    /** a link's rest length (default 30) */
-    readonly linkDistance?: number;
-    /** Barnes-Hut accuracy: a cell is one body when its size over its distance is below (default 0.9) */
+    /** the ideal edge length k, in the layout's units (default 30) */
+    readonly idealLength?: number;
+    /** Barnes-Hut accuracy: a cell acts as one body when its size over its distance is below (default 0.8) */
     readonly theta?: number;
-    /** the share of velocity kept each step (default 0.6) */
-    readonly velocityKeep?: number;
     /** steps from hot to cold (default 300) */
     readonly ticks?: number;
 }
@@ -24,6 +21,7 @@ export interface ForceSimulation {
     /** positions, in the simulation's space (centred on 0) */
     readonly x: Float64Array;
     readonly y: Float64Array;
+    /** the heat left, 1 (hot) to 0 (cold) */
     alpha(): number;
     /** one step; false once cold */
     step(): boolean;
@@ -32,8 +30,6 @@ export interface ForceSimulation {
     /** warm the simulation again (a pin moved, a drag) */
     reheat(alpha?: number): void;
 }
-
-const ALPHA_MIN = 0.001;
 
 interface Cell {
     x0: number;
@@ -47,39 +43,47 @@ interface Cell {
     children: (Cell | undefined)[] | undefined;
 }
 
+/** The radical inverse of `index` in `base` (the Halton sequence's term). */
+function halton(index: number, base: number): number {
+    let result = 0;
+    let fraction = 1 / base;
+    let rest = index;
+    while (rest > 0) {
+        result += (rest % base) * fraction;
+        rest = Math.floor(rest / base);
+        fraction /= base;
+    }
+    return result;
+}
+
 export function createForceSimulation(
     size: number,
     links: { readonly source: Float64Array; readonly target: Float64Array },
     options: ForceOptions = {},
 ): ForceSimulation {
-    const charge = options.charge ?? -30;
-    const distance = options.linkDistance ?? 30;
-    const theta2 = (options.theta ?? 0.9) ** 2;
-    const keep = options.velocityKeep ?? 0.6;
-    const decay = 1 - ALPHA_MIN ** (1 / (options.ticks ?? 300));
+    const k = options.idealLength ?? 30;
+    const k2 = k * k;
+    const theta2 = (options.theta ?? 0.8) ** 2;
+    const ticks = Math.max(1, options.ticks ?? 300);
+    /** the closest two bodies are taken to be, against a division by ~0 */
+    const nearest2 = (k * 0.05) ** 2;
+    const side = k * Math.sqrt(Math.max(size, 1));
+    /** the first step's largest move */
+    const hottest = side / 8;
     const x = new Float64Array(size);
     const y = new Float64Array(size);
-    const vx = new Float64Array(size);
-    const vy = new Float64Array(size);
+    const dispX = new Float64Array(size);
+    const dispY = new Float64Array(size);
     const fx = new Float64Array(size).fill(Number.NaN);
     const fy = new Float64Array(size).fill(Number.NaN);
-    const angle = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < size; i++) {
-        const radius = 10 * Math.sqrt(0.5 + i);
-        x[i] = radius * Math.cos(i * angle);
-        y[i] = radius * Math.sin(i * angle);
+        x[i] = (halton(i + 1, 2) - 0.5) * side;
+        y[i] = (halton(i + 1, 3) - 0.5) * side;
     }
     const linkCount = Math.min(links.source.length, links.target.length);
-    const degree = new Int32Array(size);
-    for (let at = 0; at < linkCount; at++) {
-        const s = links.source[at] as number;
-        const t = links.target[at] as number;
-        if (s >= 0 && s < size && t >= 0 && t < size && s !== t) {
-            degree[s] = (degree[s] as number) + 1;
-            degree[t] = (degree[t] as number) + 1;
-        }
-    }
-    let alpha = 1;
+    /** steps taken since the last warm-up, out of `ticks` */
+    let taken = 0;
+    const heat = () => Math.max(0, 1 - taken / ticks);
 
     const insert = (cell: Cell, body: number, depth: number) => {
         cell.mass += 1;
@@ -122,76 +126,47 @@ export function createForceSimulation(
         insert(child, body, depth + 1);
     };
 
+    // k² / d away from every other body; a far cell's bodies act as one at their centre
     const repel = (root: Cell, body: number) => {
         const stack: Cell[] = [root];
         const bx = x[body] as number;
         const by = y[body] as number;
+        let sumX = 0;
+        let sumY = 0;
         while (stack.length > 0) {
             const cell = stack.pop() as Cell;
-            if (
-                cell.mass === 0 ||
-                (cell.body === body && !cell.children && cell.mass === 1)
-            )
-                continue;
-            const mx = cell.cx / cell.mass;
-            const my = cell.cy / cell.mass;
-            let dx = mx - bx;
-            let dy = my - by;
-            let d2 = dx * dx + dy * dy;
-            if (cell.children && (cell.size * cell.size) / d2 >= theta2) {
-                for (const child of cell.children) if (child) stack.push(child);
-                continue;
-            }
-            // one body, or a far cell taken as one; coincident bodies get a fixed nudge
             let mass = cell.mass;
             if (!cell.children && cell.body === body) mass -= 1;
             if (mass <= 0) continue;
-            if (d2 === 0) {
-                dx = ((body % 7) - 2.5) * 1e-3;
-                dy = ((body % 5) - 2) * 1e-3;
-                d2 = dx * dx + dy * dy;
+            let dx = bx - cell.cx / cell.mass;
+            let dy = by - cell.cy / cell.mass;
+            let d2 = dx * dx + dy * dy;
+            if (cell.children && cell.size * cell.size >= theta2 * d2) {
+                for (const child of cell.children) if (child) stack.push(child);
+                continue;
             }
-            if (d2 < 1) d2 = Math.sqrt(d2);
-            const strength = (charge * alpha * mass) / d2;
-            vx[body] = (vx[body] as number) + dx * strength;
-            vy[body] = (vy[body] as number) + dy * strength;
+            if (d2 === 0) {
+                // coincident bodies: a fixed direction per body, so they part deterministically
+                const turn = body * 2.399963;
+                dx = Math.cos(turn);
+                dy = Math.sin(turn);
+                d2 = 1;
+            }
+            // (dx, dy) / d · k² / d
+            const scale = (mass * k2) / Math.max(d2, nearest2);
+            sumX += dx * scale;
+            sumY += dy * scale;
         }
+        dispX[body] = (dispX[body] as number) + sumX;
+        dispY[body] = (dispY[body] as number) + sumY;
     };
 
     function step(): boolean {
-        if (alpha < ALPHA_MIN) return false;
-        alpha += (0 - alpha) * decay;
-        // links: springs towards the rest length, the lighter end moving more
-        for (let at = 0; at < linkCount; at++) {
-            const s = links.source[at] as number;
-            const t = links.target[at] as number;
-            if (!(s >= 0 && s < size && t >= 0 && t < size) || s === t)
-                continue;
-            let dx =
-                (x[t] as number) +
-                (vx[t] as number) -
-                (x[s] as number) -
-                (vx[s] as number);
-            let dy =
-                (y[t] as number) +
-                (vy[t] as number) -
-                (y[s] as number) -
-                (vy[s] as number);
-            let d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
-            const strength =
-                1 / Math.min(degree[s] as number, degree[t] as number);
-            d = ((d - distance) / d) * alpha * strength;
-            dx *= d;
-            dy *= d;
-            const ds = degree[s] as number;
-            const dt = degree[t] as number;
-            const bias = ds / (ds + dt);
-            vx[t] = (vx[t] as number) - dx * bias;
-            vy[t] = (vy[t] as number) - dy * bias;
-            vx[s] = (vx[s] as number) + dx * (1 - bias);
-            vy[s] = (vy[s] as number) + dy * (1 - bias);
-        }
-        // charge
+        if (taken >= ticks) return false;
+        const temperature = hottest * heat();
+        taken += 1;
+        dispX.fill(0);
+        dispY.fill(0);
         let minX = Number.POSITIVE_INFINITY;
         let minY = Number.POSITIVE_INFINITY;
         let maxX = Number.NEGATIVE_INFINITY;
@@ -203,11 +178,10 @@ export function createForceSimulation(
             maxY = Math.max(maxY, y[i] as number);
         }
         if (size > 1) {
-            const side = Math.max(maxX - minX, maxY - minY, 1) * 1.0001;
             const root: Cell = {
                 x0: minX,
                 y0: minY,
-                size: side,
+                size: Math.max(maxX - minX, maxY - minY, 1) * 1.0001,
                 mass: 0,
                 cx: 0,
                 cy: 0,
@@ -217,29 +191,49 @@ export function createForceSimulation(
             for (let i = 0; i < size; i++) insert(root, i, 0);
             for (let i = 0; i < size; i++) repel(root, i);
         }
-        // move, keep the centre, fix the pinned
+        // d² / k along every link, pulling both ends together
+        for (let at = 0; at < linkCount; at++) {
+            const s = links.source[at] as number;
+            const t = links.target[at] as number;
+            if (!(s >= 0 && s < size && t >= 0 && t < size) || s === t)
+                continue;
+            const dx = (x[s] as number) - (x[t] as number);
+            const dy = (y[s] as number) - (y[t] as number);
+            // (dx, dy) / d · d² / k
+            const d = Math.sqrt(dx * dx + dy * dy);
+            const pullX = (dx * d) / k;
+            const pullY = (dy * d) / k;
+            dispX[s] = (dispX[s] as number) - pullX;
+            dispY[s] = (dispY[s] as number) - pullY;
+            dispX[t] = (dispX[t] as number) + pullX;
+            dispY[t] = (dispY[t] as number) + pullY;
+        }
+        // each free node moves along its force, at most the temperature; then recentre
         let sx = 0;
         let sy = 0;
+        let free = 0;
         for (let i = 0; i < size; i++) {
-            if (Number.isNaN(fx[i] as number)) {
-                vx[i] = (vx[i] as number) * keep;
-                vy[i] = (vy[i] as number) * keep;
-                x[i] = (x[i] as number) + (vx[i] as number);
-                y[i] = (y[i] as number) + (vy[i] as number);
-            } else {
+            if (!Number.isNaN(fx[i] as number)) {
                 x[i] = fx[i] as number;
                 y[i] = fy[i] as number;
-                vx[i] = 0;
-                vy[i] = 0;
+                continue;
+            }
+            const ddx = dispX[i] as number;
+            const ddy = dispY[i] as number;
+            const length = Math.sqrt(ddx * ddx + ddy * ddy);
+            if (length > 0) {
+                const move = Math.min(length, temperature) / length;
+                x[i] = (x[i] as number) + ddx * move;
+                y[i] = (y[i] as number) + ddy * move;
             }
             sx += x[i] as number;
             sy += y[i] as number;
+            free += 1;
         }
-        if (size > 0) {
-            sx /= size;
-            sy /= size;
+        if (free > 0 && free === size) {
+            sx /= free;
+            sy /= free;
             for (let i = 0; i < size; i++) {
-                if (!Number.isNaN(fx[i] as number)) continue;
                 x[i] = (x[i] as number) - sx;
                 y[i] = (y[i] as number) - sy;
             }
@@ -247,11 +241,15 @@ export function createForceSimulation(
         return true;
     }
 
+    const warm = (value: number) => {
+        taken = Math.min(taken, Math.floor((1 - value) * ticks));
+    };
+
     return Object.freeze({
         size,
         x,
         y,
-        alpha: () => alpha,
+        alpha: heat,
         step,
         pin(index: number, px: number, py: number) {
             if (index < 0 || index >= size) return;
@@ -261,10 +259,10 @@ export function createForceSimulation(
                 x[index] = px;
                 y[index] = py;
             }
-            alpha = Math.max(alpha, 0.3);
+            warm(0.3);
         },
         reheat(value = 0.3) {
-            alpha = Math.max(alpha, value);
+            warm(value);
         },
     });
 }

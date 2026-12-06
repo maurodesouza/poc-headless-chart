@@ -191,6 +191,8 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     let wheelY = 0;
     let zooming = false;
     let wheelTimer: number | undefined;
+    /** the layout took this wheel gesture: its `wheelEnd` commits it, not the cartesian zoom */
+    let layoutWheeled = false;
     let frame: number | undefined;
     let focused = false;
     let focusVisible = false;
@@ -289,6 +291,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 chartLayout.wheel(context, wheelX, wheelY, wheelDelta)
             ) {
                 wheelDelta = 0;
+                layoutWheeled = true;
             }
         }
         if (drag?.press && drag.moved) {
@@ -356,7 +359,11 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             host?.cancelFrame(frame);
             flush();
         }
-        const context = chartLayout?.wheelEnd ? gestureContext() : undefined;
+        const context =
+            layoutWheeled && chartLayout?.wheelEnd
+                ? gestureContext()
+                : undefined;
+        layoutWheeled = false;
         const axis = context ? undefined : zoomAxis();
         if (context) chartLayout?.wheelEnd?.(context);
         if (axis) {
@@ -759,7 +766,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             }
             schedule();
         };
-        const onPointerUp = (event: PointerEvent) => {
+        const onPointerUp = (event: PointerEvent, cancelled = false) => {
             if (
                 touches.delete(event.pointerId) &&
                 touches.size === 1 &&
@@ -778,7 +785,8 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             }
             const axis = zoomAxis();
             if (current.moved && current.press) {
-                current.press.end(current.x, current.y);
+                if (cancelled && current.press.cancel) current.press.cancel();
+                else current.press.end(current.x, current.y);
             } else if (current.moved && axis && current.mode !== "layout") {
                 // the gesture's one non-transient commit
                 if (current.mode === "pan") {
@@ -867,7 +875,12 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         element.addEventListener("pointerdown", onPointerDown as EventListener);
         element.addEventListener("pointermove", onPointerMove as EventListener);
         element.addEventListener("pointerup", onPointerUp as EventListener);
-        element.addEventListener("pointercancel", onPointerUp as EventListener);
+        const onPointerCancel = (event: PointerEvent) =>
+            onPointerUp(event, true);
+        element.addEventListener(
+            "pointercancel",
+            onPointerCancel as EventListener,
+        );
         element.addEventListener("pointerleave", onPointerLeave);
         element.addEventListener("dblclick", onDoubleClick as EventListener);
         element.addEventListener("keydown", onKeyDown as EventListener);
@@ -901,7 +914,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             );
             element.removeEventListener(
                 "pointercancel",
-                onPointerUp as EventListener,
+                onPointerCancel as EventListener,
             );
             element.removeEventListener("pointerleave", onPointerLeave);
             element.removeEventListener(

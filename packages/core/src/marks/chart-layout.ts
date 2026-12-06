@@ -49,6 +49,8 @@ export interface LayoutGestureContext {
 export interface LayoutPress {
     move(x: number, y: number): void;
     end(x: number, y: number): void;
+    /** the browser cancelled the press (a touch taken for scrolling): undo the steps, commit nothing; without it, a cancel ends the press */
+    cancel?(): void;
 }
 
 export interface ChartLayout {

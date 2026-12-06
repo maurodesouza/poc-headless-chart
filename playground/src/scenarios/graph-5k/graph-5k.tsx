@@ -90,7 +90,7 @@ function UnpinButton() {
 
 export default function Graph5k() {
     const layout = useMemo(
-        () => createGraphLayout({ radius: 2, charge: -12, linkDistance: 14 }),
+        () => createGraphLayout({ radius: 2, idealLength: 14 }),
         [],
     );
     const data = useMemo(networkData, []);
