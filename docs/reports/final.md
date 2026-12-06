@@ -33,7 +33,7 @@ guidelines was edited; the proposals are at the end.
 | Q4 | Accessibility (keyboard, screen readers, canvas too) | **yes, provisional** | every key on SVG and canvas in e2e (a million-point line and 300 k unsorted points included); axe: 0 violations; the library writes no announcement text (contract test); **the screen reader pass is pending a person** | [accessibility.md](accessibility.md), [screen-readers.md](screen-readers.md) |
 | Q5 | Interaction state through the model API | **yes** | six app scenarios over `run` / `subscribe` / `dispatch` / middleware; ~0.02 ms per gesture step (0.1 ms at 4×) against a 16.7 ms frame | [model-api.md](model-api.md) |
 | Q6 | A pleasant headless API | **yes** | every scenario styled by `className`, `data-*`, children functions and `render` only (contract test on all 15 scenarios); 7 awkward points, all API changes | [svg.md](svg.md#q6-the-headless-api) |
-| Q7 | Match or beat ECharts, ECharts GL and uPlot from 300 k to 10 M points | **partly** | better or equal in 33 of 48 cases: `scatter-1m` zoom 4× 36.8 fps (ECharts 26.4), `line-10m` zoom 1× 53.6 (uPlot 25.8); worse at 5 M and 10 M zoom and pan (canvas 23–37 fps unthrottled against ECharts' progressive 47–55), hover at 5 M and 10 M (the hit test), and three small cases; WebGL unmeasured on a real GPU | [performance.md](performance.md#q7) |
+| Q7 | Match or beat ECharts, ECharts GL and uPlot from 300 k to 10 M points | **partly** | better or equal in 33 of 48 cases: `scatter-1m` zoom 4× 36.8 fps (ECharts 26.4), `line-10m` zoom 1× 53.6 (uPlot 25.8); worse at 5 M and 10 M zoom and pan (canvas 23–37 fps unthrottled against ECharts' progressive 47–55), hover at 5 M and 10 M (the hit test), and four small cases; WebGL unmeasured on a real GPU | [performance.md](performance.md#q7) |
 
 ## Comparison with ECharts and uPlot
 
@@ -91,13 +91,13 @@ library build (ES module, minified, React and React DOM external), gzip level 9.
 | `@poc/chart` (everything) | 71.8 KB | **21.7 KB** |
 | `@poc/chart`, as a line chart uses it | 65.6 KB | 19.7 KB |
 | `@poc/chart/canvas` (opt-in) | 20.3 KB | **7.0 KB** |
-| `@poc/chart/webgl` (opt-in) | 14.7 KB | **5.3 KB** |
-| `@poc/chart/worker` (opt-in, page side) | 26.7 KB | 8.7 KB |
-| `@poc/chart/worker`, worker side | 6.8 KB | 2.6 KB |
+| `@poc/chart/webgl` (opt-in) | 14.8 KB | **5.3 KB** |
+| `@poc/chart/worker` (opt-in, both sides) | 27.4 KB | 8.9 KB |
+| `@poc/chart/worker`, worker side | 7.0 KB | 2.6 KB |
 | `@poc/chart-react` (with the core) | 97.5 KB | **28.1 KB** |
 | `@poc/chart-react` + canvas | 117.1 KB | 34.3 KB |
-| `@poc/chart-react` + WebGL | 112.1 KB | 32.8 KB |
-| `@poc/chart-react` + worker | 123.7 KB | 36.0 KB |
+| `@poc/chart-react` + WebGL | 112.2 KB | 32.9 KB |
+| `@poc/chart-react` + worker | 124.3 KB | 36.2 KB |
 | ECharts, full | 1 497.9 KB | 420.5 KB |
 | ECharts, tree-shaken line + scatter | 738.3 KB | 208.7 KB |
 | ECharts + ECharts GL (`scatterGL`) | 1 166.4 KB | 309.7 KB |

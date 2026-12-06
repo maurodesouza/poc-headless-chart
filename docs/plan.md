@@ -128,7 +128,7 @@ Epic B's report weighs it.
 | --- | --- | --- |
 | A (#5) | foundation; the core's math, model and engine; the React adapter with the SVG renderer; Q1 and Q6 (`docs/reports/svg.md`) | done: Q1 yes, Q6 yes |
 | B (#10) | canvas, hybrid layers, accessibility, synced charts and URL state; Q2–Q5; the final report (`docs/reports/final.md`) | done: Q2 yes (one gap), Q3 yes, Q4 yes (provisional: screen reader pass pending), Q5 yes; recommendation: go, with changes |
-| C (#17) | trace-based harness, stress scenarios, the canvas frame pipeline, WebGL and worker painters, Q7 (`docs/reports/performance.md`) | done: Q7 partly (better or equal up to 1 M points and on every line case but two small ones; worse at 5 M and 10 M on this software GPU, each with a named cause) |
+| C (#17) | trace-based harness, stress scenarios, the canvas frame pipeline, WebGL and worker painters, Q7 (`docs/reports/performance.md`) | done: Q7 partly (better or equal on zoom and pan up to 1 M points and on every line case but two small ones; worse at 5 M and 10 M, where the CPU canvas loses zoom and pan to ECharts' progressive canvas and the hit test drops hover frames, and on hover at 300 k and 1 M unthrottled; each case with a named cause; WebGL unmeasured on a real GPU) |
 
 ## Status
 

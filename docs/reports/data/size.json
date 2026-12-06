@@ -1,5 +1,5 @@
 {
-    "date": "2026-12-06T03:01:48.588Z",
+    "date": "2026-12-06T03:13:21.793Z",
     "machine": {
         "cpu": "Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz",
         "os": "linux 7.0.0-44-generic",
@@ -23,55 +23,55 @@
             "name": "@poc/chart (a line chart's use)",
             "what": "the core as a line chart uses it: model, data store, engine",
             "minifiedBytes": 67178,
-            "gzippedBytes": 20134
+            "gzippedBytes": 20135
         },
         {
             "name": "@poc/chart/canvas",
             "what": "the canvas entry alone (opt-in)",
             "minifiedBytes": 20753,
-            "gzippedBytes": 7161
+            "gzippedBytes": 7160
         },
         {
             "name": "@poc/chart/webgl",
             "what": "the WebGL entry alone (opt-in)",
-            "minifiedBytes": 15014,
-            "gzippedBytes": 5397
+            "minifiedBytes": 15173,
+            "gzippedBytes": 5451
         },
         {
             "name": "@poc/chart/worker",
             "what": "the worker entry alone (opt-in): the page side and the worker side",
-            "minifiedBytes": 27377,
-            "gzippedBytes": 8885
+            "minifiedBytes": 28027,
+            "gzippedBytes": 9066
         },
         {
             "name": "@poc/chart/worker (worker side)",
             "what": "what the worker script ships: `serveWorkerPainter`",
-            "minifiedBytes": 6932,
-            "gzippedBytes": 2627
+            "minifiedBytes": 7123,
+            "gzippedBytes": 2680
         },
         {
             "name": "@poc/chart-react",
             "what": "the React adapter with the core it re-exports",
             "minifiedBytes": 99793,
-            "gzippedBytes": 28759
+            "gzippedBytes": 28760
         },
         {
             "name": "@poc/chart-react + canvas",
             "what": "the React adapter and its canvas entry",
             "minifiedBytes": 119875,
-            "gzippedBytes": 35102
+            "gzippedBytes": 35101
         },
         {
             "name": "@poc/chart-react + webgl",
             "what": "the React adapter and its WebGL entry",
-            "minifiedBytes": 114782,
-            "gzippedBytes": 33586
+            "minifiedBytes": 114941,
+            "gzippedBytes": 33640
         },
         {
             "name": "@poc/chart-react + worker",
             "what": "the React adapter and its worker entry (page side)",
-            "minifiedBytes": 126625,
-            "gzippedBytes": 36896
+            "minifiedBytes": 127276,
+            "gzippedBytes": 37074
         },
         {
             "name": "echarts (full)",
@@ -101,13 +101,13 @@
             "name": "uplot",
             "what": "the whole library (it has no subpaths)",
             "minifiedBytes": 72140,
-            "gzippedBytes": 24807
+            "gzippedBytes": 24808
         },
         {
             "name": "recharts (line chart)",
             "what": "LineChart, Line, axes, grid, tooltip, Brush, ResponsiveContainer",
             "minifiedBytes": 619342,
-            "gzippedBytes": 148418
+            "gzippedBytes": 148419
         }
     ]
 }
