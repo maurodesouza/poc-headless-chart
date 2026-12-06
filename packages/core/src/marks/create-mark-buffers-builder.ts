@@ -75,16 +75,17 @@ export interface MarkShapeWriter {
     shape(shape: MarkShape): void;
 }
 
-/** A growable column of numbers. */
+/** A growable column of numbers (allocated on the first value). */
 class Grow {
     data: Float64Array;
     length = 0;
-    constructor(capacity = 64) {
+    constructor(capacity = 0) {
         this.data = new Float64Array(capacity);
     }
     push(value: number) {
         if (this.length === this.data.length) {
-            const next = new Float64Array(this.data.length * 2);
+            // small first: a run of one mark (marks of alternating kinds) stays cheap
+            const next = new Float64Array(Math.max(8, this.data.length * 2));
             next.set(this.data);
             this.data = next;
         }
@@ -98,12 +99,13 @@ class Grow {
 class GrowIndex {
     data: Uint32Array;
     length = 0;
-    constructor(capacity = 64) {
+    constructor(capacity = 0) {
         this.data = new Uint32Array(capacity);
     }
     push(value: number) {
         if (this.length === this.data.length) {
-            const next = new Uint32Array(this.data.length * 2);
+            // small first: a run of one mark (marks of alternating kinds) stays cheap
+            const next = new Uint32Array(Math.max(8, this.data.length * 2));
             next.set(this.data);
             this.data = next;
         }

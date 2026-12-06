@@ -485,6 +485,24 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
             shown = undefined;
             return;
         }
+        if (!isBufferView(layout)) {
+            // a family not on buffers yet (Epic H) lays out again at every step: its marks are
+            // painted as they are, as before the pipeline (turning them into buffers per step
+            // would cost more than the paint)
+            stopPending();
+            const started = host.now();
+            prepare(context, store);
+            const batches = paintMarks(context, layout.marks, style);
+            shown = undefined;
+            stats = {
+                ...stats,
+                paints: stats.paints + 1,
+                marks: layout.marks.length,
+                batches,
+                paintMs: host.now() - started,
+            };
+            return;
+        }
         const source = buffersOfView(layout);
         const sameBuffers =
             shown !== undefined &&
