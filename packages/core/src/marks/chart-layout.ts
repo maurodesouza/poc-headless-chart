@@ -15,8 +15,7 @@ import type { KeyAction, KeymapEntry } from "../keyboard/keymap.ts";
 import type { ChartState, PointRef } from "../model/chart-types.ts";
 import type { CommandEvent, RunOptions } from "../model/create-chart-model.ts";
 import type { Range } from "../scale/range.ts";
-import type { BufferViewOptions } from "./create-buffer-view.ts";
-import type { LayoutView } from "./create-layout-view.ts";
+import type { BufferView, BufferViewOptions } from "./create-buffer-view.ts";
 import type { Mark } from "./mark.ts";
 
 /** What a layout places its marks from. */
@@ -34,7 +33,7 @@ export interface LayoutKeyContext {
     readonly action: KeyAction;
     /** the focused point, when it is drawn */
     readonly focused: PointRef | null;
-    readonly view: LayoutView;
+    readonly view: BufferView;
     readonly input: LayoutInput;
     /** runs a command as the keyboard (its commit carries `KEYBOARD_META`) */
     run(command: string, payload: unknown): CommandResult;
@@ -42,7 +41,7 @@ export interface LayoutKeyContext {
 
 /** What a layout's gestures read, and how they act. */
 export interface LayoutGestureContext {
-    readonly view: LayoutView;
+    readonly view: BufferView;
     readonly input: LayoutInput;
     run(command: string, payload: unknown, options?: RunOptions): CommandResult;
 }
@@ -56,9 +55,10 @@ export interface LayoutPress {
 }
 
 /**
- * A layout's marks as buffers (Epic G): the buffers in the layout's own space, its frame and
- * guides, and how its marks answer a hit. The engine makes one view of it with one index, and
- * every viewport step a view of the same buffers under the step's transform.
+ * A layout's marks as buffers (Epic G): the buffers and the guides in the layout's own space
+ * (mapped through the transform when drawn), its frame in pixels, and how its marks answer a hit.
+ * The engine makes one view of it with one index, and every viewport step a view of the same
+ * buffers under the step's transform.
  */
 export type BufferLayout = Omit<BufferViewOptions, "transform">;
 
@@ -68,17 +68,12 @@ export interface ChartLayout {
     /** the commands the family adds to the model (the root passes them to `createChartModel`) */
     readonly commands?: readonly CommandDefinition[];
     /**
-     * the marks as objects: called again when the state, the data, the plot or the layout's
-     * revision change (a layout gives this or `buffers`)
+     * The render pipeline (Epic G, #38; every family since Epic H): the marks as buffers in the
+     * layout's own space. Called again only when the data, the series, the axes' descriptors, the
+     * plot, the direction, the layout's revision or its `layoutKey` change, never on a viewport
+     * step: the viewport is `transform`.
      */
-    view?(input: LayoutInput): LayoutView;
-    /**
-     * The render pipeline (Epic G, #38): the marks as buffers in the layout's own space. Called
-     * again only when the data, the series, the axes' descriptors, the plot, the direction, the
-     * layout's revision or its `layoutKey` change, never on a viewport step: the viewport is
-     * `transform`.
-     */
-    buffers?(input: LayoutInput): BufferLayout;
+    buffers(input: LayoutInput): BufferLayout;
     /** what else makes `buffers` run again (a level of detail that crossed a step) */
     layoutKey?(input: LayoutInput): readonly unknown[];
     /** the viewport as a transform from the layout's space to pixels (default: the identity) */

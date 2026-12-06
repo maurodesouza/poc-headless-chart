@@ -12,10 +12,7 @@ import { createHierarchyLayout } from "../../src/layout/hierarchy/create-hierarc
 import { hierarchyData } from "../../src/layout/hierarchy/hierarchy-data.ts";
 import { createSankeyLayout } from "../../src/layout/sankey/create-sankey-layout.ts";
 import type { ChartLayout } from "../../src/marks/chart-layout.ts";
-import {
-    createLayoutView,
-    type LayoutView,
-} from "../../src/marks/create-layout-view.ts";
+import type { LayoutView } from "../../src/marks/layout-view.ts";
 import type { Mark } from "../../src/marks/mark.ts";
 import type { ChartDocument } from "../../src/model/chart-types.ts";
 import { createChartModel } from "../../src/model/create-chart-model.ts";
@@ -23,6 +20,7 @@ import { createPolarLayout } from "../../src/polar/create-polar-layout.ts";
 import { createStatsLayout } from "../../src/stats/create-stats-layout.ts";
 import { binValues } from "../../src/transform/bin-values.ts";
 import { createFakeHost, fakeElement } from "./fake-host.ts";
+import { referenceView } from "./reference-marks.ts";
 
 export interface FamilyView {
     readonly name: string;
@@ -445,7 +443,7 @@ export function familyViews(): FamilyView[] {
         { name: "geo", view: geoView(), slop: 4 },
         {
             name: "every shape",
-            view: createLayoutView({
+            view: referenceView({
                 marks: everyShapeMarks(),
                 frame: {
                     x: 0,

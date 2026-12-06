@@ -10,7 +10,6 @@
 // repainted.
 
 import { type AxisLine, axisLine } from "../canvas/axis-line.ts";
-import { backingStore } from "../canvas/backing-store.ts";
 import type { Rgba } from "../canvas/raster-points.ts";
 import {
     type ChartTokens,
@@ -20,6 +19,7 @@ import type { CommandResult } from "../commands/command-types.ts";
 import type { ChartData } from "../data/create-chart-data.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
 import type { ChartView, SeriesView } from "../engine/engine-types.ts";
+import { backingStore } from "../geometry/backing-store.ts";
 import type { MarkBuffers } from "../marks/mark-buffers.ts";
 import type { SeriesKind } from "../model/chart-types.ts";
 import type { ChartModel } from "../model/create-chart-model.ts";

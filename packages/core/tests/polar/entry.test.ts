@@ -22,7 +22,7 @@ describe("the polar entry", () => {
                 "coord/create-polar.ts",
                 "polar/create-polar-layout.ts",
                 "polar/slice-explode.ts",
-                "marks/create-layout-view.ts",
+                "marks/layout-view.ts",
             ]),
         );
     });

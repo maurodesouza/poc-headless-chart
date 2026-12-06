@@ -1,7 +1,7 @@
 import type { ViewTransform } from "../coord/view-transform.ts";
 import type { BarRect } from "../geometry/bar-rects.ts";
 import type { Direction } from "../geometry/inline-range.ts";
-import type { LayoutView } from "../marks/create-layout-view.ts";
+import type { BufferView } from "../marks/create-buffer-view.ts";
 import type { MarkBuffers } from "../marks/mark-buffers.ts";
 import type { SeriesKind } from "../model/chart-types.ts";
 import type { BandScale } from "../scale/create-band-scale.ts";
@@ -87,7 +87,7 @@ export interface ChartView {
     readonly axisBy: { readonly [axisId: string]: AxisView };
     readonly series: readonly SeriesView[];
     /** the marks of the engine's layout (polar, hierarchy, ...), when it has one */
-    readonly layout?: LayoutView;
+    readonly layout?: BufferView;
 }
 
 /** The point under the pointer. */

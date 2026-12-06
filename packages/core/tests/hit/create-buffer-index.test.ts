@@ -6,7 +6,6 @@ import {
 } from "../../src/coord/view-transform.ts";
 import { createBufferIndex } from "../../src/hit/create-buffer-index.ts";
 import { createBufferView } from "../../src/marks/create-buffer-view.ts";
-import { createLayoutView } from "../../src/marks/create-layout-view.ts";
 import { marksToBuffers } from "../../src/marks/create-mark-buffers-builder.ts";
 import type { Mark } from "../../src/marks/mark.ts";
 import { columnAt } from "../../src/marks/mark-buffers.ts";
@@ -15,6 +14,7 @@ import { materializeMark } from "../../src/marks/materialize-mark.ts";
 import { createLinearScale } from "../../src/scale/create-linear-scale.ts";
 import { createLogScale } from "../../src/scale/create-log-scale.ts";
 import { familyViews } from "../fixtures/family-views.ts";
+import { referenceView } from "../fixtures/reference-marks.ts";
 
 /** pixels over a view's frame and a margin, every `step`, and at each mark's edges and slop */
 function probes(
@@ -50,7 +50,7 @@ const id = (mark: Mark | null) =>
 describe("the spatial index over buffers", () => {
     it("answers every hit as mark-hit does over the marks, on every family", () => {
         for (const { name, view, slop } of familyViews()) {
-            const reference = createLayoutView({
+            const reference = referenceView({
                 marks: view.marks,
                 frame: view.frame,
                 slop,
@@ -81,7 +81,7 @@ describe("the spatial index over buffers", () => {
                     materializeMark(buffers, run, i, transform),
                 ),
             );
-            const reference = createLayoutView({
+            const reference = referenceView({
                 marks: moved,
                 frame: view.frame,
                 slop,
@@ -108,7 +108,7 @@ describe("the spatial index over buffers", () => {
                     materializeMark(buffers, run, i, transform),
                 ),
             );
-            const reference = createLayoutView({
+            const reference = referenceView({
                 marks: moved,
                 frame: view.frame,
                 slop,

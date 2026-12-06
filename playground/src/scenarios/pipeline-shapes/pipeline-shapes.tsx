@@ -6,7 +6,8 @@
 // - `?renderer=canvas` (default): `ChartMarksCanvas`, the buffer painter;
 // - `?renderer=webgl`: `ChartMarksWebgl`;
 // - `?renderer=svg`: `Chart.Marks`, one path per mark;
-// - `?renderer=direct`: every mark materialized and painted with `paintMarks`.
+// - `?renderer=direct`: every mark materialized and painted one by one with `traceMark`
+//   (`paintDirect` below, the Mark[] path the library dropped in Epic H).
 // A polygon's holes are even-odd on the canvas and in WebGL; the SVG marks say so in their class.
 // `?kind=<shape>` draws that shape kind alone; `?points=<n>` adds a field of n small points, so a
 // gesture step is past its budget and draws a sample (the gesture check of #39).
@@ -25,7 +26,7 @@ import {
 import {
     ChartMarksCanvas,
     type MarkStyle,
-    paintMarks,
+    traceMark,
 } from "@poc/chart-react/canvas";
 import { ChartMarksWebgl } from "@poc/chart-react/webgl";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -33,6 +34,58 @@ import { FrameProbe } from "../../kit/frame-probe.tsx";
 import type { ProbedPainter } from "../../kit/probe.ts";
 
 const PARAMS = new URLSearchParams(window.location.search);
+
+/**
+ * The direct paint: each mark traced in drawing order, a run of one look batched into a path of
+ * at most 256 traces, a polygon alone in its path and filled even-odd (as the buffer painter).
+ */
+function paintDirect(
+    context: CanvasRenderingContext2D,
+    marks: readonly Mark[],
+) {
+    let current: MarkStyle | null = null;
+    let open = false;
+    let traced = 0;
+    let rule: CanvasFillRule = "nonzero";
+    const flush = () => {
+        if (!open || !current) return;
+        context.globalAlpha = current.opacity ?? 1;
+        if (current.fill) {
+            context.fillStyle = current.fill;
+            context.fill(rule);
+        }
+        if (current.stroke) {
+            context.strokeStyle = current.stroke;
+            context.lineWidth = current.lineWidth ?? 1;
+            context.stroke();
+        }
+        open = false;
+        traced = 0;
+    };
+    for (const mark of marks) {
+        const look = markStyle(mark);
+        if (!look) continue;
+        const polygon = mark.shape.type === "polygon";
+        if (
+            look !== current ||
+            polygon ||
+            rule === "evenodd" ||
+            traced >= 256
+        ) {
+            flush();
+            current = look;
+        }
+        if (!open) {
+            context.beginPath();
+            open = true;
+            rule = polygon ? "evenodd" : "nonzero";
+        }
+        traceMark(context, mark.shape);
+        traced += 1;
+    }
+    flush();
+    context.globalAlpha = 1;
+}
 const RENDERER = PARAMS.get("renderer") ?? "canvas";
 const KIND = PARAMS.get("kind");
 const POINTS = Number(PARAMS.get("points") ?? 0);
@@ -150,7 +203,7 @@ function DirectCanvas() {
         context.setTransform(ratio, 0, 0, ratio, 0, 0);
         context.lineJoin = "round";
         context.lineCap = "round";
-        paintMarks(context, layout.marks, markStyle);
+        paintDirect(context, layout.marks);
     }, [view, layout]);
     return (
         <canvas

@@ -1,30 +1,27 @@
 // The WebGL painter of a layout's marks (Epic G, #39): any family's mark buffers, tessellated
 // once per buffers and looks (`tessellateBuffers`) and uploaded in chunks, then every frame only
 // uniforms: the view transform. A zoom, a pan or a camera step of a buffer layout re-uploads
-// nothing; a layout of `Mark` objects (the families not moved yet, Epic H) is turned into buffers
-// once per view, as on the canvas. A batch fills once per pixel (the stencil keeps a canvas
+// nothing. A batch fills once per pixel (the stencil keeps a canvas
 // path's single fill), and a polygon fills even-odd through the stencil. The look is the app's
 // `style` function, as `createMarksPainter`'s; the hovered, focused and selected marks stay in
 // the SVG overlay (`Chart.Marks hovered`, `selected`).
-import { backingStore } from "../canvas/backing-store.ts";
-import {
-    buffersOfView,
-    type MarkStyle,
-} from "../canvas/create-marks-painter.ts";
-import { type BufferLooks, resolveLooks } from "../canvas/paint-buffers.ts";
-import type { Rgba } from "../canvas/raster-points.ts";
+
 import {
     identityTransform,
     isStraight,
     sameTransform,
     sizeFactor,
     type ViewTransform,
+    yInPixelsTransform,
 } from "../coord/view-transform.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
+import { backingStore } from "../geometry/backing-store.ts";
 import { marksToBuffers } from "../marks/create-mark-buffers-builder.ts";
 import type { Mark } from "../marks/mark.ts";
 import type { MarkBuffers } from "../marks/mark-buffers.ts";
+import type { MarkStyle, Rgba } from "../marks/mark-style.ts";
 import { materializeMark } from "../marks/materialize-mark.ts";
+import { type BufferLooks, resolveLooks } from "../marks/resolve-looks.ts";
 import {
     CIRCLE_FRAGMENT,
     CIRCLE_VERTEX,
@@ -33,7 +30,12 @@ import {
     SEGMENT_FRAGMENT,
     SEGMENT_VERTEX,
 } from "./marks-programs.ts";
-import { type Tessellation, tessellateBuffers } from "./tessellate-buffers.ts";
+import {
+    FILL_FLOATS,
+    type GeometryBatch,
+    type Tessellation,
+    tessellateBuffers,
+} from "./tessellate-buffers.ts";
 import { type WebglCanvas, type WebglHost, webglHostOf } from "./webgl-host.ts";
 import { createProgram, type Program } from "./webgl-programs.ts";
 
@@ -82,6 +84,7 @@ const STENCIL_IDS = 127;
 const FILL_ATTRIBUTES = [
     ["a_position", 2, 0],
     ["a_offset", 2, 8],
+    ["a_pixel", 2, 16],
 ] as const;
 const segmentAttributes = (at: number) =>
     [
@@ -353,7 +356,7 @@ export function createMarksWebglPainter(
         const view = engine.get("view");
         const layout = view.layout;
         const pixelRatio = host.pixelRatio();
-        const source = layout ? straightOf(buffersOfView(layout)) : undefined;
+        const source = layout ? straightOf(layout) : undefined;
         const key = [
             view.width,
             view.height,
@@ -412,12 +415,14 @@ export function createMarksWebglPainter(
             context.stencilFunc(context.NOTEQUAL, stencilId, 0x7f);
             context.stencilOp(context.KEEP, context.KEEP, context.REPLACE);
         };
-        const use = (program: Program) => {
+        const use = (program: Program, batch: GeometryBatch) => {
             context.useProgram(program.program);
             setTransform(
                 context,
                 program,
-                source.transform,
+                batch.yInPixels
+                    ? yInPixelsTransform(source.transform)
+                    : source.transform,
                 tessellation,
                 view.width,
                 view.height,
@@ -449,7 +454,7 @@ export function createMarksWebglPainter(
                 batch.fill.start,
                 batch.fill.count,
                 done.fills,
-                4,
+                FILL_FLOATS,
             );
             const circles = clamp(
                 batch.circles.start,
@@ -467,13 +472,13 @@ export function createMarksWebglPainter(
                 if (batch.cover) {
                     // even-odd: the fans flip the stencil's high bit, the cover fills where odd
                     const program = programs.fill;
-                    use(program);
+                    use(program, batch);
                     bindStream(
                         context,
                         program,
                         geometry.fills,
                         FILL_ATTRIBUTES,
-                        16,
+                        FILL_FLOATS * 4,
                         0,
                     );
                     context.stencilMask(0x80);
@@ -503,13 +508,13 @@ export function createMarksWebglPainter(
                     once();
                     if (fills > 0) {
                         const program = programs.fill;
-                        use(program);
+                        use(program, batch);
                         bindStream(
                             context,
                             program,
                             geometry.fills,
                             FILL_ATTRIBUTES,
-                            16,
+                            FILL_FLOATS * 4,
                             0,
                         );
                         color(program, fill);
@@ -522,7 +527,7 @@ export function createMarksWebglPainter(
                     }
                     if (circles > 0) {
                         const program = programs.circle;
-                        use(program);
+                        use(program, batch);
                         bindStream(
                             context,
                             program,
@@ -551,7 +556,7 @@ export function createMarksWebglPainter(
                 once();
                 if (segments > 0) {
                     const program = programs.segment;
-                    use(program);
+                    use(program, batch);
                     bindStream(
                         context,
                         program,
@@ -575,7 +580,7 @@ export function createMarksWebglPainter(
                 }
                 if (circles > 0) {
                     const program = programs.circle;
-                    use(program);
+                    use(program, batch);
                     bindStream(
                         context,
                         program,

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
     createMarksPainter,
     type MarkStyle,
-    paintMarks,
 } from "../../src/canvas/create-marks-painter.ts";
 import { paintBuffers, resolveLooks } from "../../src/canvas/paint-buffers.ts";
 import {
@@ -24,6 +23,7 @@ import {
 } from "../fixtures/fake-canvas.ts";
 import { input } from "../fixtures/fake-host.ts";
 import { everyShapeMarks, familyViews } from "../fixtures/family-views.ts";
+import { referencePaint } from "../fixtures/reference-marks.ts";
 import { drag, shapesChart, wheel } from "../fixtures/shapes-chart.ts";
 
 const LOOKS: MarkStyle[] = [
@@ -52,7 +52,7 @@ describe("the buffer painter", () => {
             },
         ]) {
             const direct = fakeContext();
-            paintMarks(direct.context, view.marks, styleOf);
+            referencePaint(direct.context, view.marks, styleOf);
             const buffered = fakeContext();
             const buffers = marksToBuffers(view.marks);
             // no level of detail: the very same calls
@@ -78,7 +78,7 @@ describe("the buffer painter", () => {
             ),
         );
         const direct = fakeContext();
-        paintMarks(direct.context, moved, styleOf);
+        referencePaint(direct.context, moved, styleOf);
         const buffered = fakeContext();
         paintBuffers(
             buffered.context,

@@ -26,11 +26,11 @@ import type {
     PlotRect,
     SeriesView,
 } from "../engine/engine-types.ts";
+import { backingStore } from "../geometry/backing-store.ts";
 import type { BarRect } from "../geometry/bar-rects.ts";
 import type { SeriesKind } from "../model/chart-types.ts";
 import type { ChartModel } from "../model/create-chart-model.ts";
 import { type AxisLine, axisLine } from "./axis-line.ts";
-import { backingStore } from "./backing-store.ts";
 import {
     type CanvasHost,
     canvasHostOf,
