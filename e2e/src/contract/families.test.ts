@@ -78,7 +78,31 @@ test.describe("the families' contract", () => {
         await expectBare(root);
     });
 
-    for (const scenario of ["polar-gallery"]) {
+    for (const family of ["hierarchy", "sankey", "network"]) {
+        test(`${family}: marks, the selection, focus and live region, bare`, async ({
+            page,
+        }) => {
+            await page.goto(`${PLAYGROUND}/contract-families`);
+            const root = await bare(page, family);
+            const plot = root.locator('[data-chart-part="plot"]');
+            await plot.focus();
+            await page.keyboard.press(
+                family === "sankey" ? "ArrowDown" : "ArrowRight",
+            );
+            await page.keyboard.press("Enter");
+            await expect(
+                root.locator('[data-chart-part="focus-indicator"]'),
+            ).toBeAttached();
+            await expect(
+                root
+                    .locator('[data-chart-part="marks"] >> nth=1')
+                    .locator('[data-chart-part="mark"]'),
+            ).toHaveCount(1);
+            await expectBare(root);
+        });
+    }
+
+    for (const scenario of ["polar-gallery", "hierarchy-gallery", "sankey"]) {
         test(`${scenario}: styled through className and data-* only`, async ({
             page,
         }) => {

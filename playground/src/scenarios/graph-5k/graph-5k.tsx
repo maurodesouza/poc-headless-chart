@@ -13,10 +13,15 @@ import {
     type Mark,
     useChart,
 } from "@poc/chart-react";
-import { ChartMarksCanvas, type MarkStyle } from "@poc/chart-react/canvas";
+import {
+    ChartMarksCanvas,
+    type MarkStyle,
+    type MarksPainter,
+} from "@poc/chart-react/canvas";
 import { createGraphLayout, graphData } from "@poc/chart-react/layout";
 import { communityGraph } from "@poc/datasets";
-import { useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
+import { ExposeChart } from "../../kit/expose-chart.tsx";
 import { FamilyChart } from "../../kit/family-chart.tsx";
 import { usePalette } from "../../kit/use-palette.ts";
 
@@ -90,6 +95,17 @@ export default function Graph5k() {
     );
     const data = useMemo(networkData, []);
     const palette = usePalette();
+    const painterRef = useRef<MarksPainter | null>(null);
+    // the harness reads `paint-stats` and runs `repaint`, as on the series painters
+    const painter = useCallback(() => {
+        const current = painterRef.current;
+        return current
+            ? {
+                  get: () => current.stats(),
+                  run: () => current.repaint(),
+              }
+            : null;
+    }, []);
     const markStyle = useMemo(() => {
         const link: MarkStyle = {
             stroke: palette.line,
@@ -140,10 +156,16 @@ export default function Graph5k() {
                             .length,
                     ]),
                 }}
-                underlay={<ChartMarksCanvas markStyle={markStyle} />}
+                underlay={
+                    <ChartMarksCanvas
+                        markStyle={markStyle}
+                        painterRef={painterRef}
+                    />
+                }
             >
                 <Chart.Marks selected>{overlayMark}</Chart.Marks>
                 <Chart.Marks hovered>{overlayMark}</Chart.Marks>
+                <ExposeChart painter={painter} />
             </FamilyChart>
         </div>
     );

@@ -18,6 +18,7 @@ import {
 import { createHierarchyLayout, hierarchyData } from "@poc/chart-react/layout";
 import { folderTree } from "@poc/datasets";
 import { useMemo, useSyncExternalStore } from "react";
+import { ExposeChart } from "../../kit/expose-chart.tsx";
 import { FamilyChart, fillOf } from "../../kit/family-chart.tsx";
 
 const SIZE = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
@@ -202,7 +203,12 @@ export default function HierarchyGallery() {
                     controls={<DrillControls />}
                 >
                     <Chart.Marks>{cellMark}</Chart.Marks>
-                    {kind === "treemap" ? <CellLabels /> : null}
+                    {kind === "treemap" ? (
+                        <>
+                            <CellLabels />
+                            <ExposeChart />
+                        </>
+                    ) : null}
                 </FamilyChart>
             ))}
         </div>
