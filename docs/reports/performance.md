@@ -6,6 +6,8 @@ scatter's gesture frames by Epic F (#34), in the
 [first section](#epic-f-big-scatter-zoom-and-pan-without-pixelation). Verdict by the rule of [`docs/plan.md`](../plan.md#verdict-rules).
 **The numbers are reports, never gates** (AGENTS.md rule 8): they compare only with each other,
 taken on one machine, and nothing in the repository asserts a time or a size.
+How ECharts and zrender keep every series type fast, and what Fragiola adopts:
+[echarts-techniques.md](echarts-techniques.md).
 
 - **Q7 — partly** (Epic C; Epic E turned its 11 worse cases at 5 M and 10 M to better or equal on
   the CPU paths, leaving A, D and E, and WebGL on a GPU open). Up to 1 M points Fragiola's best renderer is **better or equal** than the best
