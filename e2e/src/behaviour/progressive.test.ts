@@ -64,7 +64,11 @@ test.describe("scatter-1m: the canvas' progressive path", () => {
     }) => {
         await open(page, "100000");
         // the scatter index and its sample order are built in idle time after the first frames
-        await page.waitForTimeout(1000);
+        await expect
+            .poll(async () => (await stats(page)).stepsReady, {
+                timeout: 60_000,
+            })
+            .toBe(true);
         const plot = page
             .getByTestId("chart")
             .locator('[data-chart-part="plot"]');

@@ -1061,6 +1061,7 @@ export function createCanvasPainter(
         buffers.grid = grid;
         if (done) {
             job = undefined;
+            sampledOnScreen = false;
             // over a step's picture (a sample, a pyramid frame), the exact frame blends in
             const blend =
                 stats.previewing && !current.partial && holdForBlend();
@@ -1397,6 +1398,8 @@ export function createCanvasPainter(
         if (paintBig(view, current, opacityOf, gestureStep, settling)) return;
         // a dense scatter below the progressive path (Epic F): its steps from its points too
         const dense = denseScatter(view, current, opacityOf);
+        // no scatter to step through any more: its indexes are let go
+        if (!dense) steps.destroy();
         if (
             gestureStep &&
             dense &&

@@ -33,7 +33,7 @@ export interface ExposedEngine {
     };
     run(action: "hover-at", payload: { x: number; y: number }): unknown;
     run(action: "clear-hover"): unknown;
-    is(key: "hit-ready" | "zooming"): boolean;
+    is(key: "hit-ready" | "zooming" | "panning"): boolean;
 }
 
 /** The model, as the tests read it. */

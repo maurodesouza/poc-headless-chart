@@ -27,13 +27,16 @@ interface Capture {
 const capture = (page: Page): Promise<Capture> =>
     page.evaluate(
         () =>
-            new Promise<Capture>((resolve) => {
+            new Promise<Capture>((resolve, reject) => {
                 requestAnimationFrame(() => {
                     const canvas = document.querySelector(
                         '[data-testid="chart"] [data-chart-part="canvas"]',
                     ) as HTMLCanvasElement;
-                    const context = canvas.getContext("2d");
-                    if (!context) throw new Error("no canvas");
+                    const context = canvas?.getContext("2d");
+                    if (!context) {
+                        reject(new Error("no canvas"));
+                        return;
+                    }
                     const { data } = context.getImageData(
                         0,
                         0,
@@ -63,15 +66,21 @@ const capture = (page: Page): Promise<Capture> =>
             }),
     );
 
-/** Waits until the painter shows the exact frame of the view at rest (no chunk, no blend). */
+/**
+ * Waits until the gesture has ended and the painter shows the exact frame of the view at rest
+ * (no chunk, no blend).
+ */
 async function rest(page: Page): Promise<void> {
     await expect
         .poll(
             () =>
                 page.evaluate(() => {
-                    const stats =
-                        window.__pocChart?.painter?.get("paint-stats");
+                    const chart = window.__pocChart;
+                    const stats = chart?.painter?.get("paint-stats");
                     return (
+                        chart !== undefined &&
+                        !chart.engine.is("zooming") &&
+                        !chart.engine.is("panning") &&
                         stats !== undefined &&
                         stats.paints > 0 &&
                         !stats.previewing &&
@@ -251,11 +260,9 @@ for (const scenario of ["scatter-5m", "scatter-10m"]) {
             // for the report (docs/reports): the step as shown, when a folder is named
             const shots = process.env.GESTURE_FRAMES_SHOTS;
             if (shots) {
-                await page
-                    .getByTestId("chart")
-                    .screenshot({
-                        path: `${shots}/${scenario}-deep-zoom-step.png`,
-                    });
+                await page.getByTestId("chart").screenshot({
+                    path: `${shots}/${scenario}-deep-zoom-step.png`,
+                });
             }
             await rest(page);
             results["deep zoom"] = compare(deepZoom, await capture(page));

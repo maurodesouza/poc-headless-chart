@@ -264,8 +264,8 @@ export function createScatterIndex(
         if (n === 0) return 0;
         if (n === 1) return sampleLevelOf(out[from] as number);
         if (levels.length < n) {
-            levels = new Uint8Array(n * 2);
-            scratch = new Int32Array(n * 2);
+            levels = new Uint8Array(n);
+            scratch = new Int32Array(n);
         }
         let top = 0;
         for (let k = 0; k < n; k++) {
