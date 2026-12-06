@@ -154,6 +154,17 @@ function rendererOf(search: string): Renderer | undefined {
         : undefined;
 }
 
+/**
+ * `?progressive=<points>|off` in the URL: from how many points the canvas paints progressively
+ * (its default otherwise), so a test reaches that path on a small page.
+ */
+function progressiveOf(search: string): number | false | undefined {
+    const value = new URLSearchParams(search).get("progressive");
+    if (value === "off") return false;
+    const points = Number(value);
+    return value !== null && Number.isFinite(points) ? points : undefined;
+}
+
 export function ScatterChart(props: {
     points: number;
     /** the painter of the points; default the canvas painter (the URL may choose another) */
@@ -200,7 +211,11 @@ export function ScatterChart(props: {
                         worker={startWorker}
                     />
                 ) : (
-                    <ChartCanvas className={CANVAS_TOKENS} painterRef={keep} />
+                    <ChartCanvas
+                        className={CANVAS_TOKENS}
+                        painterRef={keep}
+                        progressive={progressiveOf(window.location.search)}
+                    />
                 )}
                 <Chart.Plot
                     aria-label="Six clusters of points"

@@ -14,10 +14,10 @@ import type { ChartView, Hover, HoverTarget } from "./engine-types.ts";
 const SCATTER_RADIUS = 24;
 
 /**
- * From this many points a series' scatter index is not built on the first hover: the engine
- * builds it in the page's idle time after the first frame, and the hover answers "not ready" (no
- * target) until every visible one is built (Epic E, decision 57). Smaller ones build on the first
- * query, in well under a frame.
+ * From this many scatter points in the view (all series together) the scatter indexes are not
+ * built on the first hover: the engine builds them in the page's idle time after the first frame,
+ * and the hover answers "not ready" (no target) until every visible one is built (Epic E, decision
+ * 57). Fewer build on the first query, in well under a frame.
  */
 export const DEFERRED_INDEX_LENGTH = 500_000;
 
@@ -39,12 +39,20 @@ export function pendingIndexes(
     view: ChartView,
     data: ChartData,
 ): ScatterIndex[] {
-    const pending: ScatterIndex[] = [];
+    // the view's scatter points together: their indexes are built one after the other
+    const stored: StoredSeries[] = [];
+    let total = 0;
     for (const series of view.series) {
         if (series.kind !== "scatter") continue;
-        const stored = data.get(series.seriesId);
-        if (!stored || stored.length < DEFERRED_INDEX_LENGTH) continue;
-        const index = scatterIndexOf(stored);
+        const entry = data.get(series.seriesId);
+        if (!entry) continue;
+        stored.push(entry);
+        total += entry.length;
+    }
+    if (total < DEFERRED_INDEX_LENGTH) return [];
+    const pending: ScatterIndex[] = [];
+    for (const entry of stored) {
+        const index = scatterIndexOf(entry);
         if (!index.built) pending.push(index);
     }
     return pending;

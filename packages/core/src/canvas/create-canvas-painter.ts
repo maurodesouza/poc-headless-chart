@@ -13,6 +13,7 @@
 // (level of detail) and round ones stamped from a mask; downsampled lines are filled as their
 // per-column envelope instead of stroked.
 import type { CommandResult } from "../commands/command-types.ts";
+import type { ChartData } from "../data/create-chart-data.ts";
 import type { DensityGrid } from "../density/density-grid.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
 import type {
@@ -31,9 +32,20 @@ import {
     type OffPageCanvas,
 } from "./canvas-host.ts";
 import {
+    CHUNK_BUDGET_MS,
+    createPyramidCache,
+    PROGRESSIVE_POINTS,
+    type ProgressiveFrame,
+    planScatter,
+    pyramidFrame,
+    type ScatterPlan,
+    startProgressiveFrame,
+} from "./progressive-scatter.ts";
+import {
     parseCanvasColor,
     type RasterRegion,
     type Rgba,
+    rasterDensity,
 } from "./raster-points.ts";
 import { rasterScatterLayers } from "./raster-scatter-layers.ts";
 import {
@@ -94,10 +106,14 @@ export interface PaintStats {
     readonly tokenMs: number;
     /** paints, previews included */
     readonly paints: number;
-    /** paints that were previews (the last exact frame transformed) */
+    /** paints that were previews (the last exact frame transformed, or a pyramid frame) */
     readonly previews: number;
+    /** previews drawn from the density pyramid (big scatter, Epic E) */
+    readonly pyramidFrames: number;
     /** the last paint was a preview */
     readonly previewing: boolean;
+    /** an exact frame is being painted a chunk at a time (big scatter, Epic E) */
+    readonly pending: boolean;
     readonly tokenReads: number;
 }
 
@@ -128,6 +144,17 @@ export interface CanvasPainterOptions {
      * pixel and paint the pixels (the same picture); default true.
      */
     readonly levelOfDetail?: boolean;
+    /**
+     * The chart's data store. With it, token mode paints big scatter series progressively (Epic
+     * E): the exact frame a chunk of points at a time across frames, from the stored values, and
+     * gesture steps from a density pyramid built in idle time.
+     */
+    readonly data?: ChartData;
+    /**
+     * From how many points (every series opaque squares of one size) the progressive path is
+     * taken; default 2 000 000; `false`: never. Needs `data`.
+     */
+    readonly progressive?: number | false;
 }
 
 /** Every `painter.get` key and its value. */
@@ -594,6 +621,11 @@ export function createCanvasPainter(
     const host = options.host ?? canvasHostOf(canvas);
     let paint = options.paint ?? paintMark;
     const levelOfDetail = options.levelOfDetail ?? true;
+    const { data } = options;
+    const progressiveFrom =
+        options.progressive === false
+            ? Number.POSITIVE_INFINITY
+            : (options.progressive ?? PROGRESSIVE_POINTS);
     const previews =
         (options.preview ?? true) && host.createCanvas !== undefined;
     const kinds =
@@ -646,7 +678,9 @@ export function createCanvasPainter(
         tokenMs: 0,
         paints: 0,
         previews: 0,
+        pyramidFrames: 0,
         previewing: false,
+        pending: false,
         tokenReads: 0,
     };
     /** the last exact frame, copied off the page, and the axes it was drawn with */
@@ -710,7 +744,11 @@ export function createCanvasPainter(
     };
 
     /** The transform from the last exact frame to `view`, while a preview may stand for it. */
-    const previewOf = (view: ChartView): PreviewTransform | undefined => {
+    const previewOf = (
+        view: ChartView,
+        /** any transform at all, however far it drifted (no other picture to show) */
+        loose = false,
+    ): PreviewTransform | undefined => {
         if (!exact || view.series.length === 0) return undefined;
         if (!(engine.is("zooming") || engine.is("panning"))) return undefined;
         const xAxisIds = [
@@ -729,6 +767,7 @@ export function createCanvasPainter(
         const y = dimensionTransform(view, yAxisIds, exact.axes);
         if (!x || !y) return undefined;
         const { plot } = view;
+        if (loose) return { sx: x.s, tx: x.t, sy: y.s, ty: y.t };
         const drift = (s: number) => s > PREVIEW_SCALE || s < 1 / PREVIEW_SCALE;
         if (drift(x.s) || drift(y.s)) return undefined;
         const coverage =
@@ -753,6 +792,214 @@ export function createCanvasPainter(
             force += 1;
             paintIfChanged(true);
         }
+    };
+
+    // ---- big scatter (Epic E): progressive exact frames, pyramid gesture frames ----
+    let job:
+        | {
+              readonly frame: ProgressiveFrame;
+              readonly view: ChartView;
+              /** no picture of this view to keep meanwhile: show the points as they come */
+              readonly partial: boolean;
+              readonly started: number;
+          }
+        | undefined;
+    let jobFrame: number | undefined;
+    /** the pyramid frames' own grid (the exact frame's is `buffers.grid`) */
+    let pyramidBuffer: DensityGrid | undefined;
+    // a gesture under way switches to pyramid frames at its first step after the pyramid is built
+    const pyramids = createPyramidCache(host);
+    const cancelJob = () => {
+        if (jobFrame !== undefined) host.cancelFrame(jobFrame);
+        jobFrame = undefined;
+        job = undefined;
+    };
+
+    /** Writes a density grid of the plan's region on the canvas (cleared first). */
+    const putDensity = (
+        context: CanvasRenderingContext2D,
+        plan: ScatterPlan,
+        grid: DensityGrid,
+    ) => {
+        const { region } = plan;
+        context2d = context;
+        const image = buffers.image(region.width, region.height);
+        if (!image?.data) return;
+        rasterDensity({ ...region, pixels: image.data }, grid, plan.colors);
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.putImageData(image, region.x, region.y);
+    };
+
+    /** Adds a chunk of points to the exact frame; puts it when complete. */
+    const runJob = () => {
+        jobFrame = undefined;
+        const current = job;
+        const context = canvas.getContext("2d");
+        if (!current || !context) return;
+        const started = host.now();
+        const done = current.frame.step(
+            () => host.now() - started >= CHUNK_BUDGET_MS,
+        );
+        const grid = current.frame.grid();
+        buffers.grid = grid;
+        if (done) {
+            job = undefined;
+            putDensity(context, current.frame.plan, grid);
+            keepExact(current.view);
+            stats = {
+                ...stats,
+                paintMs: host.now() - current.started,
+                rasterPoints: current.frame.plan.points,
+                densityCells: grid.occupied,
+                paints: stats.paints + 1,
+                previewing: false,
+                pending: false,
+            };
+            return;
+        }
+        if (current.partial) {
+            putDensity(context, current.frame.plan, grid);
+            let points = 0;
+            for (let i = 0; i < grid.count.length; i++)
+                points += grid.count[i] as number;
+            stats = {
+                ...stats,
+                rasterPoints: points,
+                paints: stats.paints + 1,
+            };
+        }
+        jobFrame = host.requestFrame(runJob);
+    };
+
+    /**
+     * The big-scatter path of a paint; true when it took the paint. A gesture step is a pyramid
+     * frame (or, before the pyramid is built, the last exact frame transformed); anything else
+     * starts the exact frame, a chunk at a time.
+     */
+    const paintBig = (
+        view: ChartView,
+        current: ChartTokens,
+        opacityOf: (seriesId: string) => number,
+        gestureStep: boolean,
+    ): boolean => {
+        if (!data || paint !== paintMark || !levelOfDetail) return false;
+        const pixelRatio = host.pixelRatio();
+        const store = backingStore(view.width, view.height, pixelRatio);
+        const probe = canvas.getContext("2d");
+        if (!probe) return false;
+        const plan = planScatter(
+            view,
+            data,
+            current,
+            (seriesId) => colorOf(probe, current, seriesId),
+            opacityOf,
+            store.scaleX,
+            store.scaleY,
+            progressiveFrom,
+        );
+        if (!plan) {
+            cancelJob();
+            return false;
+        }
+        const started = host.now();
+        const resized =
+            canvas.width !== store.width || canvas.height !== store.height;
+        if (gestureStep && !resized) {
+            cancelJob();
+            const pyramid = pyramids.get(plan);
+            const grid =
+                pyramid &&
+                pyramidFrame(
+                    pyramid,
+                    view,
+                    plan,
+                    store.scaleX,
+                    store.scaleY,
+                    pyramidBuffer,
+                );
+            if (grid) {
+                pyramidBuffer = grid;
+                putDensity(probe, plan, grid);
+                previewedSince = true;
+                scheduleRefine();
+                stats = {
+                    ...stats,
+                    paintMs: host.now() - started,
+                    paints: stats.paints + 1,
+                    previews: stats.previews + 1,
+                    pyramidFrames: stats.pyramidFrames + 1,
+                    previewing: true,
+                    pending: false,
+                };
+                return true;
+            }
+            const transform = previewOf(view, true);
+            if (transform && exact) {
+                drawPreview(view, transform, started);
+                return true;
+            }
+        }
+        // the exact frame, a chunk at a time; the newest view replaces one under way
+        cancelJob();
+        if (resized) {
+            canvas.width = store.width;
+            canvas.height = store.height;
+        }
+        const frame = startProgressiveFrame(
+            view,
+            plan,
+            store.scaleX,
+            store.scaleY,
+            buffers.grid,
+        );
+        if (!frame) return false;
+        pyramids.get(plan);
+        job = { frame, view, partial: resized || !exact, started };
+        stats = { ...stats, pending: true };
+        runJob();
+        return true;
+    };
+
+    /** Draws the last exact frame scaled and moved, clipped to the plot. */
+    const drawPreview = (
+        view: ChartView,
+        transform: PreviewTransform,
+        started: number,
+    ) => {
+        if (!exact) return;
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        const store = backingStore(view.width, view.height, host.pixelRatio());
+        const { plot } = view;
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.save();
+        context.setTransform(store.scaleX, 0, 0, store.scaleY, 0, 0);
+        context.beginPath();
+        context.rect(plot.x, plot.y, plot.width, plot.height);
+        context.clip();
+        context.setTransform(
+            transform.sx,
+            0,
+            0,
+            transform.sy,
+            transform.tx * store.scaleX,
+            transform.ty * store.scaleY,
+        );
+        // nearest pixels: a smoothed resample blurs thin strokes below the ink they had
+        context.imageSmoothingEnabled = false;
+        context.drawImage(exact.surface as unknown as CanvasImageSource, 0, 0);
+        context.restore();
+        previewedSince = true;
+        scheduleRefine();
+        stats = {
+            ...stats,
+            paintMs: host.now() - started,
+            paints: stats.paints + 1,
+            previews: stats.previews + 1,
+            previewing: true,
+        };
     };
 
     /** Paints when anything drawn changed since the last paint. */
@@ -790,44 +1037,19 @@ export function createCanvasPainter(
 
         const started = host.now();
         const store = backingStore(view.width, view.height, pixelRatio);
+        const selecting = selection.length > 0;
+        const selected = new Set(selection.map((point) => point.seriesId));
+        const opacityOf = (seriesId: string) =>
+            selecting && !selected.has(seriesId)
+                ? current.unselectedOpacity
+                : 1;
+        const gestureStep =
+            onlyGeometry && (engine.is("zooming") || engine.is("panning"));
+        if (paintBig(view, current, opacityOf, gestureStep)) return;
         const transform = onlyGeometry ? previewOf(view) : undefined;
         if (transform && exact) {
             // the preview: the last exact frame, scaled and moved, clipped to the plot
-            const context = canvas.getContext("2d");
-            if (!context) return;
-            const { plot } = view;
-            context.setTransform(1, 0, 0, 1, 0, 0);
-            context.clearRect(0, 0, canvas.width, canvas.height);
-            context.save();
-            context.setTransform(store.scaleX, 0, 0, store.scaleY, 0, 0);
-            context.beginPath();
-            context.rect(plot.x, plot.y, plot.width, plot.height);
-            context.clip();
-            context.setTransform(
-                transform.sx,
-                0,
-                0,
-                transform.sy,
-                transform.tx * store.scaleX,
-                transform.ty * store.scaleY,
-            );
-            // nearest pixels: a smoothed resample blurs thin strokes below the ink they had
-            context.imageSmoothingEnabled = false;
-            context.drawImage(
-                exact.surface as unknown as CanvasImageSource,
-                0,
-                0,
-            );
-            context.restore();
-            previewedSince = true;
-            scheduleRefine();
-            stats = {
-                ...stats,
-                paintMs: host.now() - started,
-                paints: stats.paints + 1,
-                previews: stats.previews + 1,
-                previewing: true,
-            };
+            drawPreview(view, transform, started);
             return;
         }
 
@@ -845,12 +1067,6 @@ export function createCanvasPainter(
         context.beginPath();
         context.rect(plot.x, plot.y, plot.width, plot.height);
         context.clip();
-        const selecting = selection.length > 0;
-        const selected = new Set(selection.map((point) => point.seriesId));
-        const opacityOf = (seriesId: string) =>
-            selecting && !selected.has(seriesId)
-                ? current.unselectedOpacity
-                : 1;
         // token mode: scatter points as pixels, under every other mark
         const rastered =
             paint === paintMark
@@ -900,6 +1116,7 @@ export function createCanvasPainter(
             densityCells: rastered.densityCells,
             paints: stats.paints + 1,
             previewing: false,
+            pending: false,
         };
     };
 
@@ -979,6 +1196,8 @@ export function createCanvasPainter(
             if (refineFrame !== undefined) host.cancelFrame(refineFrame);
             frame = undefined;
             refineFrame = undefined;
+            cancelJob();
+            pyramids.destroy();
         },
     };
 }

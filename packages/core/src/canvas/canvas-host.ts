@@ -2,7 +2,7 @@
 // (`engine/chart-host.ts`): frames, the device pixel ratio and its changes, the theme's changes and
 // the computed style tokens are read from. By default all of it comes from the canvas' own window
 // (`ownerDocument.defaultView`), never from globals (AGENTS.md rule 2); tests pass a fake one.
-import { hostOf } from "../engine/chart-host.ts";
+import { hostOf, type IdleBudget } from "../engine/chart-host.ts";
 
 /** The part of a computed style the painter reads: custom properties. */
 export interface TokenSource {
@@ -13,6 +13,9 @@ export interface CanvasHost {
     requestFrame(callback: (time: number) => void): number;
     cancelFrame(id: number): void;
     now(): number;
+    /** the page's idle time, for the density pyramid (optional: frames stand in for it) */
+    requestIdle?(callback: (budget: IdleBudget) => void): number;
+    cancelIdle?(id: number): void;
     /** the device pixels per CSS pixel now */
     pixelRatio(): number;
     /** calls back when the device pixel ratio changes (a zoom, a move to another screen) */
@@ -54,6 +57,9 @@ export function canvasHostOf(element: Element): CanvasHost {
         requestFrame: frames.requestFrame,
         cancelFrame: frames.cancelFrame,
         now: frames.now,
+        ...(frames.requestIdle && frames.cancelIdle
+            ? { requestIdle: frames.requestIdle, cancelIdle: frames.cancelIdle }
+            : {}),
         pixelRatio: () => view.devicePixelRatio || 1,
         observePixelRatio: (callback) => {
             // a media query on the current ratio fires once when it stops matching: re-armed on

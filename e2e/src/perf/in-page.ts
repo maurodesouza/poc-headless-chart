@@ -31,7 +31,11 @@ export async function inPage<T>(
 }
 
 export interface HitTestReport {
-    /** the first query after a view change, which builds the index (the data-space scatter index once per series; the pixel grid per view for other marks) */
+    /**
+     * the first query after a view change, which builds the index (the pixel grid per view for
+     * other marks); a big scatter's data-space index is built in idle time after the first frame
+     * (Epic E): the harness waits for `hit-ready` first, and the load runs report when it is
+     */
     readonly firstMs: number;
     /** each later `hover-at` (the hit test and the hover's commit to the engine), ms */
     readonly perMoveMs: Distribution;
@@ -44,6 +48,12 @@ export interface HitTestReport {
  * read with that in mind, and the mean is also given by the batch).
  */
 export async function hitTest(page: Page, moves = 500): Promise<HitTestReport> {
+    // until the deferred index is built, a hit test answers nothing (and costs nothing)
+    await page.waitForFunction(
+        () => window.__pocChart?.engine.is("hit-ready") ?? true,
+        undefined,
+        { timeout: 120_000, polling: 50 },
+    );
     const result = await page.evaluate((count) => {
         const chart = window.__pocChart;
         if (!chart) throw new Error("the scenario exposes no chart");

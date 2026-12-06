@@ -1,8 +1,18 @@
 // Work no frame waits for, run in the page's idle time a slice at a time (Epic E): the hit test's
 // deferred indexes, the canvas' density pyramid. Through the host (AGENTS.md rule 2), never a
 // global: its `requestIdle` where the page has one, otherwise a frame and then a timer (so the
-// first frame is painted first) with a few milliseconds a slice.
+// first frame is painted first; a host with no timers waits a second frame) with a few
+// milliseconds a slice.
 import type { ChartHost } from "./chart-host.ts";
+
+/** What idle work needs of a host: frames and a clock; idle callbacks and timers if it has them. */
+export type IdleHost = Pick<ChartHost, "requestFrame" | "cancelFrame" | "now"> &
+    Partial<
+        Pick<
+            ChartHost,
+            "requestIdle" | "cancelIdle" | "setTimer" | "clearTimer"
+        >
+    >;
 
 /** The least a slice may run, even when the browser says the idle period is over. */
 const MIN_SLICE_MS = 4;
@@ -17,7 +27,7 @@ const FALLBACK_SLICE_MS = 8;
  * cancel.
  */
 export function runWhenIdle(
-    host: ChartHost,
+    host: IdleHost,
     work: (stop: () => boolean) => boolean,
 ): () => void {
     let cancelled = false;
@@ -42,7 +52,12 @@ export function runWhenIdle(
         }
         frameId = host.requestFrame(() => {
             frameId = undefined;
-            timerId = host.setTimer(() => slice(FALLBACK_SLICE_MS), 0);
+            // after the frame's paint: a timer, or (a host without one) the next frame
+            if (host.setTimer) {
+                timerId = host.setTimer(() => slice(FALLBACK_SLICE_MS), 0);
+            } else {
+                frameId = host.requestFrame(() => slice(FALLBACK_SLICE_MS));
+            }
         });
     };
     next();
@@ -50,6 +65,6 @@ export function runWhenIdle(
         cancelled = true;
         if (idleId !== undefined) host.cancelIdle?.(idleId);
         if (frameId !== undefined) host.cancelFrame(frameId);
-        if (timerId !== undefined) host.clearTimer(timerId);
+        if (timerId !== undefined) host.clearTimer?.(timerId);
     };
 }

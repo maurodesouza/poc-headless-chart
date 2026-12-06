@@ -35,18 +35,28 @@ export interface DensityRegion {
     readonly height: number;
 }
 
+/** A density grid being filled: where its cells sit, and how many are occupied so far. */
+export interface DensityAccumulator {
+    readonly grid: DensityGrid;
+    /** a cell's x is `floor(device x - offsetX)` */
+    readonly offsetX: number;
+    readonly offsetY: number;
+    readonly scaleX: number;
+    readonly scaleY: number;
+    occupied: number;
+}
+
 /**
- * Aggregates square points of `size` CSS pixels (at most 255 series) into a grid of the region's
- * device pixels. `reuse` (a grid of the same size) is cleared and filled instead of allocating.
+ * An empty grid of the region's device pixels for squares of `size` CSS pixels. `reuse` (a grid
+ * of the same size) is cleared and filled instead of allocating.
  */
-export function densityGrid(
+export function createDensityAccumulator(
     region: DensityRegion,
-    series: readonly DensitySeries[],
     scaleX: number,
     scaleY: number,
     size: number,
     reuse?: DensityGrid,
-): DensityGrid {
+): DensityAccumulator {
     const side = Math.max(1, Math.round(size * scaleX));
     const sideY = Math.max(1, Math.round(size * scaleY));
     const width = region.width + side - 1;
@@ -63,27 +73,112 @@ export function densityGrid(
         top.fill(0);
         count.fill(0);
     }
-    // a cell's x is the square's first device pixel plus the overhang (side - 1)
-    const offsetX = region.x + side / 2 - 0.5 - (side - 1);
-    const offsetY = region.y + sideY / 2 - 0.5 - (sideY - 1);
-    let occupied = 0;
+    return {
+        grid: { width, height, side, sideY, top, count, occupied: 0 },
+        // a cell's x is the square's first device pixel plus the overhang (side - 1)
+        offsetX: region.x + side / 2 - 0.5 - (side - 1),
+        offsetY: region.y + sideY / 2 - 0.5 - (sideY - 1),
+        scaleX,
+        scaleY,
+        occupied: 0,
+    };
+}
+
+/** Adds one point at CSS pixel `(px, py)` of series `level` (1-based) to the grid. */
+function addPoint(
+    target: DensityAccumulator,
+    px: number,
+    py: number,
+    level: number,
+): void {
+    const { grid } = target;
+    const cx = Math.floor(px * target.scaleX - target.offsetX);
+    const cy = Math.floor(py * target.scaleY - target.offsetY);
+    // a gap (NaN) fails every comparison: skipped
+    if (!(cx >= 0 && cy >= 0 && cx < grid.width && cy < grid.height)) return;
+    const cell = cy * grid.width + cx;
+    const seen = grid.count[cell] as number;
+    if (seen === 0) target.occupied++;
+    grid.count[cell] = seen + 1;
+    grid.top[cell] = level;
+}
+
+/** Adds projected points (CSS pixels, interleaved) of series `level` (1-based). */
+export function addDensityPoints(
+    target: DensityAccumulator,
+    points: Float32Array,
+    length: number,
+    level: number,
+): void {
+    for (let i = 0; i < length; i++) {
+        addPoint(
+            target,
+            points[i * 2] as number,
+            points[i * 2 + 1] as number,
+            level,
+        );
+    }
+}
+
+/** A value-to-pixel map (a linear or time scale). */
+export interface DensityScale {
+    map(value: number): number;
+}
+
+/**
+ * Adds the points `from` to `to` of a series' values, projected through the scales as
+ * `projectPoints` projects them (to float32 pixels), so a grid filled a chunk at a time from the
+ * values equals one filled from the projected points (tested): the progressive paint's exact
+ * frame (Epic E).
+ */
+export function addDensityValues(
+    target: DensityAccumulator,
+    x: Float64Array,
+    y: Float64Array,
+    from: number,
+    to: number,
+    xScale: DensityScale,
+    yScale: DensityScale,
+    level: number,
+): void {
+    for (let i = from; i < to; i++) {
+        addPoint(
+            target,
+            Math.fround(xScale.map(x[i] as number)),
+            Math.fround(yScale.map(y[i] as number)),
+            level,
+        );
+    }
+}
+
+/** The grid an accumulator filled, with its occupied count. */
+export function densityOf(target: DensityAccumulator): DensityGrid {
+    return { ...target.grid, occupied: target.occupied };
+}
+
+/**
+ * Aggregates square points of `size` CSS pixels (at most 255 series) into a grid of the region's
+ * device pixels. `reuse` (a grid of the same size) is cleared and filled instead of allocating.
+ */
+export function densityGrid(
+    region: DensityRegion,
+    series: readonly DensitySeries[],
+    scaleX: number,
+    scaleY: number,
+    size: number,
+    reuse?: DensityGrid,
+): DensityGrid {
+    const target = createDensityAccumulator(
+        region,
+        scaleX,
+        scaleY,
+        size,
+        reuse,
+    );
     const last = Math.min(series.length, 255);
     for (let s = 0; s < last; s++) {
         const { points, length } = series[s] as DensitySeries;
-        const level = s + 1;
-        for (let i = 0; i < length; i++) {
-            const cx = Math.floor((points[i * 2] as number) * scaleX - offsetX);
-            const cy = Math.floor(
-                (points[i * 2 + 1] as number) * scaleY - offsetY,
-            );
-            // a gap (NaN) fails every comparison: skipped
-            if (!(cx >= 0 && cy >= 0 && cx < width && cy < height)) continue;
-            const cell = cy * width + cx;
-            const seen = count[cell] as number;
-            if (seen === 0) occupied++;
-            count[cell] = seen + 1;
-            top[cell] = level;
-        }
+        addDensityPoints(target, points, length, s + 1);
     }
-    return { width, height, side, sideY, top, count, occupied };
+    return densityOf(target);
 }
