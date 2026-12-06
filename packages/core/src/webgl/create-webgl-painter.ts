@@ -132,6 +132,18 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
     let programs: { points: Program; lines: Program } | undefined;
     let vao: WebGLVertexArrayObject | null = null;
     const uploads = new Map<string, Upload>();
+    /** the series the last paint drew: only their chunks are worth uploading (and waiting for) */
+    let drawnIds = new Set<string>();
+    /** the drawn series' uploads still arriving */
+    const arriving = (): Upload[] =>
+        [...uploads.entries()]
+            .filter(
+                ([seriesId, upload]) =>
+                    drawnIds.has(seriesId) &&
+                    data.get(seriesId) === upload.stored &&
+                    upload.uploaded < upload.length,
+            )
+            .map(([, upload]) => upload);
     let tokens: ChartTokens | undefined;
     let tokenIds = "";
     const colors = new Map<string, Rgba | null>();
@@ -239,7 +251,11 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
         const stored = data.get(seriesId);
         if (!stored) return undefined;
         const known = uploads.get(seriesId);
-        if (known?.stored === stored) return known;
+        if (known?.stored === stored) {
+            // drawn again after a pause (hidden meanwhile): the rest of it follows
+            if (known.uploaded < known.length) scheduleUploads();
+            return known;
+        }
         const started = host.now();
         if (known) context.deleteBuffer(known.buffer);
         const buffer = context.createBuffer();
@@ -294,9 +310,7 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
         const context = gl;
         if (!context || lost) return;
         const started = host.now();
-        let left = [...uploads.values()].filter(
-            (upload) => upload.uploaded < upload.length,
-        );
+        let left = arriving();
         while (left.length > 0) {
             for (const upload of left) uploadChunk(context, upload);
             left = left.filter((upload) => upload.uploaded < upload.length);
@@ -501,6 +515,7 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
         context.bindVertexArray(vao);
         const selecting = selection.length > 0;
         const selected = new Set(selection.map((point) => point.seriesId));
+        drawnIds = new Set(series.map((entry) => entry.seriesId));
         const drawn = draw(context, { ...all, series }, current, (seriesId) =>
             selecting && !selected.has(seriesId)
                 ? current.unselectedOpacity
@@ -512,9 +527,7 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
             paintMs: host.now() - started,
             paints: stats.paints + 1,
             points: drawn,
-            pending: [...uploads.values()].some(
-                (upload) => upload.uploaded < upload.length,
-            ),
+            pending: arriving().length > 0,
         };
     };
 

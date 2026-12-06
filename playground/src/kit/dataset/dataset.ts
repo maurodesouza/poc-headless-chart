@@ -129,9 +129,13 @@ export const dataset = {
      * round trip is measured as `poc:dataset`, the store's ingestion as `poc:ingest`.
      */
     loadScatter: (points: number): Promise<ChartData> => {
-        const known = scatters.get(points);
-        if (known) return Promise.resolve(known);
+        // one promise per volume, kept: React's `use` reads a settled promise without suspending
         let loading = loadingScatters.get(points);
+        const known = scatters.get(points);
+        if (!loading && known) {
+            loading = Promise.resolve(known);
+            loadingScatters.set(points, loading);
+        }
         if (!loading) {
             performance.mark("poc:dataset:start");
             loading = requestScatter(

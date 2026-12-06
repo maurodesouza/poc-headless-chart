@@ -482,6 +482,9 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             if (users === 0) {
                 stopSources?.();
                 stopSources = undefined;
+                // nobody reads the hover any more: no idle work for it
+                stopWarming?.();
+                stopWarming = undefined;
             }
         };
     };
@@ -729,6 +732,8 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                     ];
                     pinchDistance = Math.hypot(a.x - b.x, a.y - b.y);
                     drag = null;
+                    // no hit test while the zoom runs (decision 58), as for the wheel
+                    setHover(null);
                     setGesture(() => {
                         zooming = true;
                     });

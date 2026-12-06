@@ -256,6 +256,12 @@ export function pyramidFrame(
     }
     const xAxis = view.axisBy[first.xAxisId];
     const yAxis = view.axisBy[first.yAxisId];
+    // the cells are placed on straight lines: linear and time axes only (a log axis previews)
+    const straight = (kind: string | undefined) =>
+        kind === "linear" || kind === "time";
+    if (!straight(xAxis?.scale.kind) || !straight(yAxis?.scale.kind)) {
+        return undefined;
+    }
     const x = xAxis && axisLine(xAxis);
     const y = yAxis && axisLine(yAxis);
     if (!x || !y) return undefined;

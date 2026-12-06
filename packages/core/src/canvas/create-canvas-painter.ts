@@ -790,7 +790,7 @@ export function createCanvasPainter(
         }
         if (stats.previewing) {
             force += 1;
-            paintIfChanged(true);
+            paintIfChanged(true, true);
         }
     };
 
@@ -882,12 +882,20 @@ export function createCanvasPainter(
         current: ChartTokens,
         opacityOf: (seriesId: string) => number,
         gestureStep: boolean,
+        /** the exact frame of a view already previewed on screen (the gesture rests) */
+        settling: boolean,
     ): boolean => {
-        if (!data || paint !== paintMark || !levelOfDetail) return false;
+        if (!data || paint !== paintMark || !levelOfDetail) {
+            cancelJob();
+            return false;
+        }
         const pixelRatio = host.pixelRatio();
         const store = backingStore(view.width, view.height, pixelRatio);
         const probe = canvas.getContext("2d");
-        if (!probe) return false;
+        if (!probe) {
+            cancelJob();
+            return false;
+        }
         const plan = planScatter(
             view,
             data,
@@ -899,7 +907,10 @@ export function createCanvasPainter(
             progressiveFrom,
         );
         if (!plan) {
+            // no longer big: neither the job nor the pyramid (and the values it holds) stay
             cancelJob();
+            pyramids.destroy();
+            pyramidBuffer = undefined;
             return false;
         }
         const started = host.now();
@@ -954,8 +965,37 @@ export function createCanvasPainter(
             buffers.grid,
         );
         if (!frame) return false;
-        pyramids.get(plan);
-        job = { frame, view, partial: resized || !exact, started };
+        const pyramid = pyramids.get(plan);
+        // a new view or look (a reset, a key, a legend toggle, a theme) must not leave the old
+        // picture up until the exact frame is complete: its pyramid frame meanwhile, or the points
+        // as they come
+        let partial = resized;
+        if (!partial && !settling) {
+            const grid =
+                pyramid &&
+                pyramidFrame(
+                    pyramid,
+                    view,
+                    plan,
+                    store.scaleX,
+                    store.scaleY,
+                    pyramidBuffer,
+                );
+            if (grid) {
+                pyramidBuffer = grid;
+                putDensity(probe, plan, grid);
+                stats = {
+                    ...stats,
+                    paints: stats.paints + 1,
+                    previews: stats.previews + 1,
+                    pyramidFrames: stats.pyramidFrames + 1,
+                    previewing: true,
+                };
+            } else {
+                partial = true;
+            }
+        }
+        job = { frame, view, partial, started };
         stats = { ...stats, pending: true };
         runJob();
         return true;
@@ -999,11 +1039,16 @@ export function createCanvasPainter(
             paints: stats.paints + 1,
             previews: stats.previews + 1,
             previewing: true,
+            pending: job !== undefined,
         };
     };
 
     /** Paints when anything drawn changed since the last paint. */
-    const paintIfChanged = (exactOnly = false) => {
+    const paintIfChanged = (
+        exactOnly = false,
+        /** the refine after a gesture: the view on screen is this one, previewed */
+        settling = false,
+    ) => {
         const all = engine.get("view");
         const view = kinds ? ofKinds(all, kinds) : all;
         const ids = model.get("chart-state").series.map((entry) => entry.id);
@@ -1045,7 +1090,7 @@ export function createCanvasPainter(
                 : 1;
         const gestureStep =
             onlyGeometry && (engine.is("zooming") || engine.is("panning"));
-        if (paintBig(view, current, opacityOf, gestureStep)) return;
+        if (paintBig(view, current, opacityOf, gestureStep, settling)) return;
         const transform = onlyGeometry ? previewOf(view) : undefined;
         if (transform && exact) {
             // the preview: the last exact frame, scaled and moved, clipped to the plot

@@ -28,6 +28,12 @@ export interface LoadRun {
     readonly interactiveMs: number | null;
     /** Fragiola only: the hit test's deferred index built */
     readonly hitReadyMs?: number | null;
+    /**
+     * Fragiola only: the later of `interactiveMs` and `hitReadyMs`, when a move gets a hover that
+     * can find a point (before `hit-ready` a move is answered with nothing, at no cost, while
+     * ECharts hit-tests it). The report compares this one with the baselines' `interactiveMs`.
+     */
+    readonly hoverInteractiveMs?: number | null;
     /** the page's own measures: `poc:dataset`, `poc:ingest`, `poc:prepare` */
     readonly measures: readonly {
         readonly name: string;
@@ -168,7 +174,15 @@ export async function measureLoad(
             firstPointsMs: round(firstPoints),
             fullyDrawnMs: round(fullyDrawn),
             interactiveMs: round(interactive),
-            ...(fragiola ? { hitReadyMs: round(hitReady) } : {}),
+            ...(fragiola
+                ? {
+                      hitReadyMs: round(hitReady),
+                      hoverInteractiveMs:
+                          interactive === undefined || hitReady === undefined
+                              ? null
+                              : round(Math.max(interactive, hitReady)),
+                  }
+                : {}),
             measures: page.measures,
             longTasks: {
                 count: page.longTasks.length,

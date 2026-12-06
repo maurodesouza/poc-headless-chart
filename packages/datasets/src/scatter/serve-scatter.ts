@@ -27,6 +27,10 @@ export interface ScatterWorker {
         type: "message",
         listener: (event: { readonly data: unknown }) => void,
     ): void;
+    addEventListener(
+        type: "error" | "messageerror",
+        listener: (event: unknown) => void,
+    ): void;
     postMessage(message: ClusteredScatterOptions): void;
     terminate(): void;
 }
@@ -49,16 +53,25 @@ export function serveScatter(scope: ScatterScope, now: () => number): void {
     };
 }
 
-/** Asks a worker for clustered scatter series; the worker is terminated once they arrive. */
+/**
+ * Asks a worker for clustered scatter series; the worker is terminated once they arrive, or when
+ * it fails (the promise rejects then).
+ */
 export function requestScatter(
     worker: ScatterWorker,
     options: ClusteredScatterOptions,
 ): Promise<ScatterReply> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         worker.addEventListener("message", (event) => {
             worker.terminate();
             resolve(event.data as ScatterReply);
         });
+        const fail = (event: unknown) => {
+            worker.terminate();
+            reject(new Error("the scatter worker failed", { cause: event }));
+        };
+        worker.addEventListener("error", fail);
+        worker.addEventListener("messageerror", fail);
         worker.postMessage(options);
     });
 }

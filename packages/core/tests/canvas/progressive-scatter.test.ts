@@ -157,4 +157,35 @@ describe("the canvas' progressive scatter", () => {
         });
         expect(chunked.pixels().equals(direct.pixels())).toBe(true);
     });
+
+    it("shows the new view's pyramid frame at once on a change outside a gesture, then settles exact", () => {
+        const chunked = setup(60_000, { progressive: 20_000, tick: 10 });
+        // the exact frame, then the pyramid in idle time (a slice a frame or two)
+        for (let i = 0; i < 100; i++) chunked.page.frame();
+        expect(chunked.painter.get("paint-stats").pending).toBe(false);
+        const before = chunked.pixels();
+        const puts = chunked.canvas.named("putImageData").length;
+        // a viewport command (a reset, a key): not a gesture step
+        chunked.model.run("viewport.zoom", { axisId: "x", domain: [30, 70] });
+        const now = chunked.painter.get("paint-stats");
+        expect(now.pending).toBe(true);
+        expect(now.pyramidFrames).toBe(1);
+        expect(chunked.canvas.named("putImageData").length).toBe(puts + 1);
+        expect(chunked.pixels().equals(before)).toBe(false);
+        for (let i = 0; i < 20; i++) chunked.page.frame();
+        expect(chunked.painter.get("paint-stats").pending).toBe(false);
+        const direct = setup(60_000, { progressive: false });
+        direct.model.run("viewport.zoom", { axisId: "x", domain: [30, 70] });
+        expect(chunked.pixels().equals(direct.pixels())).toBe(true);
+    });
+
+    it("cancels the exact frame under way when the paint function takes over", () => {
+        const chunked = setup(60_000, { progressive: 20_000, tick: 10 });
+        expect(chunked.painter.get("paint-stats").pending).toBe(true);
+        chunked.painter.run("set-paint", { paint: () => {} });
+        const puts = chunked.canvas.named("putImageData").length;
+        for (let i = 0; i < 20; i++) chunked.page.frame();
+        // no chunk of the token-mode frame lands over the paint function's
+        expect(chunked.canvas.named("putImageData").length).toBe(puts);
+    });
 });
