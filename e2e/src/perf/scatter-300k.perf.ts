@@ -5,8 +5,9 @@
 // docs/reports/data/scatter-300k.json, never a gate (AGENTS.md rule 8).
 import { test } from "@playwright/test";
 import { BASELINE, PLAYGROUND } from "../ports.ts";
-import { chartOf, compare, plotOf } from "./compare.ts";
+import { chartOf, compare, plotOf, type Renderer } from "./compare.ts";
 import { hitTest, inPage, themeRepaint } from "./in-page.ts";
+import { compareLoads } from "./load.ts";
 import { writeReport } from "./report.ts";
 
 test("perf: scatter-300k, Fragiola canvas beside ECharts and uPlot", async ({
@@ -17,30 +18,31 @@ test("perf: scatter-300k, Fragiola canvas beside ECharts and uPlot", async ({
     const hit: Record<string, unknown> = {};
     const theme: Record<string, unknown> = {};
     const url = `${PLAYGROUND}/scatter-300k`;
+    const renderers: Renderer[] = [
+        { renderer: "fragiola-canvas", url, target: plotOf },
+        {
+            renderer: "fragiola-webgl",
+            url: `${url}?renderer=webgl`,
+            target: plotOf,
+        },
+        {
+            renderer: "fragiola-worker",
+            url: `${url}?renderer=worker`,
+            target: plotOf,
+        },
+        {
+            renderer: "echarts",
+            url: `${BASELINE}/echarts/scatter-300k`,
+            target: chartOf,
+        },
+        {
+            renderer: "uplot",
+            url: `${BASELINE}/uplot/scatter-300k`,
+            target: chartOf,
+        },
+    ];
     const runs = await compare(browser, page, {
-        renderers: [
-            { renderer: "fragiola-canvas", url, target: plotOf },
-            {
-                renderer: "fragiola-webgl",
-                url: `${url}?renderer=webgl`,
-                target: plotOf,
-            },
-            {
-                renderer: "fragiola-worker",
-                url: `${url}?renderer=worker`,
-                target: plotOf,
-            },
-            {
-                renderer: "echarts",
-                url: `${BASELINE}/echarts/scatter-300k`,
-                target: chartOf,
-            },
-            {
-                renderer: "uplot",
-                url: `${BASELINE}/uplot/scatter-300k`,
-                target: chartOf,
-            },
-        ],
+        renderers,
         extra: async (current, cpuThrottling) => {
             hit[`${cpuThrottling}x`] = await inPage(
                 current,
@@ -56,7 +58,9 @@ test("perf: scatter-300k, Fragiola canvas beside ECharts and uPlot", async ({
             );
         },
     });
-    writeReport("scatter-300k", browser, runs, {
+    const loads = await compareLoads(page, renderers);
+    await writeReport("scatter-300k", browser, runs, {
+        loads,
         hitTest: hit,
         themeRepaint: theme,
     });

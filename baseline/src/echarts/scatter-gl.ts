@@ -9,14 +9,32 @@ import { chartFrame } from "../kit/chart-frame.ts";
 import { clusters } from "../kit/clusters.ts";
 import { probe } from "../kit/probe.ts";
 
-export function scatterEchartsGl(root: HTMLElement, points: number): void {
+export async function scatterEchartsGl(
+    root: HTMLElement,
+    points: number,
+): Promise<void> {
     const container = chartFrame(
         root,
         `ECharts GL: scatter-${points / 1_000_000}m`,
     );
-    const data = clusters.create(points);
+    // 5 M and more: made in a worker, as the playground's (the app's cost, not the chart's)
+    const data =
+        points >= 5_000_000
+            ? await clusters.load(points)
+            : clusters.create(points);
     const chart = echarts.init(container, undefined, { renderer: "canvas" });
-    chart.on("finished", () => probe.firstRender());
+    probe.echarts(chart);
+    // the flat x, y pairs scatterGL reads, made by the page (`poc:prepare`)
+    performance.mark("poc:prepare:start");
+    const flats = data.map((cluster) => {
+        const flat = new Float32Array(cluster.x.length * 2);
+        for (let i = 0; i < cluster.x.length; i++) {
+            flat[2 * i] = cluster.x[i] as number;
+            flat[2 * i + 1] = cluster.y[i] as number;
+        }
+        return flat;
+    });
+    performance.measure("poc:prepare", "poc:prepare:start");
     chart.setOption({
         animation: false,
         grid: { left: 48, right: 16, top: 40, bottom: 28 },
@@ -25,22 +43,15 @@ export function scatterEchartsGl(root: HTMLElement, points: number): void {
         xAxis: { type: "value", scale: true },
         yAxis: { type: "value", scale: true },
         dataZoom: [{ type: "inside", xAxisIndex: 0, filterMode: "none" }],
-        series: data.map((cluster, index) => {
-            const flat = new Float32Array(cluster.x.length * 2);
-            for (let i = 0; i < cluster.x.length; i++) {
-                flat[2 * i] = cluster.x[i] as number;
-                flat[2 * i + 1] = cluster.y[i] as number;
-            }
-            return {
-                type: "scatterGL",
-                name: clusters.names[index],
-                dimensions: ["x", "y"],
-                data: flat,
-                large: true,
-                progressive: 1e6,
-                symbolSize: 2,
-                itemStyle: { color: clusters.colors[index], opacity: 1 },
-            };
-        }),
+        series: flats.map((flat, index) => ({
+            type: "scatterGL",
+            name: clusters.names[index],
+            dimensions: ["x", "y"],
+            data: flat,
+            large: true,
+            progressive: 1e6,
+            symbolSize: 2,
+            itemStyle: { color: clusters.colors[index], opacity: 1 },
+        })),
     });
 }

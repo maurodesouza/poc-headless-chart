@@ -33,6 +33,14 @@ export {
     clusteredScatter,
     type ScatterData,
 } from "./scatter/clustered-scatter.ts";
+export { type ScatterSeries, scatterSeries } from "./scatter/scatter-series.ts";
+export {
+    requestScatter,
+    type ScatterReply,
+    type ScatterScope,
+    type ScatterWorker,
+    serveScatter,
+} from "./scatter/serve-scatter.ts";
 export {
     type Clusters3dOptions,
     clusters3d,

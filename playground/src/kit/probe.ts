@@ -19,6 +19,12 @@ export interface ProbedPainter {
     get(key: "paint-stats"): {
         readonly paints: number;
         readonly paintMs: number;
+        /** points the last paint drew (WebGL, worker; the canvas' progressive paint) */
+        readonly points?: number;
+        /** the canvas' points written as pixels */
+        readonly rasterPoints?: number;
+        /** work left for a frame to come (a chunked upload, a progressive paint) */
+        readonly pending?: boolean;
     };
     run(action: "repaint" | "refresh-tokens"): unknown;
 }
@@ -34,6 +40,10 @@ declare global {
     interface Window {
         /** set by the scenario: ms since navigation start when the chart first painted */
         __pocFirstRender?: number;
+        /** the load marks (Epic E): the first frame with points, every point drawn, hover ready */
+        __pocFirstPoints?: number;
+        __pocFullyDrawn?: number;
+        __pocHitReady?: number;
         /** per-frame samples, appended while the harness records */
         __pocFrames?: FrameSample[];
         /** the measured chart's engine and painter */
@@ -50,6 +60,26 @@ export const probe = {
         requestAnimationFrame(() => {
             window.__pocFirstRender ??= performance.now();
         });
+    },
+    /**
+     * The load marks, read on every frame until all are set: the first frame whose paint drew
+     * points, the first with nothing left to draw, and the hit test ready (its deferred index).
+     */
+    load: (state: {
+        readonly points: number;
+        readonly pending: boolean;
+        readonly hitReady: boolean;
+    }): boolean => {
+        const now = performance.now();
+        if (state.points > 0) {
+            window.__pocFirstPoints ??= now;
+            if (!state.pending) window.__pocFullyDrawn ??= now;
+        }
+        if (state.hitReady) window.__pocHitReady ??= now;
+        return (
+            window.__pocFullyDrawn !== undefined &&
+            window.__pocHitReady !== undefined
+        );
     },
     /** hands the chart to the harness */
     expose: (chart: ExposedChart): void => {

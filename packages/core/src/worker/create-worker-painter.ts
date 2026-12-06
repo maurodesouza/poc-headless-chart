@@ -68,6 +68,8 @@ export interface WorkerPaintStats {
     readonly uploads: number;
     readonly uploadMs: number;
     readonly densityCells: number;
+    /** points the worker's last paint drew */
+    readonly points: number;
     readonly tokenReads: number;
     /** why the worker stopped painting (its script failed, or a paint threw); unset while it paints */
     readonly error?: string;
@@ -131,6 +133,7 @@ function mainThreadPainter(
                 uploads: 0,
                 uploadMs: 0,
                 densityCells: stats.densityCells,
+                points: stats.rasterPoints,
                 tokenReads: stats.tokenReads,
             } satisfies WorkerPaintStats;
         }) as WorkerPainter["get"],
@@ -187,6 +190,7 @@ export function createWorkerPainter(
         uploads: 0,
         uploadMs: 0,
         densityCells: 0,
+        points: 0,
         tokenReads: 0,
     };
 
@@ -254,6 +258,7 @@ export function createWorkerPainter(
             paintMs: message.paintMs,
             paints: stats.paints + 1,
             densityCells: message.densityCells,
+            points: message.points,
         };
         inFlight = false;
         const next = waiting;

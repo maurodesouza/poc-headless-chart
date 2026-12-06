@@ -27,6 +27,20 @@ export function FrameProbe(props: {
         });
     }, [engine, model, painter]);
 
+    // the load marks: on every frame until the chart is drawn and its hit test ready
+    useEffect(() => {
+        let frame = requestAnimationFrame(function tick() {
+            const stats = painter?.current?.get("paint-stats");
+            const done = probe.load({
+                points: stats?.points ?? stats?.rasterPoints ?? 0,
+                pending: stats?.pending ?? false,
+                hitReady: engine.is("hit-ready"),
+            });
+            if (!done) frame = requestAnimationFrame(tick);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [engine, painter]);
+
     useEffect(
         () =>
             model.use((context, next) => {

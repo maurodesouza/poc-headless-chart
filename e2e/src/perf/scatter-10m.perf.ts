@@ -6,8 +6,9 @@
 // report only: docs/reports/data/scatter-10m.json, never a gate (AGENTS.md rule 8).
 import { test } from "@playwright/test";
 import { BASELINE, PLAYGROUND } from "../ports.ts";
-import { chartOf, compare, plotOf } from "./compare.ts";
+import { chartOf, compare, plotOf, type Renderer } from "./compare.ts";
 import { hitTest, inPage } from "./in-page.ts";
+import { compareLoads } from "./load.ts";
 import { writeReport } from "./report.ts";
 
 test("perf: scatter-10m, Fragiola WebGL beside ECharts GL and ECharts", async ({
@@ -17,25 +18,26 @@ test("perf: scatter-10m, Fragiola WebGL beside ECharts GL and ECharts", async ({
     test.setTimeout(120 * 60_000);
     const hit: Record<string, unknown> = {};
     const url = `${PLAYGROUND}/scatter-10m`;
+    const renderers: Renderer[] = [
+        { renderer: "fragiola-webgl", url, target: plotOf },
+        {
+            renderer: "fragiola-canvas",
+            url: `${url}?renderer=canvas`,
+            target: plotOf,
+        },
+        {
+            renderer: "echarts-gl",
+            url: `${BASELINE}/echarts-gl/scatter-10m`,
+            target: chartOf,
+        },
+        {
+            renderer: "echarts",
+            url: `${BASELINE}/echarts/scatter-10m`,
+            target: chartOf,
+        },
+    ];
     const runs = await compare(browser, page, {
-        renderers: [
-            { renderer: "fragiola-webgl", url, target: plotOf },
-            {
-                renderer: "fragiola-canvas",
-                url: `${url}?renderer=canvas`,
-                target: plotOf,
-            },
-            {
-                renderer: "echarts-gl",
-                url: `${BASELINE}/echarts-gl/scatter-10m`,
-                target: chartOf,
-            },
-            {
-                renderer: "echarts",
-                url: `${BASELINE}/echarts/scatter-10m`,
-                target: chartOf,
-            },
-        ],
+        renderers,
         extra: async (current, cpuThrottling) => {
             hit[`${cpuThrottling}x`] = await inPage(
                 current,
@@ -45,5 +47,6 @@ test("perf: scatter-10m, Fragiola WebGL beside ECharts GL and ECharts", async ({
             );
         },
     });
-    writeReport("scatter-10m", browser, runs, { hitTest: hit });
+    const loads = await compareLoads(page, renderers);
+    await writeReport("scatter-10m", browser, runs, { hitTest: hit, loads });
 });

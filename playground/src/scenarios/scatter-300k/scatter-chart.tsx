@@ -16,7 +16,7 @@ import {
 import { ChartCanvas } from "@poc/chart-react/canvas";
 import { ChartWebgl } from "@poc/chart-react/webgl";
 import { ChartWorkerCanvas } from "@poc/chart-react/worker";
-import { useRef } from "react";
+import { use, useRef } from "react";
 import { announce } from "../../kit/announce/announce.ts";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
@@ -129,6 +129,9 @@ const legendItem = (series: SeriesDescriptor) => (
     </Chart.LegendItem>
 );
 
+/** From this volume the page makes its data in a worker. */
+const BIG_POINTS = 5_000_000;
+
 /** The page's worker of the worker painter. */
 const startWorker = () =>
     new Worker(new URL("../../kit/paint-worker.ts", import.meta.url), {
@@ -158,7 +161,12 @@ export function ScatterChart(props: {
 }) {
     const renderer =
         rendererOf(window.location.search) ?? props.renderer ?? "canvas";
-    const data = dataset.scatter(props.points);
+    // 5 M and more: made in a worker (the app's cost, not the chart's), as the baseline's; the
+    // chart mounts when the data is there (the scenario suspends until then)
+    const data =
+        props.points >= BIG_POINTS
+            ? use(dataset.loadScatter(props.points))
+            : dataset.scatter(props.points);
     const painter = useRef<ProbedPainter | null>(null);
     const keep = (value: ProbedPainter | null) => {
         painter.current = value;
