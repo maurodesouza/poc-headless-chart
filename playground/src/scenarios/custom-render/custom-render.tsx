@@ -16,6 +16,7 @@ import {
 } from "@poc/chart-react";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
+import { FrameProbe } from "../../kit/frame-probe.tsx";
 
 const NAMES: Record<string, string> = {
     "walk-1": "Measured",
@@ -184,6 +185,7 @@ export default function CustomRender() {
                     {tooltipContent}
                 </Chart.Tooltip>
             </div>
+            <FrameProbe />
         </Chart.Root>
     );
 }

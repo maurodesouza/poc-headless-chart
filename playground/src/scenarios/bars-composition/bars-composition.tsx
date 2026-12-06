@@ -14,6 +14,7 @@ import {
 import { useState } from "react";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
+import { FrameProbe } from "../../kit/frame-probe.tsx";
 
 const NAMES: Record<string, string> = {
     "product-1": "Core",
@@ -142,6 +143,7 @@ function BarChart(props: { mode: "grouped" | "stacked" }) {
                 <Chart.Legend className="absolute start-11 top-2 flex gap-1">
                     {legendItem}
                 </Chart.Legend>
+                {props.mode === "grouped" ? <FrameProbe /> : null}
             </Chart.Root>
         </figure>
     );

@@ -14,6 +14,7 @@ import { announce } from "../../kit/announce/announce.ts";
 import { DataTablePanel } from "../../kit/data-table-panel.tsx";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
+import { FrameProbe } from "../../kit/frame-probe.tsx";
 import { KeymapHelp } from "../../kit/keymap-help.tsx";
 
 const NAMES: Record<string, string> = { "day-1": "Lisbon", "day-2": "Porto" };
@@ -155,6 +156,7 @@ export default function A11yLine() {
                     x={format.day}
                     y={format.number}
                 />
+                <FrameProbe />
             </Chart.Root>
         </div>
     );

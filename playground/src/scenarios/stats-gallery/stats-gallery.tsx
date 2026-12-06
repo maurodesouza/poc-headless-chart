@@ -184,6 +184,7 @@ export default function StatsGallery() {
     return (
         <div className="grid gap-4 xl:grid-cols-3">
             <FamilyChart
+                probe
                 id="histogram"
                 title="Histogram"
                 summary="Response times of 1 500 requests, binned on round thresholds."
