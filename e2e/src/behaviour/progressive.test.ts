@@ -1,7 +1,8 @@
-// Big scatter on the canvas (Epic E, #28), on `scatter-1m` with the progressive path from 100 000
-// points (`?progressive=`), so CI reaches it without 10 M points: the exact frame is painted a
-// chunk at a time, gesture steps are drawn from the density pyramid, and when the gesture rests
-// the canvas settles on the very pixels a direct paint of the same view gives.
+// Big scatter on the canvas (Epic E, #28; Epic F, #32), on `scatter-1m` with the progressive path
+// from 100 000 points (`?progressive=`), so CI reaches it without 10 M points: the exact frame is
+// painted a chunk at a time, gesture steps are drawn from the points in view (all of them or a
+// sample), and when the gesture rests the canvas settles on the very pixels a direct paint of the
+// same view gives.
 import { expect, type Page, test } from "@playwright/test";
 import "../perf/page-globals.ts";
 import { PLAYGROUND } from "../ports.ts";
@@ -13,7 +14,11 @@ const stats = (page: Page) =>
             paints: painted?.paints ?? 0,
             pending: painted?.pending ?? false,
             previewing: painted?.previewing ?? false,
+            blending: painted?.blending ?? false,
             pyramidFrames: painted?.pyramidFrames ?? 0,
+            pointSteps:
+                (painted?.exactSteps ?? 0) + (painted?.sampledSteps ?? 0),
+            stepsReady: painted?.stepsReady ?? false,
         };
     });
 
@@ -53,12 +58,12 @@ async function open(page: Page, progressive: string) {
 }
 
 test.describe("scatter-1m: the canvas' progressive path", () => {
-    test("draws gesture steps from the pyramid and settles on the direct paint's pixels", async ({
+    test("draws gesture steps from the points and settles on the direct paint's pixels", async ({
         page,
         context,
     }) => {
         await open(page, "100000");
-        // the pyramid is built in idle time after the first frames
+        // the scatter index and its sample order are built in idle time after the first frames
         await page.waitForTimeout(1000);
         const plot = page
             .getByTestId("chart")
@@ -66,19 +71,20 @@ test.describe("scatter-1m: the canvas' progressive path", () => {
         const box = await plot.boundingBox();
         if (!box) throw new Error("no plot box");
         await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2);
-        // the first steps transform the last picture; once it drifts too far, pyramid frames
+        // every step from the points in view, never the last picture scaled
         for (let step = 0; step < 24; step++) {
             await page.mouse.wheel(0, -120);
             await page.waitForTimeout(30);
         }
         await expect
-            .poll(async () => (await stats(page)).pyramidFrames)
+            .poll(async () => (await stats(page)).pointSteps)
             .toBeGreaterThan(0);
-        // the gesture rests: the exact frame, complete
+        expect((await stats(page)).stepsReady).toBe(true);
+        // the gesture rests: the exact frame, complete and blended in
         await expect
             .poll(async () => {
                 const now = await stats(page);
-                return !now.previewing && !now.pending;
+                return !now.previewing && !now.pending && !now.blending;
             })
             .toBe(true);
         const viewport = await page.evaluate(

@@ -25,6 +25,11 @@ export interface CanvasHost {
      * `class`, `style`) or `prefers-color-scheme`.
      */
     observeTheme(callback: () => void): () => void;
+    /**
+     * whether the page asks for reduced motion (`prefers-reduced-motion: reduce`): the exact frame
+     * then replaces a gesture's sampled step at once instead of blending in (optional: blends)
+     */
+    reducedMotion?(): boolean;
     /** the element's computed style (read on a theme change only, never per frame) */
     readStyle(element: Element): TokenSource;
     /**
@@ -95,6 +100,9 @@ export function canvasHostOf(element: Element): CanvasHost {
                 scheme?.removeEventListener("change", callback);
             };
         },
+        reducedMotion: () =>
+            view.matchMedia?.("(prefers-reduced-motion: reduce)").matches ??
+            false,
         readStyle: (target) => view.getComputedStyle(target),
         createCanvas: (width, height) => {
             const surface = element.ownerDocument.createElement("canvas");
