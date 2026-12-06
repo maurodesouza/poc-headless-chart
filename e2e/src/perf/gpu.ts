@@ -73,3 +73,34 @@ export async function probeGpu(browser: Browser): Promise<GpuInfo> {
         await page.close();
     }
 }
+
+/** The renderers that draw with WebGL: on a software rasterizer their frames measure the CPU. */
+export const WEBGL_RENDERERS: readonly string[] = [
+    "fragiola-webgl",
+    "echarts-gl",
+];
+
+/**
+ * The renderers to run at 5 M and 10 M points (decision 68): on a software rasterizer the WebGL
+ * ones on both sides are left out (a gesture there runs for minutes and says nothing about a
+ * GPU), unless `PERF_SOFTWARE_WEBGL=1`; on a GPU (`pnpm perf:gpu`) every one runs.
+ */
+export async function withoutSoftwareWebgl<
+    T extends { readonly renderer: string },
+>(
+    browser: Browser,
+    renderers: readonly T[],
+): Promise<{ renderers: readonly T[]; skipped: readonly string[] }> {
+    const info = await probeGpu(browser);
+    if (info.gpu || process.env.PERF_SOFTWARE_WEBGL) {
+        return { renderers, skipped: [] };
+    }
+    return {
+        renderers: renderers.filter(
+            (entry) => !WEBGL_RENDERERS.includes(entry.renderer),
+        ),
+        skipped: renderers
+            .map((entry) => entry.renderer)
+            .filter((name) => WEBGL_RENDERERS.includes(name)),
+    };
+}
