@@ -59,8 +59,32 @@ const SUBJECTS: readonly Subject[] = [
     },
     {
         name: "@poc/chart/webgl",
-        what: "the WebGL entry alone (opt-in)",
+        what: "the WebGL entry alone (opt-in): the 2D painter and the 3D scene (camera, layout, painter)",
         source: `import * as webgl from ${core("core/src/webgl.ts")}; globalThis.keep = webgl;`,
+        dir: baseline,
+    },
+    {
+        name: "@poc/chart/polar",
+        what: "the polar entry alone (opt-in): coordinates, arcs, the polar layout",
+        source: `import * as polar from ${core("core/src/polar.ts")}; globalThis.keep = polar;`,
+        dir: baseline,
+    },
+    {
+        name: "@poc/chart/stats",
+        what: "the statistics entry alone (opt-in): binning, quartiles, density, OHLC, the stats layout",
+        source: `import * as stats from ${core("core/src/stats.ts")}; globalThis.keep = stats;`,
+        dir: baseline,
+    },
+    {
+        name: "@poc/chart/layout",
+        what: "the layout entry alone (opt-in): treemap, partition, sankey, force graph",
+        source: `import * as layout from ${core("core/src/layout.ts")}; globalThis.keep = layout;`,
+        dir: baseline,
+    },
+    {
+        name: "@poc/chart/geo",
+        what: "the geo entry alone (opt-in): projections, GeoJSON paths, the point-in-polygon index, the geo layout, the camera",
+        source: `import * as geo from ${core("core/src/geo.ts")}; globalThis.keep = geo;`,
         dir: baseline,
     },
     {
@@ -97,6 +121,36 @@ const SUBJECTS: readonly Subject[] = [
         name: "@poc/chart-react + worker",
         what: "the React adapter and its worker entry (page side)",
         source: `import * as chart from ${core("react/src/index.ts")}; import * as worker from ${core("react/src/worker.ts")}; globalThis.keep = { chart, worker };`,
+        dir: join(root, "packages", "react"),
+    },
+    {
+        name: "@poc/chart-react + polar",
+        what: "the React adapter and its polar entry",
+        source: `import * as chart from ${core("react/src/index.ts")}; import * as polar from ${core("react/src/polar.ts")}; globalThis.keep = { chart, polar };`,
+        dir: join(root, "packages", "react"),
+    },
+    {
+        name: "@poc/chart-react + stats",
+        what: "the React adapter and its stats entry",
+        source: `import * as chart from ${core("react/src/index.ts")}; import * as stats from ${core("react/src/stats.ts")}; globalThis.keep = { chart, stats };`,
+        dir: join(root, "packages", "react"),
+    },
+    {
+        name: "@poc/chart-react + layout",
+        what: "the React adapter and its layout entry",
+        source: `import * as chart from ${core("react/src/index.ts")}; import * as layout from ${core("react/src/layout.ts")}; globalThis.keep = { chart, layout };`,
+        dir: join(root, "packages", "react"),
+    },
+    {
+        name: "@poc/chart-react + geo",
+        what: "the React adapter and its geo entry",
+        source: `import * as chart from ${core("react/src/index.ts")}; import * as geo from ${core("react/src/geo.ts")}; globalThis.keep = { chart, geo };`,
+        dir: join(root, "packages", "react"),
+    },
+    {
+        name: "@poc/chart-react, every family",
+        what: "the React adapter with every entry: canvas, WebGL (3D included), polar, stats, layout, geo",
+        source: `import * as chart from ${core("react/src/index.ts")}; import * as canvas from ${core("react/src/canvas.ts")}; import * as webgl from ${core("react/src/webgl.ts")}; import * as polar from ${core("react/src/polar.ts")}; import * as stats from ${core("react/src/stats.ts")}; import * as layout from ${core("react/src/layout.ts")}; import * as geo from ${core("react/src/geo.ts")}; globalThis.keep = { chart, canvas, webgl, polar, stats, layout, geo };`,
         dir: join(root, "packages", "react"),
     },
     {
