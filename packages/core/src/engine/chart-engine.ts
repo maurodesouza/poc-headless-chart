@@ -30,6 +30,7 @@ import type {
     LayoutInput,
     LayoutPress,
 } from "../marks/chart-layout.ts";
+import { isBufferView } from "../marks/create-buffer-view.ts";
 import type { Mark } from "../marks/mark.ts";
 import type { PointRef } from "../model/chart-types.ts";
 import type { ChartModel } from "../model/create-chart-model.ts";
@@ -243,13 +244,24 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     });
     // ---- the hit test's deferred indexes (Epic E): built in idle time after the first frame ----
     let stopWarming: (() => void) | undefined;
+    /** a layout on the render pipeline: its one index over the buffers (Epic G) */
+    const bufferIndexOf = () => {
+        const layout = view().layout;
+        return layout && isBufferView(layout) ? layout.index : undefined;
+    };
     const hitReady = (): boolean =>
-        chartLayout !== undefined || pendingIndexes(view(), data).length === 0;
+        chartLayout !== undefined
+            ? (bufferIndexOf()?.built ?? true)
+            : pendingIndexes(view(), data).length === 0;
     /** Builds the visible series' deferred indexes in the page's idle time, then says so. */
     const warmIndexes = () => {
         if (stopWarming || !host || users === 0 || hitReady()) return;
         stopWarming = runWhenIdle(host, (stop) => {
-            for (const index of pendingIndexes(view(), data)) {
+            // a buffer layout's index is built in one go (a query builds it too, when asked first)
+            bufferIndexOf()?.build();
+            for (const index of chartLayout
+                ? []
+                : pendingIndexes(view(), data)) {
                 if (!index.prepare(stop)) return false;
             }
             stopWarming = undefined;

@@ -1,0 +1,2681 @@
+{
+    "scenario": "line-1m",
+    "date": "2026-12-06T20:26:52.083Z",
+    "machine": {
+        "cpu": "Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz",
+        "cores": 16,
+        "memoryGb": 30,
+        "os": "linux 7.0.0-44-generic",
+        "node": "v26.13.0",
+        "browser": "chromium 159.0.8154.6"
+    },
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "gpu": false,
+    "repeats": 3,
+    "runs": [
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 413.4,
+            "presented": {
+                "windowMs": 5204.24,
+                "presented": 282,
+                "fps": 54.19,
+                "frameMs": {
+                    "p50": 16.87,
+                    "p95": 26.16,
+                    "p99": 28.35,
+                    "max": 38.7
+                },
+                "droppedFrames": 21,
+                "missedVsyncs": 18,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 4.04,
+                        "p95": 5.77,
+                        "p99": 7.91,
+                        "max": 9.11
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0.54,
+                        "p99": 1.2,
+                        "max": 2.35
+                    },
+                    "styleLayout": {
+                        "p50": 0.69,
+                        "p95": 2.34,
+                        "p99": 2.86,
+                        "max": 3.08
+                    },
+                    "paint": {
+                        "p50": 0.47,
+                        "p95": 0.53,
+                        "p99": 0.57,
+                        "max": 0.65
+                    },
+                    "otherMain": {
+                        "p50": 0.24,
+                        "p95": 0.35,
+                        "p99": 0.66,
+                        "max": 5.83
+                    },
+                    "raster": {
+                        "p50": 14.14,
+                        "p95": 19.68,
+                        "p99": 21.4,
+                        "max": 21.91
+                    },
+                    "gpu": {
+                        "p50": 5.54,
+                        "p95": 6.18,
+                        "p99": 6.56,
+                        "max": 6.77
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 1184.02,
+                    "gc": 31.49,
+                    "styleLayout": 258.22,
+                    "paint": 133.19,
+                    "otherMain": 90.59,
+                    "raster": 4186.82,
+                    "gpu": 1572.11
+                },
+                "worstFrames": [
+                    {
+                        "ms": 38.7,
+                        "script": 9.11,
+                        "gc": 0.29,
+                        "styleLayout": 0.56,
+                        "paint": 0.38,
+                        "otherMain": 0.44,
+                        "raster": 17.6,
+                        "gpu": 5.43
+                    },
+                    {
+                        "ms": 28.48,
+                        "script": 6.38,
+                        "gc": 0.33,
+                        "styleLayout": 0.3,
+                        "paint": 0.49,
+                        "otherMain": 0.27,
+                        "raster": 16.39,
+                        "gpu": 5.62
+                    },
+                    {
+                        "ms": 28.35,
+                        "script": 6,
+                        "gc": 0.3,
+                        "styleLayout": 1.46,
+                        "paint": 0.51,
+                        "otherMain": 0.24,
+                        "raster": 16.13,
+                        "gpu": 5.79
+                    },
+                    {
+                        "ms": 27.95,
+                        "script": 5.56,
+                        "gc": 0,
+                        "styleLayout": 0.31,
+                        "paint": 0.51,
+                        "otherMain": 0.24,
+                        "raster": 18.89,
+                        "gpu": 5.67
+                    },
+                    {
+                        "ms": 27.88,
+                        "script": 4.68,
+                        "gc": 0,
+                        "styleLayout": 0.31,
+                        "paint": 0.5,
+                        "otherMain": 0.28,
+                        "raster": 21.04,
+                        "gpu": 5.52
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 6.87,
+            "domNodes": 225,
+            "svgNodes": 71,
+            "chartFrames": {
+                "count": 282,
+                "coreMs": {
+                    "p50": 2.9,
+                    "p95": 4.4,
+                    "p99": 6.2,
+                    "max": 8
+                },
+                "totalMs": {
+                    "p50": 3.8,
+                    "p95": 5.6,
+                    "p99": 7.5,
+                    "max": 9.2
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 339.3,
+            "presented": {
+                "windowMs": 5181.09,
+                "presented": 292,
+                "fps": 56.36,
+                "frameMs": {
+                    "p50": 16.75,
+                    "p95": 19.2,
+                    "p99": 27.11,
+                    "max": 40.94
+                },
+                "droppedFrames": 10,
+                "missedVsyncs": 11,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 3.85,
+                        "p95": 5.47,
+                        "p99": 7.28,
+                        "max": 8.33
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0,
+                        "p99": 1.09,
+                        "max": 2.15
+                    },
+                    "styleLayout": {
+                        "p50": 0.67,
+                        "p95": 1.41,
+                        "p99": 2.63,
+                        "max": 2.76
+                    },
+                    "paint": {
+                        "p50": 0.46,
+                        "p95": 0.55,
+                        "p99": 0.63,
+                        "max": 0.65
+                    },
+                    "otherMain": {
+                        "p50": 0.22,
+                        "p95": 0.29,
+                        "p99": 0.86,
+                        "max": 5.38
+                    },
+                    "raster": {
+                        "p50": 13.39,
+                        "p95": 16.58,
+                        "p99": 18.76,
+                        "max": 20.87
+                    },
+                    "gpu": {
+                        "p50": 5.46,
+                        "p95": 5.64,
+                        "p99": 5.97,
+                        "max": 10.79
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 1163.24,
+                    "gc": 22.15,
+                    "styleLayout": 247.99,
+                    "paint": 137.48,
+                    "otherMain": 79.41,
+                    "raster": 3989.64,
+                    "gpu": 1604.92
+                },
+                "worstFrames": [
+                    {
+                        "ms": 40.94,
+                        "script": 8.33,
+                        "gc": 0,
+                        "styleLayout": 0.52,
+                        "paint": 0.39,
+                        "otherMain": 0.42,
+                        "raster": 20.87,
+                        "gpu": 5.34
+                    },
+                    {
+                        "ms": 27.45,
+                        "script": 5.77,
+                        "gc": 0,
+                        "styleLayout": 0.25,
+                        "paint": 0.5,
+                        "otherMain": 0.23,
+                        "raster": 16.14,
+                        "gpu": 5.97
+                    },
+                    {
+                        "ms": 27.11,
+                        "script": 5.14,
+                        "gc": 0,
+                        "styleLayout": 0.25,
+                        "paint": 0.52,
+                        "otherMain": 0.22,
+                        "raster": 16.12,
+                        "gpu": 5.59
+                    },
+                    {
+                        "ms": 27.04,
+                        "script": 4.78,
+                        "gc": 0,
+                        "styleLayout": 1.35,
+                        "paint": 0.48,
+                        "otherMain": 0.22,
+                        "raster": 16.09,
+                        "gpu": 5.59
+                    },
+                    {
+                        "ms": 26.94,
+                        "script": 5.19,
+                        "gc": 0,
+                        "styleLayout": 0.24,
+                        "paint": 0.48,
+                        "otherMain": 0.21,
+                        "raster": 16.15,
+                        "gpu": 5.55
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 7.71,
+            "domNodes": 225,
+            "svgNodes": 71,
+            "chartFrames": {
+                "count": 292,
+                "coreMs": {
+                    "p50": 2.8,
+                    "p95": 4.2,
+                    "p99": 5.8,
+                    "max": 6.4
+                },
+                "totalMs": {
+                    "p50": 3.6,
+                    "p95": 5.2,
+                    "p99": 6.8,
+                    "max": 7.4
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 365.9,
+            "presented": {
+                "windowMs": 5184.11,
+                "presented": 286,
+                "fps": 55.17,
+                "frameMs": {
+                    "p50": 16.75,
+                    "p95": 25.8,
+                    "p99": 28.69,
+                    "max": 43.39
+                },
+                "droppedFrames": 15,
+                "missedVsyncs": 16,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 3.89,
+                        "p95": 5.51,
+                        "p99": 7.75,
+                        "max": 8.82
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0,
+                        "p99": 1.2,
+                        "max": 2.25
+                    },
+                    "styleLayout": {
+                        "p50": 0.66,
+                        "p95": 1.77,
+                        "p99": 2.63,
+                        "max": 2.68
+                    },
+                    "paint": {
+                        "p50": 0.47,
+                        "p95": 0.54,
+                        "p99": 0.63,
+                        "max": 0.65
+                    },
+                    "otherMain": {
+                        "p50": 0.23,
+                        "p95": 0.31,
+                        "p99": 0.7,
+                        "max": 6.16
+                    },
+                    "raster": {
+                        "p50": 13.34,
+                        "p95": 19.86,
+                        "p99": 22.11,
+                        "max": 23.9
+                    },
+                    "gpu": {
+                        "p50": 5.57,
+                        "p95": 5.94,
+                        "p99": 8.43,
+                        "max": 8.75
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 1139.09,
+                    "gc": 13.56,
+                    "styleLayout": 246.02,
+                    "paint": 135.16,
+                    "otherMain": 78.89,
+                    "raster": 4019.18,
+                    "gpu": 1610.15
+                },
+                "worstFrames": [
+                    {
+                        "ms": 43.39,
+                        "script": 8.82,
+                        "gc": 0,
+                        "styleLayout": 1.81,
+                        "paint": 0.41,
+                        "otherMain": 1.02,
+                        "raster": 23.9,
+                        "gpu": 5.52
+                    },
+                    {
+                        "ms": 31.77,
+                        "script": 7.75,
+                        "gc": 0,
+                        "styleLayout": 0.26,
+                        "paint": 0.5,
+                        "otherMain": 0.25,
+                        "raster": 23.1,
+                        "gpu": 6.38
+                    },
+                    {
+                        "ms": 28.69,
+                        "script": 5.79,
+                        "gc": 0,
+                        "styleLayout": 0.25,
+                        "paint": 0.52,
+                        "otherMain": 0.24,
+                        "raster": 20.65,
+                        "gpu": 5.92
+                    },
+                    {
+                        "ms": 28.48,
+                        "script": 5.16,
+                        "gc": 0,
+                        "styleLayout": 0.26,
+                        "paint": 0.57,
+                        "otherMain": 0.24,
+                        "raster": 20.03,
+                        "gpu": 5.69
+                    },
+                    {
+                        "ms": 28.17,
+                        "script": 4.55,
+                        "gc": 0,
+                        "styleLayout": 0.21,
+                        "paint": 0.5,
+                        "otherMain": 0.23,
+                        "raster": 19.74,
+                        "gpu": 5.66
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.8,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 7.37,
+            "domNodes": 225,
+            "svgNodes": 71,
+            "chartFrames": {
+                "count": 285,
+                "coreMs": {
+                    "p50": 2.7,
+                    "p95": 4.2,
+                    "p99": 6.1,
+                    "max": 6.5
+                },
+                "totalMs": {
+                    "p50": 3.7,
+                    "p95": 5.3,
+                    "p99": 7.3,
+                    "max": 8
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 340.2,
+            "presented": {
+                "windowMs": 5150.73,
+                "presented": 291,
+                "fps": 56.5,
+                "frameMs": {
+                    "p50": 16.67,
+                    "p95": 20.14,
+                    "p99": 28.92,
+                    "max": 30.04
+                },
+                "droppedFrames": 7,
+                "missedVsyncs": 10,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 4.1,
+                        "p95": 5.6,
+                        "p99": 6.09,
+                        "max": 6.61
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0.69,
+                        "p99": 1.1,
+                        "max": 4.64
+                    },
+                    "styleLayout": {
+                        "p50": 0.26,
+                        "p95": 0.41,
+                        "p99": 0.7,
+                        "max": 1.65
+                    },
+                    "paint": {
+                        "p50": 0.56,
+                        "p95": 0.68,
+                        "p99": 0.8,
+                        "max": 0.85
+                    },
+                    "otherMain": {
+                        "p50": 0.22,
+                        "p95": 0.3,
+                        "p99": 0.37,
+                        "max": 8.66
+                    },
+                    "raster": {
+                        "p50": 13.61,
+                        "p95": 17.8,
+                        "p99": 18.7,
+                        "max": 20.66
+                    },
+                    "gpu": {
+                        "p50": 5.57,
+                        "p95": 7.31,
+                        "p99": 7.41,
+                        "max": 7.59
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 1256.75,
+                    "gc": 24.87,
+                    "styleLayout": 87.78,
+                    "paint": 166.97,
+                    "otherMain": 84.84,
+                    "raster": 4165.19,
+                    "gpu": 1667.61
+                },
+                "worstFrames": [
+                    {
+                        "ms": 30.04,
+                        "script": 4.76,
+                        "gc": 0,
+                        "styleLayout": 0.28,
+                        "paint": 0.51,
+                        "otherMain": 0.33,
+                        "raster": 15.47,
+                        "gpu": 5.64
+                    },
+                    {
+                        "ms": 29.98,
+                        "script": 5.92,
+                        "gc": 0,
+                        "styleLayout": 0.43,
+                        "paint": 0.62,
+                        "otherMain": 0.27,
+                        "raster": 20.66,
+                        "gpu": 6.92
+                    },
+                    {
+                        "ms": 28.92,
+                        "script": 3.91,
+                        "gc": 0,
+                        "styleLayout": 0.24,
+                        "paint": 0.57,
+                        "otherMain": 0.3,
+                        "raster": 15.83,
+                        "gpu": 5.65
+                    },
+                    {
+                        "ms": 27.36,
+                        "script": 5.19,
+                        "gc": 0,
+                        "styleLayout": 0.32,
+                        "paint": 0.55,
+                        "otherMain": 0.26,
+                        "raster": 17.98,
+                        "gpu": 7.41
+                    },
+                    {
+                        "ms": 26.96,
+                        "script": 3.93,
+                        "gc": 0,
+                        "styleLayout": 0.26,
+                        "paint": 0.5,
+                        "otherMain": 0.33,
+                        "raster": 15.75,
+                        "gpu": 5.91
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 10.15,
+            "domNodes": 310,
+            "svgNodes": 152,
+            "chartFrames": {
+                "count": 291,
+                "coreMs": {
+                    "p50": 2.8,
+                    "p95": 3.8,
+                    "p99": 4.1,
+                    "max": 4.6
+                },
+                "totalMs": {
+                    "p50": 3.9,
+                    "p95": 5.2,
+                    "p99": 5.8,
+                    "max": 6.3
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 340.6,
+            "presented": {
+                "windowMs": 5152.82,
+                "presented": 299,
+                "fps": 58.03,
+                "frameMs": {
+                    "p50": 16.73,
+                    "p95": 19.53,
+                    "p99": 20.45,
+                    "max": 27.38
+                },
+                "droppedFrames": 1,
+                "missedVsyncs": 2,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 4.36,
+                        "p95": 6.8,
+                        "p99": 7.34,
+                        "max": 7.45
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0.91,
+                        "p99": 1.28,
+                        "max": 3.48
+                    },
+                    "styleLayout": {
+                        "p50": 0.32,
+                        "p95": 0.54,
+                        "p99": 0.97,
+                        "max": 1.28
+                    },
+                    "paint": {
+                        "p50": 0.66,
+                        "p95": 0.95,
+                        "p99": 1.15,
+                        "max": 1.36
+                    },
+                    "otherMain": {
+                        "p50": 0.3,
+                        "p95": 0.4,
+                        "p99": 0.52,
+                        "max": 5.84
+                    },
+                    "raster": {
+                        "p50": 15.93,
+                        "p95": 19.32,
+                        "p99": 20.12,
+                        "max": 20.78
+                    },
+                    "gpu": {
+                        "p50": 6.02,
+                        "p95": 8.82,
+                        "p99": 9.43,
+                        "max": 11.23
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 1433.96,
+                    "gc": 22.87,
+                    "styleLayout": 103,
+                    "paint": 212.75,
+                    "otherMain": 109.33,
+                    "raster": 4811.64,
+                    "gpu": 1923.73
+                },
+                "worstFrames": [
+                    {
+                        "ms": 27.38,
+                        "script": 4.82,
+                        "gc": 0,
+                        "styleLayout": 0.36,
+                        "paint": 0.48,
+                        "otherMain": 0.25,
+                        "raster": 16.13,
+                        "gpu": 5.7
+                    },
+                    {
+                        "ms": 27.15,
+                        "script": 4.02,
+                        "gc": 0,
+                        "styleLayout": 0.25,
+                        "paint": 0.5,
+                        "otherMain": 0.35,
+                        "raster": 13.19,
+                        "gpu": 5.68
+                    },
+                    {
+                        "ms": 20.45,
+                        "script": 6.74,
+                        "gc": 0,
+                        "styleLayout": 0.37,
+                        "paint": 0.87,
+                        "otherMain": 0.36,
+                        "raster": 17.77,
+                        "gpu": 6.29
+                    },
+                    {
+                        "ms": 20.41,
+                        "script": 5.87,
+                        "gc": 3.48,
+                        "styleLayout": 0.36,
+                        "paint": 0.8,
+                        "otherMain": 5.84,
+                        "raster": 20.78,
+                        "gpu": 5.88
+                    },
+                    {
+                        "ms": 20.34,
+                        "script": 6.49,
+                        "gc": 0,
+                        "styleLayout": 0.39,
+                        "paint": 0.87,
+                        "otherMain": 0.3,
+                        "raster": 17.4,
+                        "gpu": 8.56
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 11.03,
+            "domNodes": 310,
+            "svgNodes": 152,
+            "chartFrames": {
+                "count": 299,
+                "coreMs": {
+                    "p50": 2.9,
+                    "p95": 4.6,
+                    "p99": 4.9,
+                    "max": 5.2
+                },
+                "totalMs": {
+                    "p50": 4.1,
+                    "p95": 6.4,
+                    "p99": 6.8,
+                    "max": 6.9
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "drag-pan",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 333.9,
+            "presented": {
+                "windowMs": 5154.53,
+                "presented": 300,
+                "fps": 58.2,
+                "frameMs": {
+                    "p50": 16.66,
+                    "p95": 18.22,
+                    "p99": 20.97,
+                    "max": 25.45
+                },
+                "droppedFrames": 1,
+                "missedVsyncs": 1,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 4.12,
+                        "p95": 5.31,
+                        "p99": 6.67,
+                        "max": 7.57
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 1,
+                        "p99": 1.4,
+                        "max": 3.06
+                    },
+                    "styleLayout": {
+                        "p50": 0.26,
+                        "p95": 0.38,
+                        "p99": 0.78,
+                        "max": 1.51
+                    },
+                    "paint": {
+                        "p50": 0.6,
+                        "p95": 0.78,
+                        "p99": 0.85,
+                        "max": 0.92
+                    },
+                    "otherMain": {
+                        "p50": 0.25,
+                        "p95": 0.33,
+                        "p99": 0.45,
+                        "max": 5.94
+                    },
+                    "raster": {
+                        "p50": 14.27,
+                        "p95": 17.49,
+                        "p99": 18.7,
+                        "max": 18.88
+                    },
+                    "gpu": {
+                        "p50": 5.94,
+                        "p95": 7.5,
+                        "p99": 8.7,
+                        "max": 9.45
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 1293.14,
+                    "gc": 22.93,
+                    "styleLayout": 91.17,
+                    "paint": 182.74,
+                    "otherMain": 97.18,
+                    "raster": 4489.02,
+                    "gpu": 1828.09
+                },
+                "worstFrames": [
+                    {
+                        "ms": 25.45,
+                        "script": 4.49,
+                        "gc": 0,
+                        "styleLayout": 0.25,
+                        "paint": 0.44,
+                        "otherMain": 0.27,
+                        "raster": 16.39,
+                        "gpu": 5.74
+                    },
+                    {
+                        "ms": 21.6,
+                        "script": 7.57,
+                        "gc": 0,
+                        "styleLayout": 0.38,
+                        "paint": 0.9,
+                        "otherMain": 0.39,
+                        "raster": 17.49,
+                        "gpu": 6.78
+                    },
+                    {
+                        "ms": 20.97,
+                        "script": 5.29,
+                        "gc": 0,
+                        "styleLayout": 0.36,
+                        "paint": 0.63,
+                        "otherMain": 0.45,
+                        "raster": 17.34,
+                        "gpu": 8.7
+                    },
+                    {
+                        "ms": 20.46,
+                        "script": 6.38,
+                        "gc": 1.09,
+                        "styleLayout": 0.36,
+                        "paint": 0.81,
+                        "otherMain": 0.38,
+                        "raster": 16.38,
+                        "gpu": 8.82
+                    },
+                    {
+                        "ms": 20.41,
+                        "script": 5.97,
+                        "gc": 0,
+                        "styleLayout": 0.38,
+                        "paint": 0.84,
+                        "otherMain": 0.3,
+                        "raster": 15.66,
+                        "gpu": 5.92
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 12.05,
+            "domNodes": 310,
+            "svgNodes": 152,
+            "chartFrames": {
+                "count": 300,
+                "coreMs": {
+                    "p50": 2.7,
+                    "p95": 3.7,
+                    "p99": 4.7,
+                    "max": 5
+                },
+                "totalMs": {
+                    "p50": 3.9,
+                    "p95": 5.1,
+                    "p99": 6.3,
+                    "max": 7
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 335.9,
+            "presented": {
+                "windowMs": 5148.11,
+                "presented": 280,
+                "fps": 54.39,
+                "frameMs": {
+                    "p50": 16.67,
+                    "p95": 20.3,
+                    "p99": 36.63,
+                    "max": 139.88
+                },
+                "droppedFrames": 6,
+                "missedVsyncs": 14,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 0.47,
+                        "p95": 0.68,
+                        "p99": 3.58,
+                        "max": 5.66
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0,
+                        "p99": 0,
+                        "max": 0
+                    },
+                    "styleLayout": {
+                        "p50": 0.37,
+                        "p95": 0.59,
+                        "p99": 3.74,
+                        "max": 3.94
+                    },
+                    "paint": {
+                        "p50": 0.48,
+                        "p95": 0.8,
+                        "p99": 3.14,
+                        "max": 4.99
+                    },
+                    "otherMain": {
+                        "p50": 0.23,
+                        "p95": 0.36,
+                        "p99": 1.74,
+                        "max": 1.89
+                    },
+                    "raster": {
+                        "p50": 5.55,
+                        "p95": 10.12,
+                        "p99": 42.39,
+                        "max": 92.49
+                    },
+                    "gpu": {
+                        "p50": 5.41,
+                        "p95": 8.1,
+                        "p99": 22.72,
+                        "max": 27.02
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 168.79,
+                    "gc": 0,
+                    "styleLayout": 130.92,
+                    "paint": 154.39,
+                    "otherMain": 81.57,
+                    "raster": 1939.81,
+                    "gpu": 1660.78
+                },
+                "worstFrames": [
+                    {
+                        "ms": 139.88,
+                        "script": 2.81,
+                        "gc": 0,
+                        "styleLayout": 1.59,
+                        "paint": 1.48,
+                        "otherMain": 1.86,
+                        "raster": 10.12,
+                        "gpu": 5.45
+                    },
+                    {
+                        "ms": 37.08,
+                        "script": 3.78,
+                        "gc": 0,
+                        "styleLayout": 3.25,
+                        "paint": 4.56,
+                        "otherMain": 1.74,
+                        "raster": 92.49,
+                        "gpu": 5.45
+                    },
+                    {
+                        "ms": 36.63,
+                        "script": 3.48,
+                        "gc": 0,
+                        "styleLayout": 3.35,
+                        "paint": 4.99,
+                        "otherMain": 1.69,
+                        "raster": 85.74,
+                        "gpu": 5.35
+                    },
+                    {
+                        "ms": 35.92,
+                        "script": 5.66,
+                        "gc": 0,
+                        "styleLayout": 3.74,
+                        "paint": 3.14,
+                        "otherMain": 1.89,
+                        "raster": 30.46,
+                        "gpu": 5.48
+                    },
+                    {
+                        "ms": 33.83,
+                        "script": 3.58,
+                        "gc": 0,
+                        "styleLayout": 3.85,
+                        "paint": 2.02,
+                        "otherMain": 1.61,
+                        "raster": 22.79,
+                        "gpu": 5.54
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 36.97,
+            "domNodes": 228,
+            "svgNodes": 74
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 363.1,
+            "presented": {
+                "windowMs": 5154.51,
+                "presented": 282,
+                "fps": 54.71,
+                "frameMs": {
+                    "p50": 16.66,
+                    "p95": 17.46,
+                    "p99": 34.85,
+                    "max": 162.15
+                },
+                "droppedFrames": 3,
+                "missedVsyncs": 12,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 0.46,
+                        "p95": 0.64,
+                        "p99": 1.4,
+                        "max": 4.34
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0,
+                        "p99": 0,
+                        "max": 0
+                    },
+                    "styleLayout": {
+                        "p50": 0.37,
+                        "p95": 0.53,
+                        "p99": 2.8,
+                        "max": 4.24
+                    },
+                    "paint": {
+                        "p50": 0.48,
+                        "p95": 0.53,
+                        "p99": 1.26,
+                        "max": 4.35
+                    },
+                    "otherMain": {
+                        "p50": 0.23,
+                        "p95": 0.27,
+                        "p99": 1.1,
+                        "max": 2.96
+                    },
+                    "raster": {
+                        "p50": 5.26,
+                        "p95": 7.91,
+                        "p99": 19.29,
+                        "max": 52.83
+                    },
+                    "gpu": {
+                        "p50": 5.37,
+                        "p95": 5.89,
+                        "p99": 10.77,
+                        "max": 23.37
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 161.71,
+                    "gc": 0,
+                    "styleLayout": 117.87,
+                    "paint": 145.09,
+                    "otherMain": 80.55,
+                    "raster": 1662.6,
+                    "gpu": 1582.87
+                },
+                "worstFrames": [
+                    {
+                        "ms": 162.15,
+                        "script": 4.34,
+                        "gc": 0,
+                        "styleLayout": 2.8,
+                        "paint": 2.34,
+                        "otherMain": 2.96,
+                        "raster": 16.22,
+                        "gpu": 5.3
+                    },
+                    {
+                        "ms": 36.44,
+                        "script": 3.42,
+                        "gc": 0,
+                        "styleLayout": 4.24,
+                        "paint": 4.35,
+                        "otherMain": 1.72,
+                        "raster": 52.83,
+                        "gpu": 5.27
+                    },
+                    {
+                        "ms": 34.85,
+                        "script": 1.4,
+                        "gc": 0,
+                        "styleLayout": 2.85,
+                        "paint": 1.26,
+                        "otherMain": 1.1,
+                        "raster": 19.29,
+                        "gpu": 23.37
+                    },
+                    {
+                        "ms": 26.93,
+                        "script": 0.62,
+                        "gc": 0,
+                        "styleLayout": 0.74,
+                        "paint": 0.54,
+                        "otherMain": 0.43,
+                        "raster": 8.78,
+                        "gpu": 8.77
+                    },
+                    {
+                        "ms": 23.58,
+                        "script": 1.03,
+                        "gc": 0,
+                        "styleLayout": 1.04,
+                        "paint": 0.75,
+                        "otherMain": 0.44,
+                        "raster": 13.04,
+                        "gpu": 10.72
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 33.4
+            },
+            "heapMb": 18.19,
+            "domNodes": 228,
+            "svgNodes": 74
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 1,
+            "durationMs": 5000,
+            "firstRenderMs": 347.3,
+            "presented": {
+                "windowMs": 5124.6,
+                "presented": 285,
+                "fps": 55.61,
+                "frameMs": {
+                    "p50": 16.66,
+                    "p95": 17.38,
+                    "p99": 19.05,
+                    "max": 133.55
+                },
+                "droppedFrames": 1,
+                "missedVsyncs": 7,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 0.49,
+                        "p95": 0.68,
+                        "p99": 0.9,
+                        "max": 2.33
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0,
+                        "p99": 0,
+                        "max": 0
+                    },
+                    "styleLayout": {
+                        "p50": 0.38,
+                        "p95": 0.57,
+                        "p99": 0.73,
+                        "max": 1.03
+                    },
+                    "paint": {
+                        "p50": 0.48,
+                        "p95": 0.62,
+                        "p99": 0.84,
+                        "max": 1.34
+                    },
+                    "otherMain": {
+                        "p50": 0.23,
+                        "p95": 0.32,
+                        "p99": 0.39,
+                        "max": 1.72
+                    },
+                    "raster": {
+                        "p50": 6.01,
+                        "p95": 8.19,
+                        "p99": 10.65,
+                        "max": 15.94
+                    },
+                    "gpu": {
+                        "p50": 5.41,
+                        "p95": 6.34,
+                        "p99": 8.59,
+                        "max": 12.97
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 163.94,
+                    "gc": 0,
+                    "styleLayout": 125.48,
+                    "paint": 148.99,
+                    "otherMain": 79.69,
+                    "raster": 1726.02,
+                    "gpu": 1593.88
+                },
+                "worstFrames": [
+                    {
+                        "ms": 133.55,
+                        "script": 2.33,
+                        "gc": 0,
+                        "styleLayout": 1.03,
+                        "paint": 0.84,
+                        "otherMain": 1.72,
+                        "raster": 3.43,
+                        "gpu": 5.3
+                    },
+                    {
+                        "ms": 20.24,
+                        "script": 0.65,
+                        "gc": 0,
+                        "styleLayout": 0.37,
+                        "paint": 0.4,
+                        "otherMain": 0.23,
+                        "raster": 6.28,
+                        "gpu": 5.52
+                    },
+                    {
+                        "ms": 19.05,
+                        "script": 0.57,
+                        "gc": 0,
+                        "styleLayout": 0.6,
+                        "paint": 1.34,
+                        "otherMain": 0.26,
+                        "raster": 4.61,
+                        "gpu": 5.66
+                    },
+                    {
+                        "ms": 18.29,
+                        "script": 0.68,
+                        "gc": 0,
+                        "styleLayout": 0.48,
+                        "paint": 0.66,
+                        "otherMain": 0.32,
+                        "raster": 5.83,
+                        "gpu": 5.72
+                    },
+                    {
+                        "ms": 18.12,
+                        "script": 0.5,
+                        "gc": 0,
+                        "styleLayout": 0.36,
+                        "paint": 0.49,
+                        "otherMain": 0.26,
+                        "raster": 11.17,
+                        "gpu": 5.29
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 19.06,
+            "domNodes": 228,
+            "svgNodes": 74
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 834.7,
+            "presented": {
+                "windowMs": 5182.98,
+                "presented": 145,
+                "fps": 27.98,
+                "frameMs": {
+                    "p50": 33.86,
+                    "p95": 44.2,
+                    "p99": 48.58,
+                    "max": 75.05
+                },
+                "droppedFrames": 147,
+                "missedVsyncs": 157,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 18.39,
+                        "p95": 23.21,
+                        "p99": 32.59,
+                        "max": 32.92
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 1.59,
+                        "p99": 2.65,
+                        "max": 5.08
+                    },
+                    "styleLayout": {
+                        "p50": 3.83,
+                        "p95": 6.32,
+                        "p99": 7.74,
+                        "max": 7.94
+                    },
+                    "paint": {
+                        "p50": 2.02,
+                        "p95": 2.93,
+                        "p99": 3.72,
+                        "max": 5.05
+                    },
+                    "otherMain": {
+                        "p50": 1.31,
+                        "p95": 3.09,
+                        "p99": 4.43,
+                        "max": 16.73
+                    },
+                    "raster": {
+                        "p50": 13.98,
+                        "p95": 17.9,
+                        "p99": 18.84,
+                        "max": 20.25
+                    },
+                    "gpu": {
+                        "p50": 5.75,
+                        "p95": 7.58,
+                        "p99": 8.02,
+                        "max": 8.4
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 2646.5,
+                    "gc": 21.23,
+                    "styleLayout": 578.62,
+                    "paint": 299.66,
+                    "otherMain": 225.75,
+                    "raster": 2100.41,
+                    "gpu": 876.48
+                },
+                "worstFrames": [
+                    {
+                        "ms": 75.05,
+                        "script": 32.59,
+                        "gc": 0,
+                        "styleLayout": 6.6,
+                        "paint": 1.59,
+                        "otherMain": 3.09,
+                        "raster": 20.25,
+                        "gpu": 7.03
+                    },
+                    {
+                        "ms": 48.58,
+                        "script": 25.95,
+                        "gc": 0,
+                        "styleLayout": 6.14,
+                        "paint": 1.88,
+                        "otherMain": 1.39,
+                        "raster": 16.63,
+                        "gpu": 5.77
+                    },
+                    {
+                        "ms": 48.36,
+                        "script": 32.92,
+                        "gc": 0,
+                        "styleLayout": 7.94,
+                        "paint": 2.24,
+                        "otherMain": 2.48,
+                        "raster": 18.43,
+                        "gpu": 8.02
+                    },
+                    {
+                        "ms": 45.91,
+                        "script": 22.52,
+                        "gc": 0,
+                        "styleLayout": 5.81,
+                        "paint": 2.03,
+                        "otherMain": 1.61,
+                        "raster": 17.79,
+                        "gpu": 5.57
+                    },
+                    {
+                        "ms": 45.6,
+                        "script": 22.88,
+                        "gc": 0,
+                        "styleLayout": 6.59,
+                        "paint": 1.59,
+                        "otherMain": 2.37,
+                        "raster": 16.63,
+                        "gpu": 7.87
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 33.3,
+                "p99": 33.4,
+                "max": 33.4
+            },
+            "heapMb": 51.92,
+            "domNodes": 225,
+            "svgNodes": 71,
+            "chartFrames": {
+                "count": 144,
+                "coreMs": {
+                    "p50": 12.3,
+                    "p95": 17.6,
+                    "p99": 19.6,
+                    "max": 22.6
+                },
+                "totalMs": {
+                    "p50": 16.8,
+                    "p95": 22.3,
+                    "p99": 24.1,
+                    "max": 28.1
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 856.9,
+            "presented": {
+                "windowMs": 5269.35,
+                "presented": 146,
+                "fps": 27.71,
+                "frameMs": {
+                    "p50": 33.78,
+                    "p95": 44.78,
+                    "p99": 50.86,
+                    "max": 72.71
+                },
+                "droppedFrames": 145,
+                "missedVsyncs": 164,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 17.18,
+                        "p95": 24.33,
+                        "p99": 44.68,
+                        "max": 45.98
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0.88,
+                        "p99": 2.03,
+                        "max": 2.04
+                    },
+                    "styleLayout": {
+                        "p50": 3.37,
+                        "p95": 6.36,
+                        "p99": 7.64,
+                        "max": 7.77
+                    },
+                    "paint": {
+                        "p50": 2.12,
+                        "p95": 3.07,
+                        "p99": 3.52,
+                        "max": 4.32
+                    },
+                    "otherMain": {
+                        "p50": 1.15,
+                        "p95": 2.39,
+                        "p99": 2.72,
+                        "max": 2.73
+                    },
+                    "raster": {
+                        "p50": 13.97,
+                        "p95": 20.41,
+                        "p99": 21.52,
+                        "max": 21.75
+                    },
+                    "gpu": {
+                        "p50": 5.63,
+                        "p95": 7.33,
+                        "p99": 8.91,
+                        "max": 9.23
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 2606.57,
+                    "gc": 23.47,
+                    "styleLayout": 562.8,
+                    "paint": 317.6,
+                    "otherMain": 194.75,
+                    "raster": 2165.35,
+                    "gpu": 861.94
+                },
+                "worstFrames": [
+                    {
+                        "ms": 72.71,
+                        "script": 34.02,
+                        "gc": 0,
+                        "styleLayout": 7.18,
+                        "paint": 1.39,
+                        "otherMain": 0.95,
+                        "raster": 16.91,
+                        "gpu": 5.6
+                    },
+                    {
+                        "ms": 50.86,
+                        "script": 30.77,
+                        "gc": 0,
+                        "styleLayout": 6.28,
+                        "paint": 1.05,
+                        "otherMain": 1.49,
+                        "raster": 16.95,
+                        "gpu": 5.59
+                    },
+                    {
+                        "ms": 49.9,
+                        "script": 12.2,
+                        "gc": 0,
+                        "styleLayout": 2.12,
+                        "paint": 2.79,
+                        "otherMain": 1.24,
+                        "raster": 11.5,
+                        "gpu": 5.5
+                    },
+                    {
+                        "ms": 46.13,
+                        "script": 24.33,
+                        "gc": 2.04,
+                        "styleLayout": 5.39,
+                        "paint": 2.87,
+                        "otherMain": 1.28,
+                        "raster": 21.75,
+                        "gpu": 5.53
+                    },
+                    {
+                        "ms": 45.53,
+                        "script": 24.18,
+                        "gc": 0,
+                        "styleLayout": 6.36,
+                        "paint": 1.67,
+                        "otherMain": 0.36,
+                        "raster": 16.43,
+                        "gpu": 5.61
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 33.3,
+                "p99": 33.3,
+                "max": 33.4
+            },
+            "heapMb": 15.75,
+            "domNodes": 225,
+            "svgNodes": 71,
+            "chartFrames": {
+                "count": 146,
+                "coreMs": {
+                    "p50": 11.9,
+                    "p95": 18.4,
+                    "p99": 23.5,
+                    "max": 23.7
+                },
+                "totalMs": {
+                    "p50": 16,
+                    "p95": 22.5,
+                    "p99": 28.2,
+                    "max": 29.8
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "wheel-zoom",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 842.9,
+            "presented": {
+                "windowMs": 5260.58,
+                "presented": 182,
+                "fps": 34.6,
+                "frameMs": {
+                    "p50": 29.55,
+                    "p95": 38.41,
+                    "p99": 47.93,
+                    "max": 69.94
+                },
+                "droppedFrames": 122,
+                "missedVsyncs": 124,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 17.14,
+                        "p95": 30.8,
+                        "p99": 38.71,
+                        "max": 47.73
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 1.01,
+                        "p99": 2.78,
+                        "max": 4.64
+                    },
+                    "styleLayout": {
+                        "p50": 3.66,
+                        "p95": 7.07,
+                        "p99": 8.24,
+                        "max": 9.51
+                    },
+                    "paint": {
+                        "p50": 1.93,
+                        "p95": 2.89,
+                        "p99": 3.27,
+                        "max": 3.27
+                    },
+                    "otherMain": {
+                        "p50": 0.97,
+                        "p95": 2.35,
+                        "p99": 11.15,
+                        "max": 14.38
+                    },
+                    "raster": {
+                        "p50": 14.96,
+                        "p95": 21.48,
+                        "p99": 23.2,
+                        "max": 23.37
+                    },
+                    "gpu": {
+                        "p50": 5.78,
+                        "p95": 8.04,
+                        "p99": 8.91,
+                        "max": 8.98
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 3156.02,
+                    "gc": 25.66,
+                    "styleLayout": 749.81,
+                    "paint": 358.53,
+                    "otherMain": 226.27,
+                    "raster": 2851.8,
+                    "gpu": 1105.11
+                },
+                "worstFrames": [
+                    {
+                        "ms": 69.94,
+                        "script": 27.17,
+                        "gc": 0,
+                        "styleLayout": 7.07,
+                        "paint": 1.81,
+                        "otherMain": 2.66,
+                        "raster": 21.91,
+                        "gpu": 5.94
+                    },
+                    {
+                        "ms": 47.93,
+                        "script": 26.48,
+                        "gc": 0,
+                        "styleLayout": 5.84,
+                        "paint": 1.58,
+                        "otherMain": 1.34,
+                        "raster": 21.08,
+                        "gpu": 5.63
+                    },
+                    {
+                        "ms": 46.63,
+                        "script": 25.6,
+                        "gc": 0,
+                        "styleLayout": 5.6,
+                        "paint": 2.35,
+                        "otherMain": 1.11,
+                        "raster": 20.6,
+                        "gpu": 5.59
+                    },
+                    {
+                        "ms": 45.24,
+                        "script": 19.44,
+                        "gc": 2.03,
+                        "styleLayout": 5.56,
+                        "paint": 1.97,
+                        "otherMain": 0.33,
+                        "raster": 19.97,
+                        "gpu": 5.56
+                    },
+                    {
+                        "ms": 44.86,
+                        "script": 19.18,
+                        "gc": 0,
+                        "styleLayout": 6.24,
+                        "paint": 1.8,
+                        "otherMain": 2.32,
+                        "raster": 20.58,
+                        "gpu": 5.55
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 33.4,
+                "p99": 49.9,
+                "max": 50
+            },
+            "heapMb": 38.96,
+            "domNodes": 225,
+            "svgNodes": 71,
+            "chartFrames": {
+                "count": 181,
+                "coreMs": {
+                    "p50": 11.8,
+                    "p95": 18.1,
+                    "p99": 20.1,
+                    "max": 26.3
+                },
+                "totalMs": {
+                    "p50": 15.9,
+                    "p95": 22.4,
+                    "p99": 24.6,
+                    "max": 30.9
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 853.7,
+            "presented": {
+                "windowMs": 5225.25,
+                "presented": 214,
+                "fps": 40.95,
+                "frameMs": {
+                    "p50": 23.34,
+                    "p95": 26.16,
+                    "p99": 28.81,
+                    "max": 29.6
+                },
+                "droppedFrames": 89,
+                "missedVsyncs": 25,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 18.85,
+                        "p95": 20.77,
+                        "p99": 24.44,
+                        "max": 35.45
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0,
+                        "p99": 2.68,
+                        "max": 3.74
+                    },
+                    "styleLayout": {
+                        "p50": 1.22,
+                        "p95": 1.91,
+                        "p99": 3.27,
+                        "max": 3.8
+                    },
+                    "paint": {
+                        "p50": 2.15,
+                        "p95": 2.79,
+                        "p99": 3.18,
+                        "max": 3.42
+                    },
+                    "otherMain": {
+                        "p50": 0.96,
+                        "p95": 1.85,
+                        "p99": 2.11,
+                        "max": 2.36
+                    },
+                    "raster": {
+                        "p50": 14.9,
+                        "p95": 17.45,
+                        "p99": 18.57,
+                        "max": 19.54
+                    },
+                    "gpu": {
+                        "p50": 5.7,
+                        "p95": 6.35,
+                        "p99": 7.2,
+                        "max": 8.3
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 4087.48,
+                    "gc": 31.37,
+                    "styleLayout": 277.21,
+                    "paint": 460.74,
+                    "otherMain": 262.77,
+                    "raster": 3232.31,
+                    "gpu": 1240.71
+                },
+                "worstFrames": [
+                    {
+                        "ms": 29.6,
+                        "script": 19.11,
+                        "gc": 0,
+                        "styleLayout": 0.76,
+                        "paint": 2.51,
+                        "otherMain": 1.49,
+                        "raster": 14.88,
+                        "gpu": 6.58
+                    },
+                    {
+                        "ms": 28.83,
+                        "script": 20.15,
+                        "gc": 0,
+                        "styleLayout": 2.14,
+                        "paint": 2.45,
+                        "otherMain": 1.33,
+                        "raster": 14.72,
+                        "gpu": 5.93
+                    },
+                    {
+                        "ms": 28.81,
+                        "script": 18.54,
+                        "gc": 0,
+                        "styleLayout": 1.06,
+                        "paint": 1.15,
+                        "otherMain": 1.06,
+                        "raster": 15.9,
+                        "gpu": 5.62
+                    },
+                    {
+                        "ms": 28.37,
+                        "script": 18.77,
+                        "gc": 0,
+                        "styleLayout": 1.38,
+                        "paint": 1.92,
+                        "otherMain": 0.78,
+                        "raster": 15.96,
+                        "gpu": 8.23
+                    },
+                    {
+                        "ms": 27.55,
+                        "script": 21.65,
+                        "gc": 3.74,
+                        "styleLayout": 1.43,
+                        "paint": 2.55,
+                        "otherMain": 0.88,
+                        "raster": 16.76,
+                        "gpu": 7.2
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 33.4,
+                "p99": 33.4,
+                "max": 33.5
+            },
+            "heapMb": 18.25,
+            "domNodes": 310,
+            "svgNodes": 152,
+            "chartFrames": {
+                "count": 214,
+                "coreMs": {
+                    "p50": 12.7,
+                    "p95": 14.9,
+                    "p99": 16.8,
+                    "max": 17
+                },
+                "totalMs": {
+                    "p50": 17.8,
+                    "p95": 20.2,
+                    "p99": 21.9,
+                    "max": 23.6
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 834.8,
+            "presented": {
+                "windowMs": 5196.48,
+                "presented": 211,
+                "fps": 40.6,
+                "frameMs": {
+                    "p50": 23.49,
+                    "p95": 26.25,
+                    "p99": 28.97,
+                    "max": 37.09
+                },
+                "droppedFrames": 90,
+                "missedVsyncs": 29,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 18.86,
+                        "p95": 23.32,
+                        "p99": 36.57,
+                        "max": 39.18
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 1.15,
+                        "p99": 2.35,
+                        "max": 9.03
+                    },
+                    "styleLayout": {
+                        "p50": 1.28,
+                        "p95": 1.91,
+                        "p99": 3.61,
+                        "max": 4.62
+                    },
+                    "paint": {
+                        "p50": 2.18,
+                        "p95": 2.88,
+                        "p99": 3.45,
+                        "max": 3.94
+                    },
+                    "otherMain": {
+                        "p50": 1,
+                        "p95": 2.24,
+                        "p99": 7.85,
+                        "max": 9.16
+                    },
+                    "raster": {
+                        "p50": 15.45,
+                        "p95": 17.76,
+                        "p99": 18.15,
+                        "max": 19.45
+                    },
+                    "gpu": {
+                        "p50": 5.67,
+                        "p95": 6.65,
+                        "p99": 7.85,
+                        "max": 8.77
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 4010.75,
+                    "gc": 28.47,
+                    "styleLayout": 288.94,
+                    "paint": 460.12,
+                    "otherMain": 258.14,
+                    "raster": 3331.38,
+                    "gpu": 1230.93
+                },
+                "worstFrames": [
+                    {
+                        "ms": 37.09,
+                        "script": 19.38,
+                        "gc": 9.03,
+                        "styleLayout": 1.27,
+                        "paint": 2.94,
+                        "otherMain": 1.21,
+                        "raster": 14.98,
+                        "gpu": 5.65
+                    },
+                    {
+                        "ms": 30.86,
+                        "script": 36.77,
+                        "gc": 0,
+                        "styleLayout": 1.27,
+                        "paint": 2.47,
+                        "otherMain": 1.55,
+                        "raster": 15.23,
+                        "gpu": 5.44
+                    },
+                    {
+                        "ms": 28.97,
+                        "script": 36.57,
+                        "gc": 0,
+                        "styleLayout": 0.84,
+                        "paint": 2.23,
+                        "otherMain": 0.66,
+                        "raster": 15.33,
+                        "gpu": 5.48
+                    },
+                    {
+                        "ms": 28.5,
+                        "script": 23.32,
+                        "gc": 1.15,
+                        "styleLayout": 1.04,
+                        "paint": 3.08,
+                        "otherMain": 0.27,
+                        "raster": 17.43,
+                        "gpu": 5.55
+                    },
+                    {
+                        "ms": 28.39,
+                        "script": 36.24,
+                        "gc": 0,
+                        "styleLayout": 0.97,
+                        "paint": 2.02,
+                        "otherMain": 1.18,
+                        "raster": 15.23,
+                        "gpu": 5.59
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 33.4,
+                "p99": 33.4,
+                "max": 50.1
+            },
+            "heapMb": 61.89,
+            "domNodes": 313,
+            "svgNodes": 155,
+            "chartFrames": {
+                "count": 211,
+                "coreMs": {
+                    "p50": 12.4,
+                    "p95": 14.4,
+                    "p99": 15.6,
+                    "max": 23.9
+                },
+                "totalMs": {
+                    "p50": 17.7,
+                    "p95": 19.6,
+                    "p99": 21.1,
+                    "max": 31
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "drag-pan",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 838.1,
+            "presented": {
+                "windowMs": 5206.63,
+                "presented": 208,
+                "fps": 39.95,
+                "frameMs": {
+                    "p50": 23.83,
+                    "p95": 26.47,
+                    "p99": 29.17,
+                    "max": 31.57
+                },
+                "droppedFrames": 94,
+                "missedVsyncs": 41,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 19.44,
+                        "p95": 21.25,
+                        "p99": 23.65,
+                        "max": 35.46
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0,
+                        "p99": 2.44,
+                        "max": 3.72
+                    },
+                    "styleLayout": {
+                        "p50": 1.24,
+                        "p95": 2.07,
+                        "p99": 3.59,
+                        "max": 3.86
+                    },
+                    "paint": {
+                        "p50": 2.21,
+                        "p95": 3.01,
+                        "p99": 3.31,
+                        "max": 3.64
+                    },
+                    "otherMain": {
+                        "p50": 0.89,
+                        "p95": 2.03,
+                        "p99": 2.43,
+                        "max": 3.03
+                    },
+                    "raster": {
+                        "p50": 15.17,
+                        "p95": 17.72,
+                        "p99": 19,
+                        "max": 19.58
+                    },
+                    "gpu": {
+                        "p50": 5.75,
+                        "p95": 7.2,
+                        "p99": 8.72,
+                        "max": 9.59
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 4084.31,
+                    "gc": 33.61,
+                    "styleLayout": 282.86,
+                    "paint": 459.45,
+                    "otherMain": 253.42,
+                    "raster": 3221.18,
+                    "gpu": 1241.29
+                },
+                "worstFrames": [
+                    {
+                        "ms": 31.57,
+                        "script": 18.31,
+                        "gc": 0,
+                        "styleLayout": 1.78,
+                        "paint": 2.63,
+                        "otherMain": 0.22,
+                        "raster": 16.45,
+                        "gpu": 5.69
+                    },
+                    {
+                        "ms": 30.31,
+                        "script": 19.47,
+                        "gc": 0,
+                        "styleLayout": 3.17,
+                        "paint": 3.64,
+                        "otherMain": 0.21,
+                        "raster": 16.59,
+                        "gpu": 6.53
+                    },
+                    {
+                        "ms": 29.17,
+                        "script": 20.45,
+                        "gc": 0,
+                        "styleLayout": 1.66,
+                        "paint": 2.72,
+                        "otherMain": 1.1,
+                        "raster": 17.53,
+                        "gpu": 5.66
+                    },
+                    {
+                        "ms": 28.97,
+                        "script": 19.84,
+                        "gc": 3.69,
+                        "styleLayout": 1.43,
+                        "paint": 2.11,
+                        "otherMain": 0.24,
+                        "raster": 16.04,
+                        "gpu": 7.55
+                    },
+                    {
+                        "ms": 28.78,
+                        "script": 23.12,
+                        "gc": 0,
+                        "styleLayout": 2.44,
+                        "paint": 3.11,
+                        "otherMain": 2.02,
+                        "raster": 13.53,
+                        "gpu": 6.59
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 33.4,
+                "p99": 33.5,
+                "max": 33.5
+            },
+            "heapMb": 19.98,
+            "domNodes": 313,
+            "svgNodes": 155,
+            "chartFrames": {
+                "count": 208,
+                "coreMs": {
+                    "p50": 12.9,
+                    "p95": 14.9,
+                    "p99": 16.8,
+                    "max": 20.5
+                },
+                "totalMs": {
+                    "p50": 18.2,
+                    "p95": 20.4,
+                    "p99": 22.5,
+                    "max": 26.2
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 837.6,
+            "presented": {
+                "windowMs": 5166.04,
+                "presented": 288,
+                "fps": 55.75,
+                "frameMs": {
+                    "p50": 16.68,
+                    "p95": 17.83,
+                    "p99": 19.34,
+                    "max": 118.2
+                },
+                "droppedFrames": 0,
+                "missedVsyncs": 6,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 1.97,
+                        "p95": 2.68,
+                        "p99": 3.22,
+                        "max": 5.01
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0,
+                        "p99": 0,
+                        "max": 0
+                    },
+                    "styleLayout": {
+                        "p50": 1.5,
+                        "p95": 2.27,
+                        "p99": 2.73,
+                        "max": 2.88
+                    },
+                    "paint": {
+                        "p50": 1.99,
+                        "p95": 2.59,
+                        "p99": 3.2,
+                        "max": 3.31
+                    },
+                    "otherMain": {
+                        "p50": 0.74,
+                        "p95": 1.75,
+                        "p99": 2.2,
+                        "max": 3.81
+                    },
+                    "raster": {
+                        "p50": 6.18,
+                        "p95": 8.14,
+                        "p99": 9.77,
+                        "max": 10.48
+                    },
+                    "gpu": {
+                        "p50": 5.85,
+                        "p95": 7.34,
+                        "p99": 8.2,
+                        "max": 10.92
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 590.74,
+                    "gc": 0,
+                    "styleLayout": 442.15,
+                    "paint": 572.2,
+                    "otherMain": 237.6,
+                    "raster": 1693.58,
+                    "gpu": 1732.24
+                },
+                "worstFrames": [
+                    {
+                        "ms": 118.2,
+                        "script": 5.01,
+                        "gc": 0,
+                        "styleLayout": 2.27,
+                        "paint": 3.2,
+                        "otherMain": 3.81,
+                        "raster": 3.3,
+                        "gpu": 5.82
+                    },
+                    {
+                        "ms": 19.71,
+                        "script": 2.37,
+                        "gc": 0,
+                        "styleLayout": 2.18,
+                        "paint": 2.98,
+                        "otherMain": 1.56,
+                        "raster": 5.35,
+                        "gpu": 8.2
+                    },
+                    {
+                        "ms": 19.34,
+                        "script": 2.81,
+                        "gc": 0,
+                        "styleLayout": 1.23,
+                        "paint": 1.8,
+                        "otherMain": 1.1,
+                        "raster": 9.86,
+                        "gpu": 5.46
+                    },
+                    {
+                        "ms": 18.84,
+                        "script": 2.49,
+                        "gc": 0,
+                        "styleLayout": 2.16,
+                        "paint": 1.41,
+                        "otherMain": 1.07,
+                        "raster": 3.72,
+                        "gpu": 5.25
+                    },
+                    {
+                        "ms": 18.72,
+                        "script": 3.16,
+                        "gc": 0,
+                        "styleLayout": 1.12,
+                        "paint": 2,
+                        "otherMain": 0.76,
+                        "raster": 7.9,
+                        "gpu": 5.39
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 39.48,
+            "domNodes": 228,
+            "svgNodes": 74
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 871.1,
+            "presented": {
+                "windowMs": 5169.18,
+                "presented": 287,
+                "fps": 55.52,
+                "frameMs": {
+                    "p50": 16.66,
+                    "p95": 18.03,
+                    "p99": 18.83,
+                    "max": 108.75
+                },
+                "droppedFrames": 1,
+                "missedVsyncs": 6,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 2.07,
+                        "p95": 2.95,
+                        "p99": 3.95,
+                        "max": 6.88
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0,
+                        "p99": 0,
+                        "max": 0
+                    },
+                    "styleLayout": {
+                        "p50": 1.62,
+                        "p95": 2.6,
+                        "p99": 3.38,
+                        "max": 3.8
+                    },
+                    "paint": {
+                        "p50": 1.99,
+                        "p95": 2.69,
+                        "p99": 3.22,
+                        "max": 3.46
+                    },
+                    "otherMain": {
+                        "p50": 0.74,
+                        "p95": 2,
+                        "p99": 3.2,
+                        "max": 4.36
+                    },
+                    "raster": {
+                        "p50": 5.77,
+                        "p95": 8.46,
+                        "p99": 10.36,
+                        "max": 13.41
+                    },
+                    "gpu": {
+                        "p50": 5.83,
+                        "p95": 7.72,
+                        "p99": 8.33,
+                        "max": 8.66
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 631.75,
+                    "gc": 0,
+                    "styleLayout": 480.06,
+                    "paint": 570.87,
+                    "otherMain": 261.69,
+                    "raster": 1712.84,
+                    "gpu": 1761.38
+                },
+                "worstFrames": [
+                    {
+                        "ms": 108.75,
+                        "script": 6.88,
+                        "gc": 0,
+                        "styleLayout": 3.14,
+                        "paint": 2.18,
+                        "otherMain": 4.36,
+                        "raster": 3.44,
+                        "gpu": 5.4
+                    },
+                    {
+                        "ms": 19.37,
+                        "script": 2.91,
+                        "gc": 0,
+                        "styleLayout": 1.25,
+                        "paint": 2.83,
+                        "otherMain": 1.02,
+                        "raster": 4.25,
+                        "gpu": 7.72
+                    },
+                    {
+                        "ms": 18.83,
+                        "script": 3.26,
+                        "gc": 0,
+                        "styleLayout": 0.6,
+                        "paint": 1.2,
+                        "otherMain": 1.54,
+                        "raster": 6.46,
+                        "gpu": 8.33
+                    },
+                    {
+                        "ms": 18.6,
+                        "script": 2.59,
+                        "gc": 0,
+                        "styleLayout": 2.1,
+                        "paint": 1.56,
+                        "otherMain": 0.78,
+                        "raster": 3.74,
+                        "gpu": 5.31
+                    },
+                    {
+                        "ms": 18.55,
+                        "script": 3.4,
+                        "gc": 0,
+                        "styleLayout": 2.26,
+                        "paint": 2.69,
+                        "otherMain": 0.43,
+                        "raster": 4.88,
+                        "gpu": 6.45
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 26.49,
+            "domNodes": 228,
+            "svgNodes": 74
+        },
+        {
+            "renderer": "fragiola-svg",
+            "interaction": "pointer-sweep",
+            "cpuThrottling": 4,
+            "durationMs": 5000,
+            "firstRenderMs": 854,
+            "presented": {
+                "windowMs": 5161.51,
+                "presented": 287,
+                "fps": 55.6,
+                "frameMs": {
+                    "p50": 16.6,
+                    "p95": 17.88,
+                    "p99": 19.97,
+                    "max": 118.05
+                },
+                "droppedFrames": 0,
+                "missedVsyncs": 6,
+                "longTasks": {
+                    "count": 0,
+                    "totalMs": 0
+                },
+                "split": {
+                    "script": {
+                        "p50": 1.95,
+                        "p95": 2.75,
+                        "p99": 3.33,
+                        "max": 4.22
+                    },
+                    "gc": {
+                        "p50": 0,
+                        "p95": 0,
+                        "p99": 0,
+                        "max": 0
+                    },
+                    "styleLayout": {
+                        "p50": 1.52,
+                        "p95": 2.17,
+                        "p99": 2.69,
+                        "max": 2.88
+                    },
+                    "paint": {
+                        "p50": 1.94,
+                        "p95": 2.53,
+                        "p99": 3.04,
+                        "max": 3.64
+                    },
+                    "otherMain": {
+                        "p50": 0.73,
+                        "p95": 1.76,
+                        "p99": 2.85,
+                        "max": 3.26
+                    },
+                    "raster": {
+                        "p50": 5.36,
+                        "p95": 8.09,
+                        "p99": 9.05,
+                        "max": 10.21
+                    },
+                    "gpu": {
+                        "p50": 6.21,
+                        "p95": 7.78,
+                        "p99": 8.13,
+                        "max": 8.18
+                    }
+                },
+                "splitTotalMs": {
+                    "script": 600.05,
+                    "gc": 0,
+                    "styleLayout": 438.03,
+                    "paint": 550.68,
+                    "otherMain": 238.52,
+                    "raster": 1627.12,
+                    "gpu": 1813.07
+                },
+                "worstFrames": [
+                    {
+                        "ms": 118.05,
+                        "script": 4.22,
+                        "gc": 0,
+                        "styleLayout": 2.49,
+                        "paint": 3.64,
+                        "otherMain": 3.26,
+                        "raster": 3.46,
+                        "gpu": 5.85
+                    },
+                    {
+                        "ms": 20.48,
+                        "script": 3.15,
+                        "gc": 0,
+                        "styleLayout": 2.13,
+                        "paint": 3.19,
+                        "otherMain": 0.4,
+                        "raster": 4.27,
+                        "gpu": 5.78
+                    },
+                    {
+                        "ms": 19.97,
+                        "script": 2.56,
+                        "gc": 0,
+                        "styleLayout": 2.49,
+                        "paint": 3.01,
+                        "otherMain": 0.75,
+                        "raster": 5.2,
+                        "gpu": 7.35
+                    },
+                    {
+                        "ms": 19.62,
+                        "script": 3.33,
+                        "gc": 0,
+                        "styleLayout": 1.76,
+                        "paint": 3.04,
+                        "otherMain": 0.96,
+                        "raster": 6.23,
+                        "gpu": 6.88
+                    },
+                    {
+                        "ms": 19.57,
+                        "script": 3.79,
+                        "gc": 0,
+                        "styleLayout": 2.59,
+                        "paint": 1.71,
+                        "otherMain": 0.3,
+                        "raster": 8.05,
+                        "gpu": 6.3
+                    }
+                ]
+            },
+            "rafMs": {
+                "p50": 16.7,
+                "p95": 16.7,
+                "p99": 16.8,
+                "max": 16.8
+            },
+            "heapMb": 27.26,
+            "domNodes": 228,
+            "svgNodes": 74
+        }
+    ]
+}

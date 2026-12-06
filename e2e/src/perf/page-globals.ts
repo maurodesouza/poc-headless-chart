@@ -30,6 +30,8 @@ export interface ExposedEngine {
     get(key: "view-stats"): {
         readonly computeMs: number;
         readonly computations: number;
+        /** layouts run (Epic G): a viewport step on a buffer layout runs none */
+        readonly layoutRuns?: number;
     };
     run(action: "hover-at", payload: { x: number; y: number }): unknown;
     run(action: "clear-hover"): unknown;

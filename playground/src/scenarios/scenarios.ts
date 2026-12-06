@@ -219,6 +219,12 @@ export const SCENARIOS: readonly Scenario[] = [
         load: () => import("./contract-families/contract-families.tsx"),
     },
     {
+        id: "pipeline-shapes",
+        title: "Render pipeline: every shape kind",
+        hidden: true,
+        load: () => import("./pipeline-shapes/pipeline-shapes.tsx"),
+    },
+    {
         id: "perf-placeholder",
         title: "Harness placeholder",
         hidden: true,

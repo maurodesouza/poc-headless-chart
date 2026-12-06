@@ -3,6 +3,12 @@
 // and series (an axis is rebuilt when its domain or range changes; a series' geometry only when
 // its data revision, its descriptor or one of its axes changed). A zoom on one axis recomputes
 // only the series drawn on it.
+import {
+    identityTransform,
+    sameTransform,
+    scaleTransform,
+    type ViewTransform,
+} from "../coord/view-transform.ts";
 import type { ChartData, StoredSeries } from "../data/create-chart-data.ts";
 import { downsampleMinMax } from "../downsample/downsample-min-max.ts";
 import {
@@ -14,8 +20,14 @@ import { type BarRect, barRects } from "../geometry/bar-rects.ts";
 import { type Direction, inlineRange } from "../geometry/inline-range.ts";
 import { linePath } from "../geometry/line-path.ts";
 import { projectPoints } from "../geometry/project-points.ts";
-import type { ChartLayout } from "../marks/chart-layout.ts";
+import type { ChartLayout, LayoutInput } from "../marks/chart-layout.ts";
+import {
+    type BufferView,
+    createBufferView,
+} from "../marks/create-buffer-view.ts";
 import type { LayoutView } from "../marks/create-layout-view.ts";
+import { emptyMarkBuffers, type MarkBuffers } from "../marks/mark-buffers.ts";
+import { barBuffers, seriesBuffers } from "../marks/series-buffers.ts";
 import type {
     AxisDescriptor,
     ChartState,
@@ -231,6 +243,8 @@ function buildSeries(
     bars: readonly BarRect[],
     /** runs a lazy part (projection, downsampling) when it is first read, counting its time */
     timed: <T>(work: () => T) => T,
+    /** the series' buffers, counted as a layout run when new */
+    buffersOf: (made: () => MarkBuffers) => MarkBuffers,
 ): SeriesView {
     const base = {
         seriesId: descriptor.id,
@@ -238,8 +252,10 @@ function buildSeries(
         xAxisId: descriptor.xAxisId,
         yAxisId: descriptor.yAxisId,
     };
-    if (!stored || descriptor.kind === "bar" || xAxis.scale.kind === "band") {
-        return Object.freeze({
+    // no geometry of its own: a bar series' rectangles (made on first read), or nothing
+    const flat = () => {
+        let buffers: MarkBuffers | undefined;
+        const view = {
             ...base,
             points: new Float32Array(),
             length: 0,
@@ -248,22 +264,30 @@ function buildSeries(
             path: "",
             line: "",
             bars,
+            transform: identityTransform(),
+        };
+        Object.defineProperty(view, "buffers", {
+            enumerable: true,
+            get: () => {
+                buffers ??=
+                    bars.length > 0
+                        ? buffersOf(() => timed(() => barBuffers(bars)))
+                        : emptyMarkBuffers();
+                return buffers;
+            },
         });
+        return Object.freeze(view) as SeriesView;
+    };
+    if (!stored || descriptor.kind === "bar" || xAxis.scale.kind === "band") {
+        return flat();
     }
     const xScale = xAxis.scale;
     const yScale = yAxis.scale.kind === "band" ? undefined : yAxis.scale;
-    if (!yScale) {
-        return Object.freeze({
-            ...base,
-            points: new Float32Array(),
-            length: 0,
-            start: 0,
-            downsampled: false,
-            path: "",
-            line: "",
-            bars,
-        });
-    }
+    if (!yScale) return flat();
+    const buffers = buffersOf(() =>
+        seriesBuffers(descriptor.id, descriptor.kind, stored),
+    );
+    const transform: ViewTransform = scaleTransform(xScale, yScale);
     if (descriptor.kind === "scatter") {
         // projected on first read: a renderer that previews a zoom by transforming its last frame,
         // and the hover (which queries the data through the scales), never pay for it
@@ -276,17 +300,20 @@ function buildSeries(
             path: "",
             line: "",
             bars,
+            buffers,
+            transform,
         };
         Object.defineProperty(view, "points", {
             enumerable: true,
             get: () => {
+                // the series' buffers through its transform (Epic G)
                 points ??= timed(() =>
                     projectPoints(
                         stored.x,
                         stored.y,
                         stored.length,
-                        xScale,
-                        yScale,
+                        transform.x,
+                        transform.y,
                     ),
                 );
                 return points;
@@ -321,8 +348,8 @@ function buildSeries(
             sampled.x,
             sampled.y,
             sampled.length,
-            xScale,
-            yScale,
+            transform.x,
+            transform.y,
         );
         const [d0, d1] = yAxis.domain;
         const zero = yScale.map(
@@ -345,7 +372,7 @@ function buildSeries(
         geometry ??= timed(build);
         return geometry;
     };
-    const view = { ...base, bars };
+    const view = { ...base, bars, buffers, transform };
     for (const key of [
         "points",
         "length",
@@ -390,7 +417,20 @@ export function createViewComputer(
         computeMs: 0,
         recomputedSeries: 0,
         computations: 0,
+        layoutRuns: 0,
     };
+    let layoutRuns = 0;
+    const seenBuffers = new WeakSet<MarkBuffers>();
+    const buffersOf = (made: () => MarkBuffers) => {
+        const buffers = made();
+        if (!seenBuffers.has(buffers)) {
+            seenBuffers.add(buffers);
+            layoutRuns += 1;
+        }
+        return buffers;
+    };
+    /** a buffer layout's view, kept while its layout key holds (a viewport step reuses it) */
+    let bufferCache: { key: readonly unknown[]; view: BufferView } | undefined;
     /** the lazy parts' time, added to the view that made them (read with the stats) */
     let lazyMs = 0;
     const timed = <T>(work: () => T): T => {
@@ -542,6 +582,7 @@ export function createViewComputer(
                         plot,
                         Object.freeze(bars),
                         timed,
+                        buffersOf,
                     ),
                 };
             }
@@ -576,27 +617,63 @@ export function createViewComputer(
             : Object.freeze(axisBy);
         let layoutView: LayoutView | undefined;
         if (chartLayout) {
-            const key = [
+            const input: LayoutInput = {
                 state,
-                revision,
-                finalPlot,
-                finalAxisBy,
-                layoutRevision,
+                data,
+                plot: finalPlot,
                 direction,
-            ];
-            if (!layoutCache || !sameKey(layoutCache.key, key)) {
-                layoutCache = {
-                    key,
-                    view: chartLayout.view({
-                        state,
-                        data,
-                        plot: finalPlot,
-                        direction,
-                        axisBy: finalAxisBy,
-                    }),
-                };
+                axisBy: finalAxisBy,
+            };
+            if (chartLayout.buffers) {
+                // the pipeline: a new layout only when what places the marks changed; a viewport
+                // step is a new transform over the same buffers and index
+                const key = [
+                    state.series,
+                    state.axes,
+                    revision,
+                    finalPlot.x,
+                    finalPlot.y,
+                    finalPlot.width,
+                    finalPlot.height,
+                    layoutRevision,
+                    direction,
+                    ...(chartLayout.layoutKey?.(input) ?? []),
+                ];
+                const transform =
+                    chartLayout.transform?.(input) ?? identityTransform();
+                if (!bufferCache || !sameKey(bufferCache.key, key)) {
+                    layoutRuns += 1;
+                    bufferCache = {
+                        key,
+                        view: createBufferView({
+                            ...chartLayout.buffers(input),
+                            transform,
+                        }),
+                    };
+                } else if (
+                    !sameTransform(bufferCache.view.transform, transform)
+                ) {
+                    bufferCache = {
+                        key,
+                        view: bufferCache.view.withTransform(transform),
+                    };
+                }
+                layoutView = bufferCache.view;
+            } else if (chartLayout.view) {
+                const key = [
+                    state,
+                    revision,
+                    finalPlot,
+                    finalAxisBy,
+                    layoutRevision,
+                    direction,
+                ];
+                if (!layoutCache || !sameKey(layoutCache.key, key)) {
+                    layoutRuns += 1;
+                    layoutCache = { key, view: chartLayout.view(input) };
+                }
+                layoutView = layoutCache.view;
             }
-            layoutView = layoutCache.view;
         }
         const view: ChartView = Object.freeze({
             width: layout.width,
@@ -618,6 +695,7 @@ export function createViewComputer(
             computeMs: now() - started,
             recomputedSeries: recomputed,
             computations: stats.computations + 1,
+            layoutRuns,
         };
         return view;
     }
@@ -628,6 +706,7 @@ export function createViewComputer(
         stats: (): ViewStats => ({
             ...stats,
             computeMs: stats.computeMs + lazyMs,
+            layoutRuns,
         }),
     };
 }

@@ -31,8 +31,21 @@ export {
     viewportReset,
     viewportZoom,
 } from "./commands/viewport.ts";
+export { cartesianTransform } from "./coord/cartesian-transform.ts";
 export type { CoordinateSystem } from "./coord/coordinate-system.ts";
 export { createCartesian } from "./coord/create-cartesian.ts";
+export {
+    type AxisTransform,
+    affineTransform,
+    identityTransform,
+    isStraight,
+    relativeTransform,
+    sameTransform,
+    scaleAxisTransform,
+    scaleTransform,
+    sizeFactor,
+    type ViewTransform,
+} from "./coord/view-transform.ts";
 export {
     type ChartData,
     createChartData,
@@ -94,6 +107,12 @@ export { type Direction, inlineRange } from "./geometry/inline-range.ts";
 export { linePath } from "./geometry/line-path.ts";
 export { type PixelMap, projectPoints } from "./geometry/project-points.ts";
 export {
+    type BufferIndex,
+    type BufferIndexOptions,
+    type BufferMarkRef,
+    createBufferIndex,
+} from "./hit/create-buffer-index.ts";
+export {
     createScatterIndex,
     type IndexScale,
     type ScatterIndex,
@@ -121,6 +140,7 @@ export {
 } from "./keyboard/keymap.ts";
 export { navigateGroups } from "./keyboard/navigate-groups.ts";
 export type {
+    BufferLayout,
     ChartLayout,
     LayoutGestureContext,
     LayoutInput,
@@ -128,16 +148,47 @@ export type {
     LayoutPress,
 } from "./marks/chart-layout.ts";
 export {
+    type BufferView,
+    type BufferViewOptions,
+    createBufferView,
+    isBufferView,
+} from "./marks/create-buffer-view.ts";
+export {
     createLayoutView,
     type LayoutView,
     type LayoutViewOptions,
 } from "./marks/create-layout-view.ts";
+export {
+    createMarkBuffersBuilder,
+    type MarkBuffersBuilder,
+    type MarkExtras,
+    type MarkShapeWriter,
+    marksToBuffers,
+} from "./marks/create-mark-buffers-builder.ts";
 export type {
     Guide,
     LayoutFrame,
     Mark,
     MarkShape,
 } from "./marks/mark.ts";
+export {
+    type ArcRun,
+    type BoxRun,
+    type CandleRun,
+    type CircleRun,
+    type Column,
+    columnAt,
+    emptyMarkBuffers,
+    indexAt,
+    type MarkBuffers,
+    type MarkKind,
+    type MarkRun,
+    type PolygonRun,
+    type PolylineRun,
+    type RectRun,
+    type RibbonRun,
+    runOffsets,
+} from "./marks/mark-buffers.ts";
 export {
     angleOf,
     inRings,
@@ -146,6 +197,12 @@ export {
     shapeDistance,
 } from "./marks/mark-hit.ts";
 export { markPath } from "./marks/mark-path.ts";
+export {
+    createMarkCursor,
+    type MarkCursor,
+    materializeMark,
+    shapeAt,
+} from "./marks/materialize-mark.ts";
 export type {
     ChartGetKey,
     ChartGetMap,

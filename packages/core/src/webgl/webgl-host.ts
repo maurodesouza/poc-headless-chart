@@ -42,6 +42,8 @@ export function webglHostOf(canvas: WebglCanvas): WebglHost {
         context: (target) =>
             (target as unknown as HTMLCanvasElement).getContext("webgl2", {
                 antialias: true,
+                // the marks painter fills a batch once per pixel, and polygons even-odd
+                stencil: true,
                 premultipliedAlpha: true,
                 preserveDrawingBuffer: false,
             }),

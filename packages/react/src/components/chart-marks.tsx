@@ -1,6 +1,12 @@
-import type { Mark } from "@poc/chart";
+import {
+    isBufferView,
+    type LayoutView,
+    type Mark,
+    relativeTransform,
+} from "@poc/chart";
 import * as React from "react";
 import { useEngineValue, useModelValue } from "../hooks/internal.ts";
+import { useChartGesture } from "../hooks/use-chart-gesture.ts";
 import { useChartLayout } from "../hooks/use-chart-layout.ts";
 import { MemoCall } from "../utils/memo-call.tsx";
 import {
@@ -36,7 +42,26 @@ const defaultMark = (mark: Mark) => <ChartMark mark={mark} />;
  */
 export function ChartMarks(props: ChartMarksProps): React.ReactElement {
     const { seriesId, part, selected, hovered, children, ...rest } = props;
-    const layout = useChartLayout();
+    const current = useChartLayout();
+    const gesture = useChartGesture();
+    // a layout on the render pipeline (Epic G): during a zoom or a pan the marks drawn at rest stay,
+    // and one transform on the layer follows the viewport; the marks are drawn again at rest
+    const rest$ = React.useRef<LayoutView | undefined>(undefined);
+    const atRest = rest$.current;
+    // one straight transform from the rest to the step (a curved axis has none: drawn again)
+    const step =
+        (gesture.zooming || gesture.panning) &&
+        hovered === undefined &&
+        selected === undefined &&
+        current !== undefined &&
+        isBufferView(current) &&
+        atRest !== undefined &&
+        isBufferView(atRest) &&
+        atRest.buffers === current.buffers
+            ? relativeTransform(atRest.transform, current.transform)
+            : undefined;
+    if (!step) rest$.current = current;
+    const layout = step ? atRest : current;
     const hover = useEngineValue(["hover"], (engine) =>
         hovered ? (engine.get("hover")?.target ?? null) : undefined,
     );
@@ -44,7 +69,8 @@ export function ChartMarks(props: ChartMarksProps): React.ReactElement {
         selected ? state.selection : undefined,
     );
     const marks = React.useMemo(() => {
-        const all = layout?.marks ?? [];
+        // the hovered and selected marks are made on their own: a layout on the render pipeline
+        // makes every mark as an object only when all of them are read (Epic G)
         if (hover !== undefined) {
             const mark = hover ? layout?.markOf(hover) : undefined;
             return mark ? [mark] : [];
@@ -55,6 +81,7 @@ export function ChartMarks(props: ChartMarksProps): React.ReactElement {
                 return mark ? [mark] : [];
             });
         }
+        const all = layout?.marks ?? [];
         if (seriesId === undefined && part === undefined) return all;
         return all.filter(
             (mark) =>
@@ -67,6 +94,11 @@ export function ChartMarks(props: ChartMarksProps): React.ReactElement {
         state: { count: marks.length },
         props: {
             ...dataAttributes({ "chart-part": "marks" }),
+            ...(step
+                ? {
+                      transform: `matrix(${step.x.k} 0 0 ${step.y.k} ${step.x.t} ${step.y.t})`,
+                  }
+                : {}),
             children: marks.map((mark) => (
                 <MemoCall
                     key={`${mark.seriesId}\u0000${mark.index}\u0000${mark.part ?? ""}`}
