@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createScatterIndex } from "../../src/hit/create-scatter-index.ts";
+import {
+    createScatterIndex,
+    sampleLevelOf,
+} from "../../src/hit/create-scatter-index.ts";
 import { createLinearScale } from "../../src/scale/create-linear-scale.ts";
 import { createLogScale } from "../../src/scale/create-log-scale.ts";
 
@@ -152,5 +155,123 @@ describe("createScatterIndex", () => {
         expect(index.nearest(scale, scale, 50, 50, 5)?.index).toBe(1);
         expect(index.nearest(scale, scale, 95, 95, 5)).toBeUndefined();
         expect(index.nearest(scale, scale, -500, -500, 5)).toBeUndefined();
+    });
+
+    it("answers a range query with the cells that hold every point of the box (Epic F)", () => {
+        const next = seeded(17);
+        const length = 100_000;
+        const x = new Float64Array(length).map(() => next() * 100);
+        const y = new Float64Array(length).map(() => next() * next() * 50);
+        const index = createScatterIndex(x, y, length);
+        expect(index.cells).toBeUndefined();
+        index.prepare(() => false);
+        const cells = index.cells;
+        if (!cells) throw new Error("no cells");
+        for (const [x0, x1, y0, y1] of [
+            [0, 100, 0, 50],
+            [40, 45, 10, 12],
+            [99.5, 120, -5, 0.5],
+        ] as const) {
+            const box = index.cellsIn(x1, x0, y0, y1);
+            if (!box) throw new Error("no box");
+            const found = new Set<number>();
+            for (let row = box.fromRow; row <= box.toRow; row++) {
+                const from =
+                    cells.cellStart[row * cells.columns + box.fromColumn];
+                const to =
+                    cells.cellStart[row * cells.columns + box.toColumn + 1];
+                for (let k = from as number; k < (to as number); k++) {
+                    found.add(cells.entries[k] as number);
+                }
+            }
+            expect(index.countIn(box)).toBe(found.size);
+            // a superset of the box's points
+            for (let i = 0; i < length; i++) {
+                const inside =
+                    (x[i] as number) >= x0 &&
+                    (x[i] as number) <= x1 &&
+                    (y[i] as number) >= y0 &&
+                    (y[i] as number) <= y1;
+                if (inside) expect(found.has(i)).toBe(true);
+            }
+        }
+        expect(index.cellsIn(200, 300, 0, 50)).toBeUndefined();
+        expect(index.cellsIn(Number.NaN, 10, 0, 50)).toBeUndefined();
+    });
+
+    it("gives each point a fixed sample level, half of them each level up", () => {
+        const counts = new Array(32).fill(0) as number[];
+        const n = 1 << 20;
+        for (let i = 0; i < n; i++) {
+            const level = sampleLevelOf(i);
+            counts[level] = (counts[level] as number) + 1;
+            if (i < 1000) expect(sampleLevelOf(i)).toBe(level);
+        }
+        // P(level ≥ k) = 2^-k, within a few percent at these counts
+        for (let k = 1; k <= 8; k++) {
+            let atLeast = 0;
+            for (let j = k; j < 32; j++) atLeast += counts[j] as number;
+            expect(atLeast / (n / 2 ** k)).toBeGreaterThan(0.95);
+            expect(atLeast / (n / 2 ** k)).toBeLessThan(1.05);
+        }
+        // unrelated to the order: the first and the second half sample alike
+        let first = 0;
+        let second = 0;
+        for (let i = 0; i < n; i++) {
+            if (sampleLevelOf(i) >= 4) {
+                if (i < n / 2) first++;
+                else second++;
+            }
+        }
+        expect(Math.abs(first - second) / (first + second)).toBeLessThan(0.02);
+    });
+
+    it("puts each cell's points in sample order, in steps, without changing an answer", () => {
+        const next = seeded(23);
+        const length = 200_000;
+        // a dense cluster: cells of many points (the counting sort) and of few (insertion)
+        const x = new Float64Array(length).map((_, i) =>
+            i % 3 === 0 ? 50 + next() * 0.5 : next() * 100,
+        );
+        const y = new Float64Array(length).map((_, i) =>
+            i % 3 === 0 ? 20 + next() * 0.5 : next() * 50,
+        );
+        const sampled = createScatterIndex(x, y, length);
+        const plain = createScatterIndex(x, y, length);
+        let steps = 0;
+        while (!sampled.prepareSample(() => true)) steps++;
+        expect(steps).toBeGreaterThan(3);
+        expect(sampled.sampled).toBe(true);
+        const cells = sampled.cells;
+        if (!cells?.topLevel) throw new Error("no sample order");
+        const total = cells.columns * cells.rows;
+        let largest = 0;
+        for (let cell = 0; cell < total; cell++) {
+            const from = cells.cellStart[cell] as number;
+            const to = cells.cellStart[cell + 1] as number;
+            largest = Math.max(largest, to - from);
+            if (to > from) {
+                expect(cells.topLevel[cell]).toBe(
+                    sampleLevelOf(cells.entries[from] as number),
+                );
+            }
+            for (let k = from + 1; k < to; k++) {
+                const a = cells.entries[k - 1] as number;
+                const b = cells.entries[k] as number;
+                const la = sampleLevelOf(a);
+                const lb = sampleLevelOf(b);
+                expect(la > lb || (la === lb && a < b)).toBe(true);
+            }
+        }
+        expect(largest).toBeGreaterThan(24);
+        const xScale = createLinearScale({ domain: [0, 100], range: [0, 800] });
+        const yScale = createLinearScale({ domain: [0, 50], range: [400, 0] });
+        for (let query = 0; query < 200; query++) {
+            const px = query === 0 ? 400 : next() * 800;
+            const py = query === 0 ? 240 : next() * 400;
+            expect(sampled.nearest(xScale, yScale, px, py, 24)).toEqual(
+                plain.nearest(xScale, yScale, px, py, 24),
+            );
+        }
     });
 });

@@ -6,7 +6,48 @@
 // pointer sat on the plot (docs/reports/performance.md, "Causes"). At 10 M points the build is a
 // few hundred milliseconds, so it can also run in steps (`prepare`), in the page's idle time after
 // the first frame (Epic E, decision 57): the chart answers "not ready" until it is built.
+//
+// The same cells answer range queries (Epic F, #32): the points of a data box are the entries of
+// its rows' runs of cells, so a canvas gesture step reads only the points in view. Once the grid is
+// built, `prepareSample` puts each cell's points in sample order (highest `sampleLevelOf` first),
+// so a uniform sample of any box is the head of each of its cells: no per-point memory added.
 import type { Hit } from "./hit.ts";
+
+/**
+ * A point's sample level, fixed by its index: a 32-bit hash's leading zeros, so half the points
+ * have level 0, a quarter level 1, and the points of level `k` or more are a uniform sample of
+ * about one in 2^k of any set of points, unrelated to their order.
+ */
+export function sampleLevelOf(index: number): number {
+    // a 32-bit integer mix (good avalanche): neighbouring indexes get unrelated levels
+    let h = index | 0;
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x7feb352d);
+    h ^= h >>> 15;
+    h = Math.imul(h, 0x846ca68b);
+    h ^= h >>> 16;
+    return Math.min(31, Math.clz32(h));
+}
+
+/** A box of the grid's cells (inclusive), from a range query. */
+export interface CellBox {
+    readonly fromColumn: number;
+    readonly toColumn: number;
+    readonly fromRow: number;
+    readonly toRow: number;
+}
+
+/** The grid's cells as typed arrays, for range reads (built grid only). */
+export interface ScatterCells {
+    readonly columns: number;
+    readonly rows: number;
+    /** cell c's points are `entries[cellStart[c] .. cellStart[c + 1])`, row-major */
+    readonly cellStart: Int32Array;
+    /** point indexes, by cell (in sample order once `sampled`) */
+    readonly entries: Int32Array;
+    /** per cell, the highest sample level of its points (once `sampled`) */
+    readonly topLevel: Uint8Array | undefined;
+}
 
 /** A scale the query reads: value to pixel and back (linear and time scales). */
 export interface IndexScale {
@@ -33,6 +74,28 @@ export interface ScatterIndex {
      * thousand points) and returns whether the grid is built. A query finishes what is left.
      */
     prepare(stop: () => boolean): boolean;
+    /**
+     * The cells holding the points of the data box `[x0, x1] × [y0, y1]` (built grid only), or
+     * undefined when the box misses the grid. Their points are a superset of the box's.
+     */
+    cellsIn(
+        x0: number,
+        x1: number,
+        y0: number,
+        y1: number,
+    ): CellBox | undefined;
+    /** how many points the box's cells hold (built grid only) */
+    countIn(box: CellBox): number;
+    /** the grid's arrays (undefined until built) */
+    readonly cells: ScatterCells | undefined;
+    /** whether every cell's points are in sample order (`prepareSample`) */
+    readonly sampled: boolean;
+    /**
+     * Puts each cell's points in sample order (by `sampleLevelOf`, highest first, then by index),
+     * building the grid first if needed, a step at a time as `prepare`; true when done. The
+     * nearest-point answers are unchanged (they never depended on the order in a cell).
+     */
+    prepareSample(stop: () => boolean): boolean;
 }
 
 interface Grid {
@@ -187,11 +250,148 @@ export function createScatterIndex(
         return grid as Grid;
     };
 
+    // the sample order's state between steps: the next cell, and its result per cell
+    let sampleCell = 0;
+    let topLevel: Uint8Array | undefined;
+    let sampled = false;
+    let levels = new Uint8Array(64);
+    let scratch = new Int32Array(64);
+    const bucket = new Int32Array(33);
+
+    /** Sorts one cell's entries by level, highest first, keeping the index order within a level. */
+    const sortCell = (out: Int32Array, from: number, to: number): number => {
+        const n = to - from;
+        if (n === 0) return 0;
+        if (n === 1) return sampleLevelOf(out[from] as number);
+        if (levels.length < n) {
+            levels = new Uint8Array(n * 2);
+            scratch = new Int32Array(n * 2);
+        }
+        let top = 0;
+        for (let k = 0; k < n; k++) {
+            const level = sampleLevelOf(out[from + k] as number);
+            levels[k] = level;
+            if (level > top) top = level;
+        }
+        if (n <= 24) {
+            // insertion sort: stable, and cheapest for the few points of most cells
+            for (let k = 1; k < n; k++) {
+                const entry = out[from + k] as number;
+                const level = levels[k] as number;
+                let j = k - 1;
+                while (j >= 0 && (levels[j] as number) < level) {
+                    out[from + j + 1] = out[from + j] as number;
+                    levels[j + 1] = levels[j] as number;
+                    j--;
+                }
+                out[from + j + 1] = entry;
+                levels[j + 1] = level;
+            }
+            return top;
+        }
+        // counting sort by level, highest first (stable)
+        bucket.fill(0);
+        for (let k = 0; k < n; k++) {
+            const level = levels[k] as number;
+            bucket[31 - level + 1] = (bucket[31 - level + 1] as number) + 1;
+        }
+        for (let b = 1; b < 33; b++) {
+            bucket[b] = (bucket[b] as number) + (bucket[b - 1] as number);
+        }
+        for (let k = 0; k < n; k++) {
+            const slot = 31 - (levels[k] as number);
+            scratch[bucket[slot] as number] = out[from + k] as number;
+            bucket[slot] = (bucket[slot] as number) + 1;
+        }
+        out.set(scratch.subarray(0, n), from);
+        return top;
+    };
+
+    const prepareSample = (stop: () => boolean): boolean => {
+        if (sampled) return true;
+        if (!prepare(stop)) return false;
+        const { cellStart, entries: out, columns, rows } = grid as Grid;
+        const total = columns * rows;
+        topLevel ??= new Uint8Array(total);
+        const tops = topLevel;
+        while (sampleCell < total) {
+            const end = Math.min(total, sampleCell + 4096);
+            for (let cell = sampleCell; cell < end; cell++) {
+                tops[cell] = sortCell(
+                    out,
+                    cellStart[cell] as number,
+                    cellStart[cell + 1] as number,
+                );
+            }
+            sampleCell = end;
+            if (sampleCell < total && stop()) return false;
+        }
+        sampled = true;
+        return true;
+    };
+
     return {
         get built() {
             return grid !== undefined;
         },
         prepare,
+        get sampled() {
+            return sampled;
+        },
+        prepareSample,
+        get cells(): ScatterCells | undefined {
+            if (!grid) return undefined;
+            return {
+                columns: grid.columns,
+                rows: grid.rows,
+                cellStart: grid.cellStart,
+                entries: grid.entries,
+                topLevel: sampled ? topLevel : undefined,
+            };
+        },
+        cellsIn(x0, x1, y0, y1) {
+            if (!grid || length === 0) return undefined;
+            const { minX, minY, cellX, cellY, columns, rows } = grid;
+            const lowX = Math.min(x0, x1);
+            const highX = Math.max(x0, x1);
+            const lowY = Math.min(y0, y1);
+            const highY = Math.max(y0, y1);
+            // NaN bounds fail every comparison: no box
+            if (
+                !(highX >= minX && highY >= minY) ||
+                !(lowX <= minX + cellX * columns && lowY <= minY + cellY * rows)
+            ) {
+                return undefined;
+            }
+            const column = (value: number) =>
+                Math.max(
+                    0,
+                    Math.min(columns - 1, Math.floor((value - minX) / cellX)),
+                );
+            const row = (value: number) =>
+                Math.max(
+                    0,
+                    Math.min(rows - 1, Math.floor((value - minY) / cellY)),
+                );
+            return {
+                fromColumn: column(lowX),
+                toColumn: column(highX),
+                fromRow: row(lowY),
+                toRow: row(highY),
+            };
+        },
+        countIn(box) {
+            if (!grid) return 0;
+            const { cellStart, columns } = grid;
+            let total = 0;
+            // a row's run of cells is one stretch of the entries
+            for (let r = box.fromRow; r <= box.toRow; r++) {
+                total +=
+                    (cellStart[r * columns + box.toColumn + 1] as number) -
+                    (cellStart[r * columns + box.fromColumn] as number);
+            }
+            return total;
+        },
         nearest(xScale, yScale, px, py, radius) {
             if (length === 0) return undefined;
             grid ??= build();
