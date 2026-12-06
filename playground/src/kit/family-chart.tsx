@@ -38,6 +38,8 @@ export function FamilyChart(props: {
     height?: string;
     /** HTML over the plot: a donut's centre, labels */
     overlay?: ReactNode;
+    /** under the plot: a canvas the marks are painted on */
+    underlay?: ReactNode;
     /** controls under the chart (buttons that run commands) */
     controls?: ReactNode;
     zoomAxisId?: string;
@@ -75,6 +77,7 @@ export function FamilyChart(props: {
                     data-testid="chart"
                     className={`relative ${props.height ?? "h-[300px]"} w-full select-none rounded-md bg-base`}
                 >
+                    {props.underlay}
                     <Chart.Plot
                         aria-label={props.label}
                         aria-roledescription={props.roledescription}

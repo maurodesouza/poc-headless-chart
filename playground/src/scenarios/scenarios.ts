@@ -141,6 +141,24 @@ export const SCENARIOS: readonly Scenario[] = [
         load: () => import("./polar-gallery/polar-gallery.tsx"),
     },
     {
+        id: "hierarchy-gallery",
+        title: "Hierarchy: treemap, sunburst, icicle",
+        question: "Q8",
+        load: () => import("./hierarchy-gallery/hierarchy-gallery.tsx"),
+    },
+    {
+        id: "sankey",
+        title: "Flow: sankey",
+        question: "Q8",
+        load: () => import("./sankey/sankey.tsx"),
+    },
+    {
+        id: "graph-5k",
+        title: "Network: 5 000 nodes, force layout on canvas",
+        question: "Q8",
+        load: () => import("./graph-5k/graph-5k.tsx"),
+    },
+    {
         id: "contract-bare",
         title: "Contract: bare parts",
         hidden: true,

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { categorySeries } from "../src/categories/category-series.ts";
+import { communityGraph } from "../src/graph/community-graph.ts";
+import { folderTree } from "../src/hierarchy/folder-tree.ts";
 import { clusteredScatter } from "../src/scatter/clustered-scatter.ts";
 import { randomWalk } from "../src/series/random-walk.ts";
 
@@ -57,5 +59,28 @@ describe("the dataset generator", () => {
         expect(new Set(set.categories).size).toBe(12);
         expect(set.values).toHaveLength(3);
         expect(set.values[0]?.length).toBe(12);
+    });
+});
+
+describe("folderTree and communityGraph", () => {
+    it("are deterministic, parents before children, links between known nodes", () => {
+        const tree = folderTree({ seed: 3 });
+        expect(folderTree({ seed: 3 })).toEqual(tree);
+        const seen = new Set<string>();
+        for (const row of tree) {
+            if (row.parentId !== null)
+                expect(seen.has(row.parentId)).toBe(true);
+            seen.add(row.id);
+        }
+        expect(tree.some((row) => row.value !== undefined)).toBe(true);
+        const graph = communityGraph({ nodes: 500, groups: 5 });
+        expect(graph.nodes).toHaveLength(500);
+        const ids = new Set(graph.nodes.map((node) => node.id));
+        expect(
+            graph.links.every(
+                (link) => ids.has(link.source) && ids.has(link.target),
+            ),
+        ).toBe(true);
+        expect(graph.links.length).toBeGreaterThanOrEqual(495);
     });
 });

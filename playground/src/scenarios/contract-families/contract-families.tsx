@@ -8,6 +8,13 @@ import {
     type ChartLayout,
     createChartData,
 } from "@poc/chart-react";
+import {
+    createGraphLayout,
+    createHierarchyLayout,
+    createSankeyLayout,
+    graphData,
+    hierarchyData,
+} from "@poc/chart-react/layout";
 import { createPolarLayout } from "@poc/chart-react/polar";
 import { useMemo } from "react";
 
@@ -23,6 +30,43 @@ function values(entries: Record<string, readonly number[]>): ChartData {
     }
     return data;
 }
+
+function hierarchy(): ChartData {
+    const result = hierarchyData([
+        { id: "r" },
+        { id: "a", parentId: "r", value: 2 },
+        { id: "b", parentId: "r" },
+        { id: "b1", parentId: "b", value: 1 },
+    ]);
+    const data = createChartData();
+    if (result.ok) data.set("t", result.value.values);
+    return data;
+}
+
+function graph(): ChartData {
+    const result = graphData(
+        [{ id: "x" }, { id: "y" }, { id: "z" }],
+        [
+            { source: "x", target: "y", value: 2 },
+            { source: "y", target: "z", value: 1 },
+        ],
+    );
+    const data = createChartData();
+    if (result.ok) {
+        data.set("nodes", result.value.nodes);
+        data.set("links", result.value.links);
+    }
+    return data;
+}
+
+const GRAPH_DOCUMENT: ChartDocument = {
+    version: 1,
+    axes: [],
+    series: [
+        { id: "nodes", kind: "node" },
+        { id: "links", kind: "link" },
+    ],
+};
 
 function Bare(props: {
     id: string;
@@ -65,6 +109,28 @@ export default function ContractFamilies() {
                 } satisfies ChartDocument,
                 data: values({ a: [3, 5, 2, 4], g: [40], p: [1, 2, 3] }),
                 layout: createPolarLayout({ bands: [50, 100] }),
+            },
+            {
+                id: "hierarchy",
+                document: {
+                    version: 1,
+                    axes: [],
+                    series: [{ id: "t", kind: "sunburst" }],
+                } satisfies ChartDocument,
+                data: hierarchy(),
+                layout: createHierarchyLayout(),
+            },
+            {
+                id: "sankey",
+                document: GRAPH_DOCUMENT,
+                data: graph(),
+                layout: createSankeyLayout(),
+            },
+            {
+                id: "network",
+                document: GRAPH_DOCUMENT,
+                data: graph(),
+                layout: createGraphLayout(),
             },
         ],
         [],

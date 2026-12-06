@@ -1,6 +1,6 @@
 import type { Mark } from "@poc/chart";
 import * as React from "react";
-import { useModelValue } from "../hooks/internal.ts";
+import { useEngineValue, useModelValue } from "../hooks/internal.ts";
 import { useChartLayout } from "../hooks/use-chart-layout.ts";
 import { MemoCall } from "../utils/memo-call.tsx";
 import {
@@ -22,6 +22,8 @@ export type ChartMarksProps = SvgPartProps<ChartMarksState, SVGGElement> & {
     part?: string | null;
     /** only the selected marks: a canvas-drawn layout's selection in the DOM */
     selected?: boolean;
+    /** only the hovered mark: a canvas-drawn layout's hover in the DOM */
+    hovered?: boolean;
     /** called per mark (default: a bare `Chart.Mark`); a stable function re-renders the fewest */
     children?: (mark: Mark) => React.ReactNode;
 };
@@ -33,13 +35,20 @@ const defaultMark = (mark: Mark) => <ChartMark mark={mark} />;
  * layout, in drawing order.
  */
 export function ChartMarks(props: ChartMarksProps): React.ReactElement {
-    const { seriesId, part, selected, children, ...rest } = props;
+    const { seriesId, part, selected, hovered, children, ...rest } = props;
     const layout = useChartLayout();
+    const hover = useEngineValue(["hover"], (engine) =>
+        hovered ? (engine.get("hover")?.target ?? null) : undefined,
+    );
     const selection = useModelValue((state) =>
         selected ? state.selection : undefined,
     );
     const marks = React.useMemo(() => {
         const all = layout?.marks ?? [];
+        if (hover !== undefined) {
+            const mark = hover ? layout?.markOf(hover) : undefined;
+            return mark ? [mark] : [];
+        }
         if (selection) {
             return selection.flatMap((point) => {
                 const mark = layout?.markOf(point);
@@ -52,7 +61,7 @@ export function ChartMarks(props: ChartMarksProps): React.ReactElement {
                 (seriesId === undefined || mark.seriesId === seriesId) &&
                 (part === undefined || (mark.part ?? null) === part),
         );
-    }, [layout, selection, seriesId, part]);
+    }, [layout, selection, hover, seriesId, part]);
     const render = children ?? defaultMark;
     return useRenderElement("g", rest, {
         state: { count: marks.length },

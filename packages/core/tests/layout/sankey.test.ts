@@ -150,3 +150,26 @@ describe("the sankey layout", () => {
         expect([3, 4]).toContain(engine.get("focused-point")?.index);
     });
 });
+
+describe("the sankey's announcements", () => {
+    it("say a node's flow and its place in its column, a link's value among its source's", () => {
+        const { engine } = chart();
+        engine.run("key", { key: "ArrowDown" });
+        engine.run("key", { key: "ArrowRight" });
+        expect(engine.get("announcement")).toMatchObject({
+            kind: "focus",
+            seriesId: "nodes",
+            index: 2,
+            y: 10,
+            position: 1,
+            count: 1,
+        });
+        engine.run("key", { key: ">" });
+        expect(engine.get("announcement")).toMatchObject({
+            kind: "focus",
+            seriesId: "links",
+            count: 2,
+            fields: { source: 2 },
+        });
+    });
+});

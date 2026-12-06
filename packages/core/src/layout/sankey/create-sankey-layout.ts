@@ -4,6 +4,7 @@
 // `<` from a node to its first incoming link and from a link to its source. A cycle is refused by
 // the layout: nothing is drawn and `error()` says why.
 import type { CommandError } from "../../commands/command-types.ts";
+import type { AnnouncedChange } from "../../keyboard/announcement.ts";
 import type { KeymapEntry } from "../../keyboard/keymap.ts";
 import { keymapOf } from "../../keyboard/keymap.ts";
 import { navigateGroups } from "../../keyboard/navigate-groups.ts";
@@ -213,7 +214,68 @@ export function createSankeyLayout(
             }
             return navigateGroups(columns, context.action, focused);
         },
-        announce: () => undefined,
+        announce: (event): AnnouncedChange | undefined => {
+            // a focus: the flow (not the stored y, which a node has none of), placed in its column
+            // or among its source's links
+            const { before, after } = event;
+            const point = after.focusedPoint;
+            if (
+                event.transient ||
+                !drawn ||
+                !point ||
+                point === before.focusedPoint
+            )
+                return undefined;
+            const { graph, nodeId, linkId, columns } = drawn;
+            const selected = after.selection.some(
+                (entry) =>
+                    entry.seriesId === point.seriesId &&
+                    entry.index === point.index,
+            );
+            if (point.seriesId === nodeId) {
+                const node = graph.nodes[point.index];
+                const column = node ? (columns[node.layer] ?? []) : [];
+                const rank = column.findIndex(
+                    (entry) => entry.index === point.index,
+                );
+                if (!node || rank < 0) return undefined;
+                return {
+                    kind: "focus",
+                    seriesId: nodeId,
+                    index: point.index,
+                    x: point.index,
+                    y: node.value,
+                    position: rank + 1,
+                    count: column.length,
+                    selected,
+                    fields: { layer: node.layer },
+                };
+            }
+            if (point.seriesId === linkId) {
+                const link = graph.links.find(
+                    (entry) => entry.index === point.index,
+                );
+                if (!link) return undefined;
+                const siblings = graph.links
+                    .filter(
+                        (entry) =>
+                            entry.source === link.source && entry.thickness > 0,
+                    )
+                    .sort((a, b) => a.y0 - b.y0);
+                return {
+                    kind: "focus",
+                    seriesId: linkId,
+                    index: point.index,
+                    x: point.index,
+                    y: link.value,
+                    position: siblings.indexOf(link) + 1,
+                    count: siblings.length,
+                    selected,
+                    fields: { source: link.source, target: link.target },
+                };
+            }
+            return undefined;
+        },
     };
     return Object.freeze(layout);
 }

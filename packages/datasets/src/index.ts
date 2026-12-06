@@ -4,6 +4,16 @@ export {
     type CategorySet,
     categorySeries,
 } from "./categories/category-series.ts";
+export {
+    type CommunityGraph,
+    type CommunityGraphOptions,
+    communityGraph,
+} from "./graph/community-graph.ts";
+export {
+    type FolderTreeOptions,
+    folderTree,
+    type TreeRow,
+} from "./hierarchy/folder-tree.ts";
 export { type RandomSource, random } from "./random/random.ts";
 export {
     type ClusteredScatterOptions,
