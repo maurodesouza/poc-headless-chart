@@ -163,10 +163,14 @@ export function ChartRoot(props: ChartRootProps): React.ReactElement {
     } = props;
 
     const [context] = React.useState<ChartContextValue>(() => {
+        // an axis' full domain: the layout's when it has one (a map's plane), else the data's
+        const ofData = dataExtentOf(data);
         const model =
             givenModel ??
             createChartModel(input ?? { version: 1, axes: [], series: [] }, {
-                extentOf: dataExtentOf(data),
+                extentOf: (axisId, state) =>
+                    layout?.extent?.(axisId, state, data) ??
+                    ofData(axisId, state),
                 ...(layout?.commands ? { commands: layout.commands } : {}),
             });
         const engine: ChartEngine = createChartEngine({

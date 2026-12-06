@@ -36,7 +36,14 @@ export type KeyAction =
     | "orbit-left"
     | "orbit-right"
     | "orbit-up"
-    | "orbit-down";
+    | "orbit-down"
+    /** a map: on to the nearest region or point in a compass direction (maps never mirror) */
+    | "go-north"
+    | "go-south"
+    | "go-east"
+    | "go-west"
+    /** a map or a 3D scene: back to the whole view (the viewport's extent, the camera's home) */
+    | "reset-view";
 
 /** One key of the keymap: `KeyboardEvent.key`, with or without Shift (absent: either). */
 export interface KeymapEntry {
