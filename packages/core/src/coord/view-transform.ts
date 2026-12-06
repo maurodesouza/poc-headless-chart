@@ -143,3 +143,23 @@ export function relativeTransform(
 export function sizeFactor(transform: ViewTransform): number {
     return Math.sqrt(Math.abs(transform.x.k * transform.y.k));
 }
+
+const pixelsCache = new WeakMap<ViewTransform, ViewTransform>();
+
+/** The transform of a run whose y is pixels already (`MarkRun.yInPixels`): x mapped, y as it is. */
+export function yInPixelsTransform(transform: ViewTransform): ViewTransform {
+    let pinned = pixelsCache.get(transform);
+    if (!pinned) {
+        pinned = Object.freeze({ x: transform.x, y: IDENTITY.y });
+        pixelsCache.set(transform, pinned);
+    }
+    return pinned;
+}
+
+/** The transform a run is drawn with. */
+export function runTransform(
+    transform: ViewTransform,
+    run: { readonly yInPixels?: boolean },
+): ViewTransform {
+    return run.yInPixels ? yInPixelsTransform(transform) : transform;
+}

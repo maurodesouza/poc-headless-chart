@@ -57,7 +57,9 @@ export function ChartMarks(props: ChartMarksProps): React.ReactElement {
         isBufferView(current) &&
         atRest !== undefined &&
         isBufferView(atRest) &&
-        atRest.buffers === current.buffers
+        atRest.buffers === current.buffers &&
+        // a run in pixels along y (a volume pane) does not follow one transform: drawn again
+        !current.buffers.runs.some((run) => run.yInPixels)
             ? relativeTransform(atRest.transform, current.transform)
             : undefined;
     if (!step) rest$.current = current;

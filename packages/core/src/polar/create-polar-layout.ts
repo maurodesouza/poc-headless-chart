@@ -8,12 +8,16 @@ import type { ChartData } from "../data/create-chart-data.ts";
 import type { KeymapEntry } from "../keyboard/keymap.ts";
 import { keymapOf } from "../keyboard/keymap.ts";
 import { navigateGroups } from "../keyboard/navigate-groups.ts";
-import type { ChartLayout, LayoutInput } from "../marks/chart-layout.ts";
+import type {
+    BufferLayout,
+    ChartLayout,
+    LayoutInput,
+} from "../marks/chart-layout.ts";
 import {
-    createLayoutView,
-    type LayoutView,
-} from "../marks/create-layout-view.ts";
-import type { Guide, LayoutFrame, Mark } from "../marks/mark.ts";
+    createMarkBuffersBuilder,
+    type MarkBuffersBuilder,
+} from "../marks/create-mark-buffers-builder.ts";
+import type { Guide, LayoutFrame } from "../marks/mark.ts";
 import type { PointRef, SeriesDescriptor } from "../model/chart-types.ts";
 import { niceLinearDomain } from "../scale/create-linear-scale.ts";
 import { linearTicks } from "../tick/linear-ticks.ts";
@@ -69,7 +73,9 @@ function polarFrame(
     });
 }
 
+/** An arc mark: its anchor in the middle of its ring and its sweep. */
 const arcMark = (
+    builder: MarkBuffersBuilder,
     seriesId: string,
     index: number,
     cx: number,
@@ -79,27 +85,20 @@ const arcMark = (
     start: number,
     end: number,
     value: number,
-    fields?: Mark["fields"],
-): Mark => {
+    fields?: { readonly [name: string]: number },
+): void => {
     const middle = (start + end) / 2;
     const anchor = (inner + outer) / 2;
-    return Object.freeze({
-        seriesId,
-        index,
-        shape: Object.freeze({
-            type: "arc" as const,
-            cx,
-            cy,
-            innerRadius: inner,
-            outerRadius: outer,
-            startAngle: start,
-            endAngle: end,
-        }),
-        x: cx + anchor * Math.sin(middle),
-        y: cy - anchor * Math.cos(middle),
-        value,
-        ...(fields ? { fields: Object.freeze(fields) } : {}),
-    });
+    builder
+        .mark(
+            seriesId,
+            index,
+            cx + anchor * Math.sin(middle),
+            cy - anchor * Math.cos(middle),
+            value,
+            fields ? { fields } : undefined,
+        )
+        .arc(cx, cy, inner, outer, start, end);
 };
 
 const ringGuide = (
@@ -141,7 +140,7 @@ export function createPolarLayout(
         input: LayoutInput,
         series: readonly SeriesDescriptor[],
         frame: LayoutFrame,
-        marks: Mark[],
+        builder: MarkBuffersBuilder,
         order: PointRef[][],
     ) {
         const start = options.startAngle ?? 0;
@@ -169,19 +168,18 @@ export function createPolarLayout(
                 const middle = angle + sweep / 2;
                 const dx = out ? explodeOffset * Math.sin(middle) : 0;
                 const dy = out ? -explodeOffset * Math.cos(middle) : 0;
-                marks.push(
-                    arcMark(
-                        entry.id,
-                        index,
-                        frame.cx + dx,
-                        frame.cy + dy,
-                        inner,
-                        outer,
-                        angle + padded / 2,
-                        angle + sweep - padded / 2,
-                        value,
-                        { share: value / total },
-                    ),
+                arcMark(
+                    builder,
+                    entry.id,
+                    index,
+                    frame.cx + dx,
+                    frame.cy + dy,
+                    inner,
+                    outer,
+                    angle + padded / 2,
+                    angle + sweep - padded / 2,
+                    value,
+                    { share: value / total },
                 );
                 points.push({ seriesId: entry.id, index });
                 angle += sweep;
@@ -205,7 +203,7 @@ export function createPolarLayout(
         input: LayoutInput,
         series: readonly SeriesDescriptor[],
         frame: LayoutFrame,
-        marks: Mark[],
+        builder: MarkBuffersBuilder,
         guides: Guide[],
         order: PointRef[][],
     ) {
@@ -273,21 +271,7 @@ export function createPolarLayout(
                 ring[2 * index] = x;
                 ring[2 * index + 1] = y;
                 if (!Number.isFinite(raw)) return;
-                marks.push(
-                    Object.freeze({
-                        seriesId: entry.id,
-                        index,
-                        shape: Object.freeze({
-                            type: "circle" as const,
-                            cx: x,
-                            cy: y,
-                            r: 4,
-                        }),
-                        x,
-                        y,
-                        value: raw,
-                    }),
-                );
+                builder.mark(entry.id, index, x, y, raw).circle(x, y, 4);
                 points.push({ seriesId: entry.id, index });
             });
             guides.push(
@@ -312,7 +296,7 @@ export function createPolarLayout(
         input: LayoutInput,
         series: readonly SeriesDescriptor[],
         frame: LayoutFrame,
-        marks: Mark[],
+        builder: MarkBuffersBuilder,
         guides: Guide[],
         order: PointRef[][],
     ) {
@@ -379,21 +363,20 @@ export function createPolarLayout(
             const raw = valuesOf(input.data, entry.id)[0];
             if (raw === undefined || !Number.isFinite(raw)) return;
             const angle = polar.angleOf(clamp(raw));
-            marks.push(
-                arcMark(
-                    entry.id,
-                    0,
-                    frame.cx,
-                    frame.cy,
-                    inner,
-                    outer,
-                    start,
-                    angle,
-                    raw,
-                    {
-                        share: (clamp(raw) - min) / (max - min || 1),
-                    },
-                ),
+            arcMark(
+                builder,
+                entry.id,
+                0,
+                frame.cx,
+                frame.cy,
+                inner,
+                outer,
+                start,
+                angle,
+                raw,
+                {
+                    share: (clamp(raw) - min) / (max - min || 1),
+                },
             );
             const needle = inner * 0.85;
             guides.push(
@@ -424,7 +407,7 @@ export function createPolarLayout(
         input: LayoutInput,
         series: readonly SeriesDescriptor[],
         frame: LayoutFrame,
-        marks: Mark[],
+        builder: MarkBuffersBuilder,
         guides: Guide[],
         order: PointRef[][],
     ) {
@@ -499,18 +482,17 @@ export function createPolarLayout(
                 const a0 = polar.angleOf(index);
                 const a1 = polar.angleOf(index + 1);
                 const gap = Math.min(pad, (a1 - a0) / 2);
-                marks.push(
-                    arcMark(
-                        entry.id,
-                        index,
-                        frame.cx,
-                        frame.cy,
-                        polar.radiusOf(base),
-                        polar.radiusOf(base + raw),
-                        a0 + gap / 2,
-                        a1 - gap / 2,
-                        raw,
-                    ),
+                arcMark(
+                    builder,
+                    entry.id,
+                    index,
+                    frame.cx,
+                    frame.cy,
+                    polar.radiusOf(base),
+                    polar.radiusOf(base + raw),
+                    a0 + gap / 2,
+                    a1 - gap / 2,
+                    raw,
                 );
                 points.push({ seriesId: entry.id, index });
             });
@@ -521,21 +503,30 @@ export function createPolarLayout(
     const layout: ChartLayout = {
         family: "polar",
         commands: [sliceExplode],
-        view(input: LayoutInput): LayoutView {
+        buffers(input: LayoutInput): BufferLayout {
             const visible = input.state.series.filter((entry) => !entry.hidden);
             const kindOf = (kind: string) =>
                 visible.filter((entry) => entry.kind === kind);
             const frame = polarFrame(input, margin, options.innerRadius ?? 0);
-            const marks: Mark[] = [];
+            const builder = createMarkBuffersBuilder();
             const guides: Guide[] = [];
             const order: PointRef[][] = [];
-            pies(input, kindOf("pie"), frame, marks, order);
-            radars(input, kindOf("radar"), frame, marks, guides, order);
-            gauges(input, kindOf("gauge"), frame, marks, guides, order);
-            polarBars(input, kindOf("polar-bar"), frame, marks, guides, order);
+            pies(input, kindOf("pie"), frame, builder, order);
+            radars(input, kindOf("radar"), frame, builder, guides, order);
+            gauges(input, kindOf("gauge"), frame, builder, guides, order);
+            polarBars(
+                input,
+                kindOf("polar-bar"),
+                frame,
+                builder,
+                guides,
+                order,
+            );
             groups = order;
-            return createLayoutView({ marks, guides, frame });
+            return { buffers: builder.finish(), guides, frame };
         },
+        // an exploded slice moves out: the slices are placed again
+        layoutKey: (input) => [input.state.exploded],
         keymap: (direction): readonly KeymapEntry[] =>
             keymapOf(
                 direction,

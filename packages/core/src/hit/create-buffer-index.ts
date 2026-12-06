@@ -204,6 +204,11 @@ export function createBufferIndex(
         let maxPad = 0;
         let order = 0;
         for (const run of buffers.runs) {
+            if (run.yInPixels) {
+                // a pane in pixels along y is drawn, never hit (`MarkRun.yInPixels`)
+                order += run.length;
+                continue;
+            }
             for (let i = 0; i < run.length; i++, order++) {
                 const p = boundsOf(run, i, bounds, order * 4);
                 pad[order] = p;

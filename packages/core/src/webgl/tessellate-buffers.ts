@@ -7,12 +7,12 @@
 // - every outline as stroke segments, drawn as capsules the look's line wide.
 // Consecutive marks of one look are one batch, a polygon a batch of its own, as on the canvas.
 
-import type { BufferLooks } from "../canvas/paint-buffers.ts";
 import {
     columnAt,
     type MarkBuffers,
     type MarkRun,
 } from "../marks/mark-buffers.ts";
+import type { BufferLooks } from "../marks/resolve-looks.ts";
 
 /** A range of a geometry stream: its first item and how many. */
 export interface StreamRange {
@@ -30,13 +30,22 @@ export interface GeometryBatch {
     readonly cover?: StreamRange;
     readonly circles: StreamRange;
     readonly segments: StreamRange;
+    /** its marks' y is pixels (`MarkRun.yInPixels`): only x follows the transform */
+    readonly yInPixels?: boolean;
 }
+
+/** floats per fill vertex */
+export const FILL_FLOATS = 6;
 
 export interface Tessellation {
     /** the origin every position is less (float32 keeps its precision near it) */
     readonly originX: number;
     readonly originY: number;
-    /** `[x, y, offsetX, offsetY]` per triangle vertex (an arc's rim: its centre and an offset) */
+    /**
+     * `[x, y, offsetX, offsetY, pixelX, pixelY]` per triangle vertex: a place, an offset in layout
+     * units scaled by the size factor (an arc's rim around its centre) and one in pixels (a
+     * candle body's least height)
+     */
     readonly fills: Float32Array;
     /** `[cx, cy, r]` per point (r in pixels) */
     readonly circles: Float32Array;
@@ -98,6 +107,7 @@ export function tessellateBuffers(
               circles: number;
               segments: number;
               polygon: boolean;
+              yInPixels: boolean;
           }
         | undefined;
     let cover: StreamRange | undefined;
@@ -108,7 +118,9 @@ export function tessellateBuffers(
             // a polygon's fans end where its cover starts
             fill: {
                 start: open.fill,
-                count: (cover ? cover.start : fills.length / 4) - open.fill,
+                count:
+                    (cover ? cover.start : fills.length / FILL_FLOATS) -
+                    open.fill,
             },
             ...(cover ? { cover } : {}),
             circles: {
@@ -119,6 +131,7 @@ export function tessellateBuffers(
                 start: open.segments,
                 count: segments.length / 8 - open.segments,
             },
+            ...(open.yInPixels ? { yInPixels: true } : {}),
         });
         open = undefined;
         cover = undefined;
@@ -139,18 +152,27 @@ export function tessellateBuffers(
             fy(ay),
             0,
             0,
+            0,
+            0,
             fx(bx),
             fy(by),
+            0,
+            0,
             0,
             0,
             fx(cx),
             fy(cy),
             0,
             0,
+            0,
+            0,
         );
     /** a vertex at a centre plus an offset (an arc's rim) */
     const rim = (x: number, y: number, ox: number, oy: number) =>
-        fills.push(fx(x), fy(y), ox, oy);
+        fills.push(fx(x), fy(y), ox, oy, 0, 0);
+    /** a vertex at a place plus an offset in pixels */
+    const nudged = (x: number, y: number, px: number, py: number) =>
+        fills.push(fx(x), fy(y), 0, 0, px, py);
     const quad = (x: number, y: number, w: number, h: number) => {
         triangle(x, y, x + w, y, x + w, y + h);
         triangle(x, y, x + w, y + h, x, y + h);
@@ -216,7 +238,7 @@ export function tessellateBuffers(
             }
         }
         if (!(left <= right && top <= bottom)) return;
-        const start = fills.length / 4;
+        const start = fills.length / FILL_FLOATS;
         quad(left, top, right - left, bottom - top);
         cover = { start, count: 6 };
     };
@@ -383,11 +405,24 @@ export function tessellateBuffers(
                     segment(center, close, x + width, close);
                     return;
                 }
+                // the body, and at least a pixel of it: a pixel-high band on its middle (the
+                // stencil fills each pixel once, so the two never add up)
                 const top = Math.min(open, close);
-                const body = Math.max(1, Math.max(open, close) - top);
+                const bottom = Math.max(open, close);
                 segment(center, high, center, top);
-                segment(center, top + body, center, low);
-                rectOf(x, top, width, body);
+                segment(center, bottom, center, low);
+                const middle = (top + bottom) / 2;
+                nudged(x, middle, 0, -0.5);
+                nudged(x + width, middle, 0, -0.5);
+                nudged(x + width, middle, 0, 0.5);
+                nudged(x, middle, 0, -0.5);
+                nudged(x + width, middle, 0, 0.5);
+                nudged(x, middle, 0, 0.5);
+                if (bottom > top) quad(x, top, width, bottom - top);
+                outline(
+                    [x, top, x + width, top, x + width, bottom, x, bottom],
+                    true,
+                );
                 return;
             }
             case "box": {
@@ -415,19 +450,27 @@ export function tessellateBuffers(
     let order = 0;
     for (const run of buffers.runs) {
         const polygonal = run.kind === "polygon" || run.kind === "polyline";
+        const yInPixels = run.yInPixels === true;
         for (let i = 0; i < run.length; i++, order++) {
             const look = looks.of[order] as number;
             if (look === 0) continue;
             const filled = looks.table[look - 1]?.fill !== undefined;
             const alone = polygonal && filled;
-            if (!open || open.look !== look || open.polygon || alone) {
+            if (
+                !open ||
+                open.look !== look ||
+                open.polygon ||
+                alone ||
+                open.yInPixels !== yInPixels
+            ) {
                 close();
                 open = {
                     look,
-                    fill: fills.length / 4,
+                    fill: fills.length / FILL_FLOATS,
                     circles: circles.length / 3,
                     segments: segments.length / 8,
                     polygon: alone,
+                    yInPixels,
                 };
             }
             mark(run, i, filled);

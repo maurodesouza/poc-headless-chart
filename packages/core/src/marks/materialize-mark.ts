@@ -5,6 +5,7 @@
 import {
     type AxisTransform,
     identityTransform,
+    runTransform,
     sizeFactor,
     type ViewTransform,
 } from "../coord/view-transform.ts";
@@ -62,9 +63,10 @@ function ringsOf(
 export function shapeAt(
     run: MarkRun,
     i: number,
-    transform: ViewTransform = identityTransform(),
+    viewTransform: ViewTransform = identityTransform(),
 ): MarkShape {
     const c = columnAt;
+    const transform = runTransform(viewTransform, run);
     const { x: tx, y: ty } = transform;
     switch (run.kind) {
         case "arc": {
@@ -161,13 +163,14 @@ export function materializeMark(
     transform: ViewTransform = identityTransform(),
 ): Mark {
     const part = columnAt(run.part, i);
+    const y = run.yInPixels ? identityTransform().y : transform.y;
     const fields = fieldsAt(run, i);
     return {
         seriesId: buffers.seriesIds[columnAt(run.series, i)] as string,
         index: indexAt(run, i),
         shape: shapeAt(run, i, transform),
         x: at(transform.x, columnAt(run.anchorX, i)),
-        y: at(transform.y, columnAt(run.anchorY, i)),
+        y: at(y, columnAt(run.anchorY, i)),
         value: columnAt(run.value, i),
         ...(part > 0 ? { part: buffers.parts[part - 1] as string } : {}),
         ...(run.depth !== undefined ? { depth: columnAt(run.depth, i) } : {}),
@@ -211,7 +214,10 @@ export function createMarkCursor(
             return at(transform.x, columnAt(run.anchorX, i));
         },
         get y() {
-            return at(transform.y, columnAt(run.anchorY, i));
+            return at(
+                run.yInPixels ? identityTransform().y : transform.y,
+                columnAt(run.anchorY, i),
+            );
         },
         get value() {
             return columnAt(run.value, i);
@@ -231,4 +237,76 @@ export function createMarkCursor(
         },
     };
     return cursor as MarkCursor;
+}
+
+/** A shape in a layout's space mapped to pixels (a buffer layout's guide), as `shapeAt` maps a mark. */
+export function mapShape(
+    shape: MarkShape,
+    transform: ViewTransform,
+): MarkShape {
+    const { x: tx, y: ty } = transform;
+    const points = (values: Float64Array) => {
+        const out = new Float64Array(values.length);
+        for (let i = 0; i + 1 < values.length; i += 2) {
+            out[i] = at(tx, values[i] as number);
+            out[i + 1] = at(ty, values[i + 1] as number);
+        }
+        return out;
+    };
+    switch (shape.type) {
+        case "arc": {
+            const factor = sizeFactor(transform);
+            return {
+                ...shape,
+                cx: at(tx, shape.cx),
+                cy: at(ty, shape.cy),
+                innerRadius: shape.innerRadius * factor,
+                outerRadius: shape.outerRadius * factor,
+            };
+        }
+        case "rect": {
+            const [x, width] = span(tx, shape.x, shape.width);
+            const [y, height] = span(ty, shape.y, shape.height);
+            return { type: "rect", x, y, width, height };
+        }
+        case "circle":
+            return { ...shape, cx: at(tx, shape.cx), cy: at(ty, shape.cy) };
+        case "polygon":
+            return { type: "polygon", rings: shape.rings.map(points) };
+        case "polyline":
+            return { ...shape, points: points(shape.points) };
+        case "ribbon":
+            return {
+                ...shape,
+                x0: at(tx, shape.x0),
+                y0: at(ty, shape.y0),
+                x1: at(tx, shape.x1),
+                y1: at(ty, shape.y1),
+                thickness: shape.thickness * Math.abs(ty.k),
+            };
+        case "candle":
+        case "box": {
+            const [x, width] = span(tx, shape.x, shape.width);
+            if (shape.type === "candle")
+                return {
+                    ...shape,
+                    x,
+                    width,
+                    open: at(ty, shape.open),
+                    high: at(ty, shape.high),
+                    low: at(ty, shape.low),
+                    close: at(ty, shape.close),
+                };
+            return {
+                ...shape,
+                x,
+                width,
+                min: at(ty, shape.min),
+                q1: at(ty, shape.q1),
+                median: at(ty, shape.median),
+                q3: at(ty, shape.q3),
+                max: at(ty, shape.max),
+            };
+        }
+    }
 }
