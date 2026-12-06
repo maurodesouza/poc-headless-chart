@@ -171,7 +171,7 @@ the JSONs and unchanged within the spread.
 - **Canvas pans at 4× CPU are the open case.** Their runs are bimodal on both branches, and
   the two runs of this Epic disagree: `scatter-1m` went 43.1 → 58.4 fps in the first run and
   51.2 → 38.7 (35.1–56.6) in the paired one; `line-10m` 32.5 → 17.4 and 25.2 → 15.3 (14.8–32.5).
-  An alternating A/B of `line-10m`, 5 runs a side ([data](data/epic-g/line-10m-ab/)), gave main
+  An alternating A/B of `line-10m`, 5 runs a side ([data](data/epic-g/line-10m-ab/): `main-*` and `branch-*`), gave main
   32.4 and 31.9 fps, this branch 22.6 and 32.0 (zoom 18.3 / 18.1 against 18.6 / 18.2). The slow
   runs are long tasks outside the chart's frames (exact repaints when the painter sees no step
   for a frame), and a CPU profile of a 4× zoom is the same function by function on both
