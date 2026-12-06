@@ -1,5 +1,6 @@
 // Q8, the network family at scale: 5 000 nodes in communities, placed by the force simulation
-// (`createGraphLayout`, Barnes-Hut) that steps on the engine's frames until it cools, painted on
+// (`createGraphLayout`, Barnes-Hut) that steps in a worker until it cools (its positions taken on
+// the engine's frames), painted on
 // a canvas (`ChartMarksCanvas`) with the hovered, selected and focused nodes in SVG over it.
 // Drag a node to pin it (`node.pin`, one undoable commit); the inline arrows walk the nodes,
 // ArrowDown goes on to a neighbour, ArrowUp back. The text is the app's.
@@ -19,8 +20,9 @@ import {
     type MarksPainter,
 } from "@poc/chart-react/canvas";
 import { createGraphLayout, graphData } from "@poc/chart-react/layout";
+import { forceWorkerSimulation } from "@poc/chart-react/worker";
 import { communityGraph } from "@poc/datasets";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { ExposeChart } from "../../kit/expose-chart.tsx";
 import { FamilyChart } from "../../kit/family-chart.tsx";
 import { usePalette } from "../../kit/use-palette.ts";
@@ -89,9 +91,33 @@ function UnpinButton() {
 }
 
 export default function Graph5k() {
-    const layout = useMemo(
-        () => createGraphLayout({ radius: 2, idealLength: 14 }),
+    // the simulation steps in a worker: the main thread only draws its positions (Epic H)
+    const worker = useMemo(
+        () =>
+            new Worker(new URL("../../kit/force-worker.ts", import.meta.url), {
+                type: "module",
+            }),
         [],
+    );
+    // stopped on unmount, not on StrictMode's second mount (the same worker serves it)
+    const mounts = useRef(0);
+    useEffect(() => {
+        mounts.current += 1;
+        return () => {
+            const at = ++mounts.current;
+            setTimeout(() => {
+                if (mounts.current === at) worker.terminate();
+            }, 0);
+        };
+    }, [worker]);
+    const layout = useMemo(
+        () =>
+            createGraphLayout({
+                radius: 2,
+                idealLength: 14,
+                simulation: forceWorkerSimulation(worker),
+            }),
+        [worker],
     );
     const data = useMemo(networkData, []);
     const palette = usePalette();

@@ -29,7 +29,18 @@ export interface ForceSimulation {
     pin(index: number, x: number, y: number): void;
     /** warm the simulation again (a pin moved, a drag) */
     reheat(alpha?: number): void;
+    /** how many times the positions have moved so far (a step, a pin, positions from a worker) */
+    moves(): number;
+    /** lets the simulation go (a worker's is dropped there); optional */
+    stop?(): void;
 }
+
+/** Makes a simulation of a graph: in the page (`createForceSimulation`) or in a worker. */
+export type ForceSimulationFactory = (
+    size: number,
+    links: { readonly source: Float64Array; readonly target: Float64Array },
+    options?: ForceOptions,
+) => ForceSimulation;
 
 interface Cell {
     x0: number;
@@ -83,6 +94,7 @@ export function createForceSimulation(
     const linkCount = Math.min(links.source.length, links.target.length);
     /** steps taken since the last warm-up, out of `ticks` */
     let taken = 0;
+    let moved = 0;
     const heat = () => Math.max(0, 1 - taken / ticks);
 
     const insert = (cell: Cell, body: number, depth: number) => {
@@ -165,6 +177,7 @@ export function createForceSimulation(
         if (taken >= ticks) return false;
         const temperature = hottest * heat();
         taken += 1;
+        moved += 1;
         dispX.fill(0);
         dispY.fill(0);
         let minX = Number.POSITIVE_INFINITY;
@@ -258,11 +271,13 @@ export function createForceSimulation(
             if (!Number.isNaN(px)) {
                 x[index] = px;
                 y[index] = py;
+                moved += 1;
             }
             warm(0.3);
         },
         reheat(value = 0.3) {
             warm(value);
         },
+        moves: () => moved,
     });
 }

@@ -8,12 +8,14 @@ import type { AnnouncedChange } from "../../keyboard/announcement.ts";
 import type { KeymapEntry } from "../../keyboard/keymap.ts";
 import { keymapOf } from "../../keyboard/keymap.ts";
 import { navigateGroups } from "../../keyboard/navigate-groups.ts";
-import type { ChartLayout, LayoutInput } from "../../marks/chart-layout.ts";
-import {
-    createLayoutView,
-    type LayoutView,
-} from "../../marks/create-layout-view.ts";
-import type { LayoutFrame, Mark } from "../../marks/mark.ts";
+import type {
+    BufferLayout,
+    ChartLayout,
+    LayoutInput,
+} from "../../marks/chart-layout.ts";
+import { createMarkBuffersBuilder } from "../../marks/create-mark-buffers-builder.ts";
+import type { LayoutFrame } from "../../marks/mark.ts";
+import { emptyMarkBuffers } from "../../marks/mark-buffers.ts";
 import type { PointRef } from "../../model/chart-types.ts";
 import { graphSeriesOf } from "../graph/graph-data.ts";
 import { layoutSankey, type SankeyGraph } from "./layout-sankey.ts";
@@ -42,7 +44,7 @@ export function createSankeyLayout(
     let drawn: Drawn | undefined;
     let error: CommandError | null = null;
 
-    function view(input: LayoutInput): LayoutView {
+    function buffers(input: LayoutInput): BufferLayout {
         const { plot } = input;
         const frame: LayoutFrame = Object.freeze({
             ...plot,
@@ -54,7 +56,7 @@ export function createSankeyLayout(
         drawn = undefined;
         error = null;
         const series = graphSeriesOf(input.state, input.data);
-        if (!series) return createLayoutView({ marks: [], frame });
+        if (!series) return { buffers: emptyMarkBuffers(), frame };
         const { links } = series;
         const source = links?.fields?.source;
         const target = links?.fields?.target;
@@ -75,10 +77,10 @@ export function createSankeyLayout(
         });
         if (!result.ok) {
             error = result.error;
-            return createLayoutView({ marks: [], frame });
+            return { buffers: emptyMarkBuffers(), frame };
         }
         const graph = result.value;
-        const marks: Mark[] = [];
+        const builder = createMarkBuffersBuilder();
         // links first: the nodes paint over their ends
         if (series.linkId) {
             for (const link of graph.links) {
@@ -87,28 +89,28 @@ export function createSankeyLayout(
                 if (!from || !to || link.thickness <= 0) continue;
                 const x0 = plot.x + from.x1;
                 const x1 = plot.x + to.x0;
-                marks.push(
-                    Object.freeze({
-                        seriesId: series.linkId,
-                        index: link.index,
-                        part: "link",
-                        shape: Object.freeze({
-                            type: "ribbon" as const,
-                            x0,
-                            y0: plot.y + link.y0,
-                            x1,
-                            y1: plot.y + link.y1,
-                            thickness: link.thickness,
-                        }),
-                        x: (x0 + x1) / 2,
-                        y: plot.y + (link.y0 + link.y1) / 2,
-                        value: link.value,
-                        fields: Object.freeze({
-                            source: link.source,
-                            target: link.target,
-                        }),
-                    }),
-                );
+                builder
+                    .mark(
+                        series.linkId,
+                        link.index,
+                        (x0 + x1) / 2,
+                        plot.y + (link.y0 + link.y1) / 2,
+                        link.value,
+                        {
+                            part: "link",
+                            fields: {
+                                source: link.source,
+                                target: link.target,
+                            },
+                        },
+                    )
+                    .ribbon(
+                        x0,
+                        plot.y + link.y0,
+                        x1,
+                        plot.y + link.y1,
+                        link.thickness,
+                    );
             }
         }
         const columns: PointRef[][] = Array.from(
@@ -122,24 +124,21 @@ export function createSankeyLayout(
                 seriesId: series.nodeId,
                 index: node.index,
             });
-            marks.push(
-                Object.freeze({
-                    seriesId: series.nodeId,
-                    index: node.index,
-                    part: "node",
-                    shape: Object.freeze({
-                        type: "rect" as const,
-                        x: plot.x + node.x0,
-                        y: plot.y + node.y0,
-                        width: node.x1 - node.x0,
-                        height: Math.max(1, node.y1 - node.y0),
-                    }),
-                    x: plot.x + (node.x0 + node.x1) / 2,
-                    y: plot.y + (node.y0 + node.y1) / 2,
-                    value: node.value,
-                    fields: Object.freeze({ layer: node.layer }),
-                }),
-            );
+            builder
+                .mark(
+                    series.nodeId,
+                    node.index,
+                    plot.x + (node.x0 + node.x1) / 2,
+                    plot.y + (node.y0 + node.y1) / 2,
+                    node.value,
+                    { part: "node", fields: { layer: node.layer } },
+                )
+                .rect(
+                    plot.x + node.x0,
+                    plot.y + node.y0,
+                    node.x1 - node.x0,
+                    Math.max(1, node.y1 - node.y0),
+                );
         }
         drawn = {
             nodeId: series.nodeId,
@@ -147,12 +146,12 @@ export function createSankeyLayout(
             graph,
             columns,
         };
-        return createLayoutView({ marks, frame, slop: 2 });
+        return { buffers: builder.finish(), frame, slop: 2 };
     }
 
     const layout: SankeyChartLayout = {
         family: "flow",
-        view,
+        buffers,
         error: () => error,
         keymap: (direction): readonly KeymapEntry[] => {
             const forward = direction === "rtl" ? "ArrowLeft" : "ArrowRight";
