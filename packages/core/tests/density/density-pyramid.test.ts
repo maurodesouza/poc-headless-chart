@@ -149,6 +149,7 @@ describe("the density pyramid", () => {
                 1,
                 1,
             );
+            if (!fast) throw new Error("no pyramid frame");
             expect(fast.width).toBe(exact.width);
             // every pixel one draws has a drawn pixel of the other within one pixel
             const near = (
@@ -194,5 +195,35 @@ describe("the density pyramid", () => {
             }
             expect(drawn).toBeGreaterThan(1000);
         }
+    });
+
+    it("has no frame past its finest level: never a cell larger than a device pixel (Epic F)", () => {
+        const next = seeded(5);
+        const series = [cloud(20_000, 50, next)];
+        const pyramid = built(series, 6);
+        const region = { x: 0, y: 0, width: 200, height: 100 };
+        // the whole extent over 200 px needs cells of 2^8 a side: past the finest level (2^6)
+        expect(
+            pyramidGrid(
+                pyramid,
+                region,
+                { d0: pyramid.minX, p0: 0, a: 200 / pyramid.spanX },
+                { d0: pyramid.minY, p0: 100, a: -100 / pyramid.spanY },
+                1,
+                1,
+                1,
+            ),
+        ).toBeUndefined();
+        // 64 px for the whole extent: cells of one pixel
+        const grid = pyramidGrid(
+            pyramid,
+            region,
+            { d0: pyramid.minX, p0: 0, a: 64 / pyramid.spanX },
+            { d0: pyramid.minY, p0: 64, a: -64 / pyramid.spanY },
+            1,
+            1,
+            1,
+        );
+        expect(grid?.occupied).toBeGreaterThan(0);
     });
 });

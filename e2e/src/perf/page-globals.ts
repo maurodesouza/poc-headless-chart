@@ -33,7 +33,7 @@ export interface ExposedEngine {
     };
     run(action: "hover-at", payload: { x: number; y: number }): unknown;
     run(action: "clear-hover"): unknown;
-    is(key: "hit-ready" | "zooming"): boolean;
+    is(key: "hit-ready" | "zooming" | "panning"): boolean;
 }
 
 /** The model, as the tests read it. */
@@ -82,6 +82,17 @@ export interface ExposedPainter {
         /** big scatter (Epic E): an exact frame under way, and the pyramid's gesture frames */
         readonly pending?: boolean;
         readonly pyramidFrames?: number;
+        /** big scatter (Epic F): gesture steps from the points, and the blend */
+        readonly exactSteps?: number;
+        readonly sampledSteps?: number;
+        readonly fallbackSteps?: number;
+        readonly stepPoints?: number;
+        readonly stepPointsTotal?: number;
+        readonly sampleLevel?: number;
+        readonly stepBudget?: number;
+        readonly stepsReady?: boolean;
+        readonly blending?: boolean;
+        readonly blends?: number;
         /** the marks painter's (Q8): marks drawn */
         readonly marks?: number;
         /** the 3D scene painter's (Q8): WebGL2 present, uploads */

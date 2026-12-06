@@ -3,9 +3,9 @@
 // finest one, each cell holding how many points fall in it and the last series (in drawing order)
 // that has one. Built once per data, a step at a time in idle time. A gesture frame is then drawn
 // from the cells, not the points: it costs about the plot's pixels whatever the volume, and lands
-// within a cell of the exact frame (at most a point's side in device pixels at the level chosen,
-// until a zoom passes the finest level). The exact frame is still painted from the points, when
-// the gesture rests.
+// within a cell of the exact frame. Only levels whose cells are at most a device pixel are drawn
+// (Epic F): past the finest level there is no pyramid frame, never a block larger than a point.
+// The exact frame is still painted from the points, when the gesture rests.
 import type { DensityGrid, DensityRegion } from "./density-grid.ts";
 
 /** The finest level: 2048 × 2048 cells (16 MB of counts, 4 MB of series). */
@@ -153,9 +153,10 @@ export interface PyramidAxis {
 
 /**
  * Fills a density grid of the region (the shape `rasterDensity` stamps: squares of `size` CSS
- * pixels at each occupied cell) from the pyramid's coarsest level whose cells are within a
- * point's side in device pixels: such a cell lands at its centre's pixel, a coarser one (a zoom
- * past the finest level) covers the pixels it spans. The cost is the cells in view, not the points.
+ * pixels at each occupied cell) from the pyramid's coarsest level whose cells are at most one
+ * device pixel, each cell at its centre's pixel. Past the finest level (a zoom where a cell would
+ * span more than a pixel) there is no frame: undefined, never a cell drawn larger than a point
+ * (Epic F, #32). The cost is the cells in view, not the points.
  */
 export function pyramidGrid(
     pyramid: DensityPyramid,
@@ -166,7 +167,17 @@ export function pyramidGrid(
     scaleY: number,
     size: number,
     reuse?: DensityGrid,
-): DensityGrid {
+): DensityGrid | undefined {
+    // device pixels per data unit, and the coarsest level whose cells are at most a device pixel
+    const pxX = Math.abs(x.a * scaleX);
+    const pxY = Math.abs(y.a * scaleY);
+    const finest = pyramid.levels.length - 1;
+    const needed = Math.max(
+        Math.ceil(Math.log2(Math.max(1, pyramid.spanX * pxX))),
+        Math.ceil(Math.log2(Math.max(1, pyramid.spanY * pxY))),
+        0,
+    );
+    if (!(needed <= finest)) return undefined;
     const side = Math.max(1, Math.round(size * scaleX));
     const sideY = Math.max(1, Math.round(size * scaleY));
     const width = region.width + side - 1;
@@ -185,16 +196,7 @@ export function pyramidGrid(
     }
     const offsetX = region.x + side / 2 - 0.5 - (side - 1);
     const offsetY = region.y + sideY / 2 - 0.5 - (sideY - 1);
-    // device pixels per data unit, and the coarsest level whose cells are within a point's side
-    // (a cell drawn at its centre then lands inside the stamp of any of its points)
-    const pxX = Math.abs(x.a * scaleX);
-    const pxY = Math.abs(y.a * scaleY);
-    const finest = pyramid.levels.length - 1;
-    const needed = Math.max(
-        Math.ceil(Math.log2(Math.max(1, (pyramid.spanX * pxX) / side))),
-        Math.ceil(Math.log2(Math.max(1, (pyramid.spanY * pxY) / sideY))),
-    );
-    const k = Math.min(finest, Math.max(0, needed));
+    const k = needed;
     const level = pyramid.levels[k] as PyramidLevel;
     const cells = level.side;
     const cellX = pyramid.spanX / cells;
@@ -217,7 +219,6 @@ export function pyramidGrid(
     const c1 = Math.min(cells - 1, Math.max(columnOf(0), columnOf(width)) + 1);
     const r0 = Math.max(0, Math.min(rowOf(0), rowOf(height)) - 1);
     const r1 = Math.min(cells - 1, Math.max(rowOf(0), rowOf(height)) + 1);
-    const coarse = cellX * pxX > side || cellY * pxY > sideY;
     let occupied = 0;
     for (let row = r0; row <= r1; row++) {
         const fromY = pyramid.minY + row * cellY;
@@ -226,37 +227,14 @@ export function pyramidGrid(
             const value = level.top[cell] as number;
             if (value === 0) continue;
             const fromX = pyramid.minX + column * cellX;
-            let ax: number;
-            let bx: number;
-            let ay: number;
-            let by: number;
-            if (coarse) {
-                // the device pixels the cell spans
-                const u0 = gx(fromX);
-                const u1 = gx(fromX + cellX);
-                const v0 = gy(fromY);
-                const v1 = gy(fromY + cellY);
-                ax = Math.floor(Math.min(u0, u1));
-                bx = Math.max(ax, Math.ceil(Math.max(u0, u1)) - 1);
-                ay = Math.floor(Math.min(v0, v1));
-                by = Math.max(ay, Math.ceil(Math.max(v0, v1)) - 1);
-            } else {
-                ax = bx = Math.floor(gx(fromX + cellX / 2));
-                ay = by = Math.floor(gy(fromY + cellY / 2));
-            }
-            ax = Math.max(0, ax);
-            ay = Math.max(0, ay);
-            bx = Math.min(width - 1, bx);
-            by = Math.min(height - 1, by);
-            for (let cy = ay; cy <= by; cy++) {
-                for (let cx = ax; cx <= bx; cx++) {
-                    const at = cy * width + cx;
-                    const seen = count[at] as number;
-                    if (seen === 0) occupied++;
-                    count[at] = seen + (level.count[cell] as number);
-                    if ((top[at] as number) < value) top[at] = value;
-                }
-            }
+            const cx = Math.floor(gx(fromX + cellX / 2));
+            const cy = Math.floor(gy(fromY + cellY / 2));
+            if (cx < 0 || cy < 0 || cx >= width || cy >= height) continue;
+            const at = cy * width + cx;
+            const seen = count[at] as number;
+            if (seen === 0) occupied++;
+            count[at] = seen + (level.count[cell] as number);
+            if ((top[at] as number) < value) top[at] = value;
         }
     }
     return { width, height, side, sideY, top, count, occupied };

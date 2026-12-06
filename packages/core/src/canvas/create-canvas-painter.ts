@@ -12,6 +12,11 @@
 // frames after the gesture's last step; dense square points are aggregated per device pixel
 // (level of detail) and round ones stamped from a mask; downsampled lines are filled as their
 // per-column envelope instead of stroked.
+//
+// A big scatter (Epic E, F) takes its own path: exact frames painted a chunk at a time, gesture
+// steps drawn from real points through the scatter index (`gesture-scatter.ts`), and the exact
+// frame blended in when the gesture rests. A view with scatter points never previews a picture
+// scaled up: a point would grow past its size (Epic F).
 import type { CommandResult } from "../commands/command-types.ts";
 import type { ChartData } from "../data/create-chart-data.ts";
 import type { DensityGrid } from "../density/density-grid.ts";
@@ -31,6 +36,11 @@ import {
     canvasHostOf,
     type OffPageCanvas,
 } from "./canvas-host.ts";
+import {
+    createStepCache,
+    type ScatterStep,
+    scatterStep,
+} from "./gesture-scatter.ts";
 import {
     CHUNK_BUDGET_MS,
     createPyramidCache,
@@ -110,6 +120,26 @@ export interface PaintStats {
     readonly previews: number;
     /** previews drawn from the density pyramid (big scatter, Epic E) */
     readonly pyramidFrames: number;
+    /** gesture steps that drew every point in view, exactly (big scatter, Epic F) */
+    readonly exactSteps: number;
+    /** gesture steps that drew a uniform sample of the points in view (Epic F) */
+    readonly sampledSteps: number;
+    /** gesture steps taken before the scatter index was ready: Epic E's steps (Epic F) */
+    readonly fallbackSteps: number;
+    /** points the last exact or sampled step went through */
+    readonly stepPoints: number;
+    /** points every exact and sampled step went through, together */
+    readonly stepPointsTotal: number;
+    /** the last step's sample level (0: every point; k: about one point in 2^k) */
+    readonly sampleLevel: number;
+    /** the points a step may draw (its budget) */
+    readonly stepBudget: number;
+    /** the scatter index and its sample order are ready: steps draw real points */
+    readonly stepsReady: boolean;
+    /** the exact frame is blending in over the gesture's last step */
+    readonly blending: boolean;
+    /** exact frames that blended in */
+    readonly blends: number;
     /** the last paint was a preview */
     readonly previewing: boolean;
     /** an exact frame is being painted a chunk at a time (big scatter, Epic E) */
@@ -156,6 +186,11 @@ export interface CanvasPainterOptions {
      * taken; default 2 000 000; `false`: never. Needs `data`.
      */
     readonly progressive?: number | false;
+    /**
+     * The points a gesture step of a dense scatter may draw (Epic F). By default, what the steps
+     * go through in half the exact frame's per-frame budget (`CHUNK_BUDGET_MS`), as measured.
+     */
+    readonly stepPoints?: number;
 }
 
 /** Every `painter.get` key and its value. */
@@ -614,6 +649,28 @@ function covered(start: number, length: number, s: number, t: number) {
     return length > 0 ? Math.max(0, to - from) / length : 0;
 }
 
+/** A preview that scales a scatter view's picture up: its points would grow past their size. */
+function enlargesPoints(view: ChartView, transform: PreviewTransform): boolean {
+    return (
+        (transform.sx > 1 + 1e-9 || transform.sy > 1 + 1e-9) &&
+        view.series.some((series) => series.kind === "scatter")
+    );
+}
+
+/** A first guess of the points a step goes through per ms, until one is measured. */
+const FIRST_RATE = 10_000;
+/** The least a measure must last to count, ms (shorter ones are the clock's noise). */
+const MEASURE_MIN_MS = 1;
+/**
+ * A step's time for its points, ms: half a chunk's, as the rest of the step (the plot's pixels
+ * written and put) costs about as much again.
+ */
+const STEP_BUDGET_MS = CHUNK_BUDGET_MS / 2;
+/** The least a step may draw, whatever the measure. */
+const MIN_STEP_POINTS = 5_000;
+/** How long the exact frame takes to blend in over a sampled step, ms. */
+const BLEND_MS = 150;
+
 /** Creates the painter of one canvas, over a chart's engine. */
 export function createCanvasPainter(
     options: CanvasPainterOptions,
@@ -680,6 +737,16 @@ export function createCanvasPainter(
         paints: 0,
         previews: 0,
         pyramidFrames: 0,
+        exactSteps: 0,
+        sampledSteps: 0,
+        fallbackSteps: 0,
+        stepPoints: 0,
+        stepPointsTotal: 0,
+        sampleLevel: 0,
+        stepBudget: 0,
+        stepsReady: false,
+        blending: false,
+        blends: 0,
         previewing: false,
         pending: false,
         tokenReads: 0,
@@ -819,6 +886,155 @@ export function createCanvasPainter(
         job = undefined;
     };
 
+    // ---- gesture steps from real points (Epic F) ----
+    /** the scatter indexes in sample order, prepared in idle time */
+    const steps = createStepCache(host, () => {
+        stats = { ...stats, stepsReady: true };
+    });
+    /** the steps' own grid */
+    let stepBuffer: DensityGrid | undefined;
+    /** the last step's sample level, kept while it still fits (a stable sample) */
+    let lastLevel = 0;
+    /** the picture on screen is a sampled step */
+    let sampledOnScreen = false;
+    /** points a step goes through per ms, as measured (a first guess until then) */
+    let rate = FIRST_RATE;
+    const measured = (points: number, ms: number) => {
+        if (ms < MEASURE_MIN_MS || points <= 0) return;
+        rate = rate * 0.7 + (points / ms) * 0.3;
+    };
+    const stepBudget = () =>
+        options.stepPoints ??
+        Math.max(MIN_STEP_POINTS, Math.round(rate * STEP_BUDGET_MS));
+
+    /**
+     * Draws a step of the plan's view from its points, when the indexes are ready: an exact step
+     * is the exact frame itself; a sampled one previews until the exact frame. Undefined when not
+     * ready (the caller falls back to Epic E's steps).
+     */
+    const drawStep = (
+        view: ChartView,
+        plan: ScatterPlan,
+        context: CanvasRenderingContext2D,
+        scaleX: number,
+        scaleY: number,
+        started: number,
+        /** a gesture's step: the exact frame follows when it rests (otherwise one is under way) */
+        gesture: boolean,
+    ): ScatterStep | undefined => {
+        const indexes = steps.get(plan);
+        if (!indexes) return undefined;
+        const budget = stepBudget();
+        const from = host.now();
+        const step = scatterStep(
+            view,
+            plan,
+            indexes,
+            scaleX,
+            scaleY,
+            budget,
+            lastLevel,
+            stepBuffer,
+        );
+        if (!step) return undefined;
+        // only a step its budget held tells the rate (a deep one is mostly fixed costs)
+        if (step.points >= budget / 2) measured(step.points, host.now() - from);
+        stepBuffer = step.grid;
+        lastLevel = step.level;
+        putDensity(context, plan, step.grid);
+        const exactStep = step.kind === "exact";
+        sampledOnScreen = !exactStep;
+        if (exactStep) {
+            // the exact frame's very grid: nothing to refine
+            keepExact(view);
+        } else if (gesture) {
+            previewedSince = true;
+            scheduleRefine();
+        }
+        stats = {
+            ...stats,
+            paintMs: host.now() - started,
+            rasterPoints: exactStep ? step.points : stats.rasterPoints,
+            densityCells: exactStep ? step.grid.occupied : stats.densityCells,
+            paints: stats.paints + 1,
+            previews: exactStep ? stats.previews : stats.previews + 1,
+            exactSteps: stats.exactSteps + (exactStep ? 1 : 0),
+            sampledSteps: stats.sampledSteps + (exactStep ? 0 : 1),
+            stepPoints: step.points,
+            stepPointsTotal: stats.stepPointsTotal + step.points,
+            sampleLevel: step.level,
+            stepBudget: budget,
+            stepsReady: true,
+            previewing: !exactStep,
+            pending: false,
+        };
+        return step;
+    };
+
+    // ---- the exact frame blending in over a sampled step (Epic F) ----
+    /** the picture on screen when the exact frame came (the blend's start) */
+    let blendFrom: OffPageCanvas | undefined;
+    let blendFrame: number | undefined;
+    const cancelBlend = () => {
+        if (blendFrame !== undefined) host.cancelFrame(blendFrame);
+        blendFrame = undefined;
+        if (stats.blending) stats = { ...stats, blending: false };
+    };
+    /** Copies the canvas, before the exact frame lands on it; false when it cannot blend. */
+    const holdForBlend = (): boolean => {
+        if (!previews || !host.createCanvas || host.reducedMotion?.()) {
+            return false;
+        }
+        blendFrom ??= host.createCanvas(canvas.width, canvas.height);
+        if (blendFrom.width !== canvas.width) blendFrom.width = canvas.width;
+        if (blendFrom.height !== canvas.height)
+            blendFrom.height = canvas.height;
+        const copy = blendFrom.getContext("2d");
+        if (!copy) return false;
+        copy.setTransform(1, 0, 0, 1, 0, 0);
+        copy.clearRect(0, 0, blendFrom.width, blendFrom.height);
+        copy.drawImage(canvas as unknown as CanvasImageSource, 0, 0);
+        return true;
+    };
+    /**
+     * The exact frame is on the canvas and kept (`keepExact`): puts the held picture back and
+     * fades the exact one in over it, a frame at a time; `final` puts the exact frame itself.
+     */
+    const startBlend = (
+        context: CanvasRenderingContext2D,
+        final: () => void,
+    ) => {
+        const from = blendFrom;
+        const to = exact?.surface;
+        if (!from || !to) return;
+        const draw = (alpha: number) => {
+            context.setTransform(1, 0, 0, 1, 0, 0);
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            context.globalAlpha = 1;
+            context.drawImage(from as unknown as CanvasImageSource, 0, 0);
+            context.globalAlpha = alpha;
+            context.drawImage(to as unknown as CanvasImageSource, 0, 0);
+            context.globalAlpha = 1;
+        };
+        const startedAt = host.now();
+        draw(0);
+        const next = () => {
+            blendFrame = undefined;
+            const t = (host.now() - startedAt) / BLEND_MS;
+            if (t >= 1) {
+                context.setTransform(1, 0, 0, 1, 0, 0);
+                context.clearRect(0, 0, canvas.width, canvas.height);
+                final();
+                stats = { ...stats, blending: false };
+                return;
+            }
+            draw(t);
+            blendFrame = host.requestFrame(next);
+        };
+        stats = { ...stats, blending: true, blends: stats.blends + 1 };
+        blendFrame = host.requestFrame(next);
+    };
+
     /** Writes a density grid of the plan's region on the canvas (cleared first). */
     const putDensity = (
         context: CanvasRenderingContext2D,
@@ -849,8 +1065,25 @@ export function createCanvasPainter(
         buffers.grid = grid;
         if (done) {
             job = undefined;
+            sampledOnScreen = false;
+            // over a step's picture (a sample, a pyramid frame), the exact frame blends in
+            const blend =
+                stats.previewing && !current.partial && holdForBlend();
             putDensity(context, current.frame.plan, grid);
             keepExact(current.view);
+            if (blend) {
+                const { plan } = current.frame;
+                const finished = image;
+                startBlend(context, () => {
+                    if (finished) {
+                        context.putImageData(
+                            finished,
+                            plan.region.x,
+                            plan.region.y,
+                        );
+                    }
+                });
+            }
             stats = {
                 ...stats,
                 paintMs: host.now() - current.started,
@@ -877,9 +1110,10 @@ export function createCanvasPainter(
     };
 
     /**
-     * The big-scatter path of a paint; true when it took the paint. A gesture step is the last
-     * picture transformed while it is close, else a pyramid frame (kept as the picture to move),
-     * else, before the pyramid is built, the last picture transformed however far; anything else
+     * The big-scatter path of a paint; true when it took the paint. A gesture step is drawn from
+     * the points in view (`drawStep`: all of them, or a sample); before the scatter index is ready
+     * it is Epic E's step: the last picture transformed while it is close, else a pyramid frame
+     * (kept as the picture to move), else the last picture transformed however far. Anything else
      * starts the exact frame, a chunk at a time.
      */
     const paintBig = (
@@ -923,8 +1157,27 @@ export function createCanvasPainter(
             canvas.width !== store.width || canvas.height !== store.height;
         if (gestureStep && !resized) {
             cancelJob();
-            // close to the last picture: that picture scaled and moved (a draw, whatever the
-            // volume); past it, a pyramid frame, which then becomes the picture to move
+            if (
+                drawStep(
+                    view,
+                    plan,
+                    probe,
+                    store.scaleX,
+                    store.scaleY,
+                    started,
+                    true,
+                )
+            ) {
+                return true;
+            }
+            // not ready yet (Epic E): close to the last picture, that picture scaled and moved
+            // (a draw, whatever the volume); past it, a pyramid frame, which then becomes the
+            // picture to move
+            stats = {
+                ...stats,
+                fallbackSteps: stats.fallbackSteps + 1,
+                stepsReady: false,
+            };
             const close = previewOf(view);
             if (close && exact) {
                 drawPreview(view, close, started);
@@ -979,12 +1232,25 @@ export function createCanvasPainter(
         );
         if (!frame) return false;
         const pyramid = pyramids.get(plan);
+        // the steps' indexes start preparing in idle time too
+        steps.get(plan);
         // a new view or look (a reset, a key, a legend toggle, a theme) must not leave the old
-        // picture up until the exact frame is complete: its pyramid frame meanwhile, or the points
-        // as they come
+        // picture up until the exact frame is complete: a step of it meanwhile (an exact one is
+        // the frame itself), else its pyramid frame, or the points as they come
         let partial = resized;
         if (!partial && !settling) {
+            const step = drawStep(
+                view,
+                plan,
+                probe,
+                store.scaleX,
+                store.scaleY,
+                started,
+                false,
+            );
+            if (step?.kind === "exact") return true;
             const grid =
+                !step &&
                 pyramid &&
                 pyramidFrame(
                     pyramid,
@@ -1004,7 +1270,7 @@ export function createCanvasPainter(
                     pyramidFrames: stats.pyramidFrames + 1,
                     previewing: true,
                 };
-            } else {
+            } else if (!step) {
                 partial = true;
             }
         }
@@ -1044,6 +1310,7 @@ export function createCanvasPainter(
         context.imageSmoothingEnabled = false;
         context.drawImage(exact.surface as unknown as CanvasImageSource, 0, 0);
         context.restore();
+        sampledOnScreen = false;
         previewedSince = true;
         scheduleRefine();
         stats = {
@@ -1054,6 +1321,33 @@ export function createCanvasPainter(
             previewing: true,
             pending: job !== undefined,
         };
+    };
+
+    /**
+     * The plan of a dense scatter (opaque squares of one size outnumbering the plot's pixels) in
+     * token mode, whatever its volume: its gesture steps can be drawn from its points.
+     */
+    const denseScatter = (
+        view: ChartView,
+        current: ChartTokens,
+        opacityOf: (seriesId: string) => number,
+    ): ScatterPlan | undefined => {
+        if (!data || paint !== paintMark || !levelOfDetail || !previews) {
+            return undefined;
+        }
+        const probe = canvas.getContext("2d");
+        if (!probe) return undefined;
+        const store = backingStore(view.width, view.height, host.pixelRatio());
+        return planScatter(
+            view,
+            data,
+            current,
+            (seriesId) => colorOf(probe, current, seriesId),
+            opacityOf,
+            store.scaleX,
+            store.scaleY,
+            0,
+        );
     };
 
     /** Paints when anything drawn changed since the last paint. */
@@ -1087,6 +1381,8 @@ export function createCanvasPainter(
             force,
         ];
         if (sameKey(key, painted)) return;
+        // a new picture: a blend under way stops (it never holds input back)
+        cancelBlend();
         const onlyGeometry =
             !exactOnly &&
             painted.length > 0 &&
@@ -1104,12 +1400,42 @@ export function createCanvasPainter(
         const gestureStep =
             onlyGeometry && (engine.is("zooming") || engine.is("panning"));
         if (paintBig(view, current, opacityOf, gestureStep, settling)) return;
+        // a dense scatter below the progressive path (Epic F): its steps from its points too
+        const dense = denseScatter(view, current, opacityOf);
+        // no scatter to step through any more: its indexes are let go
+        if (!dense) steps.destroy();
+        if (
+            gestureStep &&
+            dense &&
+            canvas.width === store.width &&
+            canvas.height === store.height
+        ) {
+            const context = canvas.getContext("2d");
+            if (
+                context &&
+                drawStep(
+                    view,
+                    dense,
+                    context,
+                    store.scaleX,
+                    store.scaleY,
+                    started,
+                    true,
+                )
+            ) {
+                return;
+            }
+        }
         const transform = onlyGeometry ? previewOf(view) : undefined;
-        if (transform && exact) {
+        if (transform && exact && !enlargesPoints(view, transform)) {
             // the preview: the last exact frame, scaled and moved, clipped to the plot
             drawPreview(view, transform, started);
             return;
         }
+        // the gesture rests on a sampled step: the exact frame blends in over it
+        const blend =
+            settling && sampledOnScreen && stats.previewing && holdForBlend();
+        sampledOnScreen = false;
 
         if (canvas.width !== store.width) canvas.width = store.width;
         if (canvas.height !== store.height) canvas.height = store.height;
@@ -1167,6 +1493,18 @@ export function createCanvasPainter(
         }
         context.restore();
         keepExact(view);
+        if (blend && exact) {
+            const surface = exact.surface;
+            startBlend(context, () => {
+                context.drawImage(
+                    surface as unknown as CanvasImageSource,
+                    0,
+                    0,
+                );
+            });
+        }
+        // the steps' indexes start preparing in idle time after an exact frame
+        if (dense) steps.get(dense);
         stats = {
             ...stats,
             paintMs: host.now() - started,
@@ -1255,7 +1593,9 @@ export function createCanvasPainter(
             frame = undefined;
             refineFrame = undefined;
             cancelJob();
+            cancelBlend();
             pyramids.destroy();
+            steps.destroy();
         },
     };
 }

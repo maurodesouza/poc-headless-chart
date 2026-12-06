@@ -1,7 +1,9 @@
 # Report: frames at volume, and how Fragiola compares (Q7)
 
-Epic C (#17), Issues #13–#16; the 5 M and 10 M verdict was redone by Epic E (#30), in the
-[first section](#epic-e-5-m-and-10-m-points-load-zoom-and-pan-the-new-verdict). Verdict by the rule of [`docs/plan.md`](../plan.md#verdict-rules).
+Epic C (#17), Issues #13–#16; the 5 M and 10 M verdict was redone by Epic E (#30), in
+[its section](#epic-e-5-m-and-10-m-points-load-zoom-and-pan-the-new-verdict), and the big
+scatter's gesture frames by Epic F (#34), in the
+[first section](#epic-f-big-scatter-zoom-and-pan-without-pixelation). Verdict by the rule of [`docs/plan.md`](../plan.md#verdict-rules).
 **The numbers are reports, never gates** (AGENTS.md rule 8): they compare only with each other,
 taken on one machine, and nothing in the repository asserts a time or a size.
 
@@ -24,6 +26,115 @@ taken on one machine, and nothing in the repository asserts a time or a size.
   so every WebGL number here is SwiftShader, a software rasterizer: 0.4–17 fps for Fragiola's
   WebGL painter, 0.1–3.1 fps for ECharts GL. On a real GPU a WebGL frame costs the CPU next to
   nothing (it is uniforms), so the WebGL rows say nothing about WebGL on users' machines.
+
+## Epic F: big scatter zoom and pan without pixelation
+
+Epic F (#34), Issues #32–#33. In Chrome without a GPU, the maintainer saw Epic E's canvas show
+large pixel blocks after a zoom: a zoom or pan step drew the last picture stretched, or density
+pyramid cells many pixels wide past the pyramid's finest level. Gesture steps now draw real
+points at their true size (decisions 71–76):
+
+- every point in view when they fit the step's budget (deep zoom), through a range query on the
+  scatter index: the exact frame's very pixels;
+- otherwise a uniform, stable sample of them (a fixed level per point, from a hash of its index);
+- the exact frame blends in over 150 ms when the gesture rests (none under
+  `prefers-reduced-motion`).
+
+**The visual result.** The e2e check `behaviour/gesture-frames.test.ts` (in `pnpm e2e` and CI)
+takes the last step of a wheel zoom and of a drag pan on `scatter-5m` and `scatter-10m`, at the
+overview and deep in a sparse area. It compares each one with the exact frame of the same view,
+in the same run. A step fails if it lights a pixel the exact frame leaves dark.
+
+| run | overview zoom | overview pan | deep zoom | deep pan |
+| --- | --- | --- | --- | --- |
+| Epic E's `main`, 5 M | 1 708 stray of 127 068 lit | 0 | 53 543 stray of 66 769 lit | 0 |
+| Epic E's `main`, 10 M | 1 692 of 135 020 | 0 | 50 980 of 73 981 | 0 |
+| Epic F, 5 M | 0 of 38 060 (sample level 8) | 0 of 37 389 (8) | 0 of 13 226 (exact) | 0 of 13 509 (exact) |
+| Epic F, 10 M | 0 of 38 355 (level 9) | 0 of 37 663 (9) | 0 of 23 001 (exact) | 0 of 23 414 (exact) |
+
+Epic E's pans passed: there they moved the last exact picture by whole pixels. Its zoom steps
+did not. The picture below is the deep zoom step of both, as shown on the canvas (the axes are
+SVG and left out):
+
+![A deep zoom step: Epic E's blocks, Epic F's points](epic-f-deep-zoom-step.png)
+
+At the overview a step shows a sample: about one point in 2^level. A dense cloud looks lighter
+while the gesture runs, then the full set blends in. This is the Epic's accepted risk.
+
+### The numbers
+
+`pnpm perf`, 3 repeats, median fps (dropped frames for hover; load in ms). **Every number is
+software**: headless Chromium's SwiftShader, on the CPU paths. The machine's NVIDIA driver and its
+library still disagree (`nvidia-smi`: "Driver/library version mismatch"), so no GPU was
+reachable, and `pnpm perf:gpu` was not run. WebGL renderers are skipped on both sides (decision
+68). **Epic E** is `main` at `7ed9c29`, measured again in this session with the same harness
+(the canvas page only, [data](data/epic-f/before/)). **Epic F** and **ECharts** (its canvas,
+large and progressive) come from the same runs ([`scatter-5m.json`](data/scatter-5m.json),
+[`scatter-10m.json`](data/scatter-10m.json)).
+
+| scenario | case | CPU | Epic E (canvas) | Epic F (canvas) | ECharts (canvas) |
+| --- | --- | --- | --- | --- | --- |
+| `scatter-5m` | wheel-zoom, fps | 1× | 57.8 (57.6–57.9) | 58.2 (58.1–58.4) | 55.1 (54.9–55.5) |
+| `scatter-5m` | wheel-zoom, fps | 4× | 43.6 (43.5–43.8) | 46.5 (45.3–47.2) | 25.2 (25.2–25.6) |
+| `scatter-5m` | drag-pan, fps | 1× | 57.6 (57.0–58.5) | 58.4 (58.3–58.5) | 48.5 (46.5–48.6) |
+| `scatter-5m` | drag-pan, fps | 4× | 50.6 (50.1–51.1) | 58.0 (57.9–58.1) | 38.6 (36.0–39.2) |
+| `scatter-5m` | hover, dropped | 1× | 3 (0–5) | 3 (2–30) | 3 (2–4) |
+| `scatter-5m` | hover, dropped | 4× | 23 (19–24) | 0 (0–0) | 3 (2–3) |
+| `scatter-5m` | load: first points / fully drawn | 1× | 753 / 828 | 682 / 748 | 1 084 / 3 890 |
+| `scatter-5m` | load: first points / fully drawn | 4× | 1 055 / 1 729 | 1 014 / 1 629 | 2 519 / 14 340 |
+| `scatter-5m` | load: interactive / hover-interactive | 1× | 910 / 1 187 | 842 / 1 134 | 1 353 |
+| `scatter-5m` | load: interactive / hover-interactive | 4× | 1 690 / 2 916 | 1 614 / 2 937 | 14 352 |
+| `scatter-10m` | wheel-zoom, fps | 1× | 57.1 (56.8–58.5) | 58.5 (57.3–58.5) | 55.5 (54.8–55.7) |
+| `scatter-10m` | wheel-zoom, fps | 4× | 44.1 (43.5–45.6) | 47.6 (46.1–49.2) | 23.5 (23.3–25.8) |
+| `scatter-10m` | drag-pan, fps | 1× | 57.1 (56.4–58.1) | 58.4 (57.5–58.5) | 47.0 (46.6–48.4) |
+| `scatter-10m` | drag-pan, fps | 4× | 50.8 (50.7–51.1) | 57.8 (57.8–58.0) | 34.6 (34.0–38.1) |
+| `scatter-10m` | hover, dropped | 1× | 0 (0–0) | 6 (5–8) | 3 (2–3) |
+| `scatter-10m` | hover, dropped | 4× | 0 (0–12) | 0 (0–0) | 2 (2–3) |
+| `scatter-10m` | load: first points / fully drawn | 1× | 1 230 / 1 386 | 1 203 / 1 340 | 1 906 / 7 508 |
+| `scatter-10m` | load: first points / fully drawn | 4× | 1 647 / 2 899 | 1 602 / 2 730 | 4 466 / 28 205 |
+| `scatter-10m` | load: interactive / hover-interactive | 1× | 1 384 / 1 886 | 1 332 / 1 946 | 2 167 |
+| `scatter-10m` | load: interactive / hover-interactive | 4× | 2 885 / 4 848 | 2 255 / 5 017 | 28 171 |
+
+The hit test per pointer move is unchanged: p95 0.1–0.2 ms unthrottled, 0.7 ms at 4×, before
+and after.
+
+**The steps** (`steps` in each run of the JSONs). Every zoom and pan step of these runs drew
+real points: no pyramid frame and no fallback. The 5 s gestures stay near the overview, so every
+step was sampled; the deep steps of the visual check were exact.
+
+| scenario | case | CPU | points per step (3 runs) | budget at the end |
+| --- | --- | --- | --- | --- |
+| `scatter-5m` | wheel-zoom | 1× / 4× | 20 k–41 k / 25 k–26 k | 32 k / 48 k |
+| `scatter-5m` | drag-pan | 1× / 4× | 80 k–83 k / 21 k–24 k | 213 k / 44 k |
+| `scatter-10m` | wheel-zoom | 1× / 4× | 75 k–87 k / 24 k–26 k | 211 k / 36 k |
+| `scatter-10m` | drag-pan | 1× / 4× | 79 k–83 k / 21 k | 210 k / 44 k |
+
+**Reading.**
+- Zoom and pan are better than Epic E or equal in every case, and stay better than ECharts'
+  canvas. The largest gain is pan at 4×: 50.6 → 58.0 fps at 5 M, 50.8 → 57.8 at 10 M. A step
+  now costs a few thousand sampled points read in order plus the plot's pixels. Epic E's steps
+  were cheap pictures moved, then a pyramid frame at every drift.
+- The first build of this Epic was slower than Epic E at 4×: 28.8 and 26.0 fps on zoom, 34.7 and
+  29.9 on pan, at 5 M and 10 M. A sampled step visited every index cell in view and read values
+  scattered through the series. The level groups (decision 72) and a budget measured on the
+  steps themselves (decision 73) fixed that before the final runs.
+- Load is unchanged within the spread. The first points and fully drawn are the same exact frame
+  as before.
+
+**The cost.**
+- **Memory**, outside the JS heap (typed arrays), so not in `heapMb`:
+  - the level groups take 18 bytes per grouped point, one point in 16;
+  - each index cell takes a byte;
+  - the step's density grid takes 5 bytes per plot pixel, and the blend's copy 4;
+  - in all, about 17 MB at 10 M points and 10 MB at 5 M, beside the 160 MB and 80 MB of values;
+  - the hit index itself was already built in idle time in Epic E.
+- **Idle time:** sorting the cells and filling the groups takes about 45 ms per 1.7 M points in a
+  Node bench, so about 270 ms at 10 M, in idle slices after the index. The useful hover comes
+  that much later on the slowest case: hover-interactive at 10 M and 4× is 5.0 s, against 4.8 s.
+- **Hover at 10 M unthrottled:** 6 dropped frames (5–8), against 0 for Epic E and 3 for ECharts.
+  This is within the 5-frame band Q7 counts as equal.
+- **During a gesture at the overview** the cloud is a sample, so it looks lighter. The exact
+  frame blends in at rest.
 
 ## Epic E: 5 M and 10 M points, load, zoom and pan (the new verdict)
 

@@ -8,8 +8,10 @@
 //   stored values into the density grid (no projected copy), within a budget per frame, the
 //   newest view first; when it is complete it is put at once, so it is the same picture as the
 //   direct paint (tested), and the page keeps answering input between the chunks;
-// - gesture steps are drawn from a density pyramid built once per data in idle time
-//   (`density/density-pyramid.ts`): their cost is the plot's pixels, not the points.
+// - gesture steps are drawn from real points through the scatter index (`gesture-scatter.ts`,
+//   Epic F): every point in view when they fit a budget, a stable uniform sample otherwise; until
+//   the index is ready, from a density pyramid built once per data in idle time
+//   (`density/density-pyramid.ts`, cells of at most a device pixel), or the last picture moved.
 import type { ChartData, StoredSeries } from "../data/create-chart-data.ts";
 import {
     addDensityValues,
