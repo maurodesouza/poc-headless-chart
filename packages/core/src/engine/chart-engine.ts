@@ -819,7 +819,20 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             pointer = null;
             if (!drag) setHover(null);
         };
-        const onDoubleClick = () => {
+        const onDoubleClick = (event: MouseEvent) => {
+            const context = chartLayout?.activate
+                ? gestureContext()
+                : undefined;
+            if (context) {
+                const at = local(element, event);
+                if (
+                    chartLayout?.activate?.(
+                        context,
+                        context.view.hit(at.x, at.y),
+                    )
+                )
+                    return;
+            }
             model.run("viewport.reset", {});
         };
         const onKeyDown = (event: KeyboardEvent) => {
@@ -854,7 +867,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         element.addEventListener("pointerup", onPointerUp as EventListener);
         element.addEventListener("pointercancel", onPointerUp as EventListener);
         element.addEventListener("pointerleave", onPointerLeave);
-        element.addEventListener("dblclick", onDoubleClick);
+        element.addEventListener("dblclick", onDoubleClick as EventListener);
         element.addEventListener("keydown", onKeyDown as EventListener);
         element.addEventListener("focus", onFocus);
         element.addEventListener("blur", onBlur);
@@ -889,7 +902,10 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 onPointerUp as EventListener,
             );
             element.removeEventListener("pointerleave", onPointerLeave);
-            element.removeEventListener("dblclick", onDoubleClick);
+            element.removeEventListener(
+                "dblclick",
+                onDoubleClick as EventListener,
+            );
             if (frame !== undefined) activeHost.cancelFrame(frame);
             if (wheelTimer !== undefined) activeHost.clearTimer(wheelTimer);
             frame = undefined;

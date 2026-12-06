@@ -92,6 +92,8 @@ export interface ChartLayout {
         y: number,
         hit: Mark | null,
     ): LayoutPress | null;
+    /** a double click on a mark (drill into a node): true when taken, else the viewport resets */
+    activate?(context: LayoutGestureContext, mark: Mark | null): boolean;
     /** an animated layout (a force simulation): one step on a host frame; true while it moves */
     step?(): boolean;
     /** bumped by the layout when its marks moved by themselves (a simulation step) */

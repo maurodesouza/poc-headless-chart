@@ -161,7 +161,7 @@ const bandGuide = (guide: Guide) => (
 function SpokeLabels(props: { names: readonly string[] }) {
     const layout = useChartLayout();
     return (
-        <g aria-hidden="true">
+        <g aria-hidden>
             {layout?.guides
                 .filter((guide) => guide.kind === "spoke")
                 .map((guide) => (
@@ -189,7 +189,7 @@ function SpokeLabels(props: { names: readonly string[] }) {
 function TickLabels() {
     const layout = useChartLayout();
     return (
-        <g aria-hidden="true">
+        <g aria-hidden>
             {layout?.guides
                 .filter((guide) => guide.kind === "tick")
                 .map((guide) => (
