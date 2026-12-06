@@ -2,7 +2,8 @@
 
 A proof of concept for a future Fragiola library, `@fragiola/charts`: can a chart library be
 headless, handle a million points, be accessible and expose its interaction state through the
-Fragiola model API, all at once?
+Fragiola model API, all at once? And can the same architecture offer every chart type the
+competitors offer, maps and 3D included?
 
 - The question, the scenarios, the measurements and the verdict rules: [`docs/plan.md`](docs/plan.md).
 - The rules, the layout and the toolchain: [`AGENTS.md`](AGENTS.md).
@@ -11,6 +12,10 @@ Fragiola model API, all at once?
   [`production-scope.md`](docs/reports/production-scope.md).
 - **Frames at volume against ECharts, ECharts GL and uPlot, 300 k to 10 M points (Q7):
   [`performance.md`](docs/reports/performance.md)** (partly), with which renderer to pick when.
+- **Every chart type the competitors offer, maps and 3D included (Q8):
+  [`catalogue.md`](docs/reports/catalogue.md)** (partly: 108 types in 11 families, ten proven by a
+  built representative, three small needs open), and the plan for all of them in
+  [`production-scope.md`](docs/reports/production-scope.md#the-full-catalogue-epic-d-q8).
 
 Nothing here is published: every workspace is private.
 

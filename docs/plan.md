@@ -139,7 +139,7 @@ Epic B's report weighs it.
 | A (#5) | foundation; the core's math, model and engine; the React adapter with the SVG renderer; Q1 and Q6 (`docs/reports/svg.md`) | done: Q1 yes, Q6 yes |
 | B (#10) | canvas, hybrid layers, accessibility, synced charts and URL state; Q2–Q5; the final report (`docs/reports/final.md`) | done: Q2 yes (one gap), Q3 yes, Q4 yes (provisional: screen reader pass pending), Q5 yes; recommendation: go, with changes |
 | C (#17) | trace-based harness, stress scenarios, the canvas frame pipeline, WebGL and worker painters, Q7 (`docs/reports/performance.md`) | done: Q7 partly (better or equal on zoom and pan up to 1 M points and on every line case but two small ones; worse at 5 M and 10 M, where the CPU canvas loses zoom and pan to ECharts' progressive canvas and the hit test drops hover frames, and on hover at 300 k and 1 M unthrottled; each case with a named cause; WebGL unmeasured on a real GPU) |
-| D (#23) | the competitor catalogue (`docs/reports/catalogue.md`); coordinate systems and layouts in the core; one representative per family (polar, hierarchy, flow, network, statistical, financial, matrix, geographic, 3D); Q8 and the full catalogue plan (`docs/reports/production-scope.md`) | in progress |
+| D (#23) | the competitor catalogue (`docs/reports/catalogue.md`); coordinate systems and layouts in the core; one representative per family (polar, hierarchy, flow, network, statistical, financial, matrix, geographic, 3D); Q8 and the full catalogue plan (`docs/reports/production-scope.md`) | done: Q8 partly (108 types in 11 families; ten families proven, 3D with the data table as its reading path; no rule broken; three open needs, animation, text measurement and raster images, hold five types: 20, 93, 102, 103, 106) |
 
 ## Status
 
@@ -157,3 +157,8 @@ Epic B's report weighs it.
 | #14 | the canvas frame pipeline: data-space hit index, lazy view geometry, zoom preview, level of detail, circle stamps, lines filled as their ink | done |
 | #15 | WebGL painter (`/webgl`), worker painter (`/worker`), `scatter-5m`, `scatter-10m`, `scatter-1m-worker`, ECharts GL baseline | done |
 | #16 | Q7 verdict, size, final report, production scope, close-out | done |
+| #18 | the catalogue, `ChartLayout`, coordinate systems, marks and guides; the polar family (`/polar`) | done |
+| #19 | hierarchy, flow and network (`/layout`): treemap, sunburst, icicle, sankey, a 5 000-node force graph; the marks canvas | done |
+| #20 | statistical, financial and matrix (`/stats`): histogram, box plot, violin, 1 M candles with volume, heatmap, calendar | done |
+| #21 | geographic (`/geo`) and 3D (`/webgl`): choropleth, 100 000 map points, globe, 3D scatter and surface; the orbit camera | done |
+| #22 | Q8 verdict, the full catalogue plan, size per family entry, final report, close-out | done |
