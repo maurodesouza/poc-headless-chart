@@ -99,6 +99,15 @@ export interface PerfRun {
      */
     readonly steps?: PaintSteps;
     /**
+     * The render pipeline during the interaction (Epic G): the layouts the engine ran (a viewport
+     * step on a buffer layout runs none), and the painter's own stats at its end, as it reports
+     * them (marks, batches, steps exact or sampled, chunks, uploads, uniform-only steps, ...).
+     */
+    readonly pipeline?: {
+        readonly layoutRuns: number;
+        readonly paintStats?: Readonly<Record<string, unknown>>;
+    };
+    /**
      * Per chart frame (Fragiola only): the core's view time, the canvas paint (frames that
      * painted, on a canvas chart), and the whole frame from the command to React's commit.
      */
@@ -137,6 +146,27 @@ async function readSteps(page: Page) {
             points: stats.stepPointsTotal ?? 0,
             budget: stats.stepBudget ?? 0,
             ready: stats.stepsReady ?? false,
+        };
+    });
+}
+
+/** The engine's layout runs and the painter's stats now (Epic G). */
+async function readPipeline(page: Page) {
+    return page.evaluate(() => {
+        const chart = window.__pocChart;
+        const layoutRuns = chart?.engine.get("view-stats").layoutRuns;
+        if (layoutRuns === undefined) return undefined;
+        const stats = chart?.painter?.get("paint-stats");
+        return {
+            layoutRuns,
+            ...(stats
+                ? {
+                      paintStats: JSON.parse(JSON.stringify(stats)) as Record<
+                          string,
+                          unknown
+                      >,
+                  }
+                : {}),
         };
     });
 }
@@ -242,6 +272,7 @@ export async function measure(
         await page.waitForTimeout(500);
 
         const stepsBefore = await readSteps(page);
+        const pipelineBefore = await readPipeline(page);
         const stopTracing = await startTracing(browser);
         await startRecording(page);
         await page.evaluate((name) => performance.mark(name), START_MARK);
@@ -256,6 +287,15 @@ export async function measure(
         await page.evaluate((name) => performance.mark(name), END_MARK);
         const recorded = await stopRecording(page);
         const steps = stepsBetween(stepsBefore, await readSteps(page));
+        const pipelineAfter = await readPipeline(page);
+        const pipeline =
+            pipelineBefore && pipelineAfter
+                ? {
+                      ...pipelineAfter,
+                      layoutRuns:
+                          pipelineAfter.layoutRuns - pipelineBefore.layoutRuns,
+                  }
+                : undefined;
         const presented = readTrace(await stopTracing(), {
             startMark: START_MARK,
             endMark: END_MARK,
@@ -279,6 +319,7 @@ export async function measure(
             domNodes: recorded.domNodes,
             svgNodes: recorded.svgNodes,
             ...(steps ? { steps } : {}),
+            ...(pipeline ? { pipeline } : {}),
             ...(recorded.chartFrames.length > 0
                 ? {
                       chartFrames: {
