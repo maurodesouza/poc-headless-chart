@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { categorySeries } from "../src/categories/category-series.ts";
 import { ohlcBars } from "../src/finance/ohlc-bars.ts";
+import { geoPoints } from "../src/geo/geo-points.ts";
+import {
+    NATURAL_EARTH_VERSION,
+    worldCountries,
+} from "../src/geo/world-countries.ts";
 import { communityGraph } from "../src/graph/community-graph.ts";
 import { folderTree } from "../src/hierarchy/folder-tree.ts";
 import { clusteredScatter } from "../src/scatter/clustered-scatter.ts";
@@ -100,6 +105,47 @@ describe("ohlcBars", () => {
             );
             const weekday = new Date(time[i] as number).getUTCDay();
             expect(weekday === 0 || weekday === 6).toBe(false);
+        }
+    });
+});
+
+describe("worldCountries", () => {
+    it("decodes Natural Earth's countries, every ring closed and in range", () => {
+        const { features } = worldCountries();
+        expect(NATURAL_EARTH_VERSION).toBe("5.1.2");
+        expect(features).toHaveLength(177);
+        expect(worldCountries()).toBe(worldCountries());
+        const france = features.find((feature) => feature.id === "FRA");
+        expect(france?.properties).toMatchObject({
+            name: "France",
+            continent: "Europe",
+        });
+        let rings = 0;
+        for (const feature of features) {
+            for (const polygon of feature.geometry.coordinates) {
+                for (const ring of polygon) {
+                    rings++;
+                    expect(ring.length).toBeGreaterThanOrEqual(4);
+                    expect(ring[0]).toEqual(ring.at(-1));
+                    for (const [lon, lat] of ring) {
+                        expect(Math.abs(lon)).toBeLessThanOrEqual(180);
+                        expect(Math.abs(lat)).toBeLessThanOrEqual(90);
+                    }
+                }
+            }
+        }
+        expect(rings).toBeGreaterThan(250);
+    });
+});
+
+describe("geoPoints", () => {
+    it("are deterministic and on the globe", () => {
+        const points = geoPoints({ count: 5000, seed: 4 });
+        expect(geoPoints({ count: 5000, seed: 4 }).x).toEqual(points.x);
+        for (let i = 0; i < 5000; i++) {
+            expect(Math.abs(points.x[i] as number)).toBeLessThanOrEqual(180);
+            expect(Math.abs(points.y[i] as number)).toBeLessThanOrEqual(85);
+            expect(points.size[i]).toBeGreaterThan(0);
         }
     });
 });

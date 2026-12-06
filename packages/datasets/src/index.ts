@@ -6,6 +6,18 @@ export {
 } from "./categories/category-series.ts";
 export { type OhlcBarsData, ohlcBars } from "./finance/ohlc-bars.ts";
 export {
+    type GeoPointsData,
+    type GeoPointsOptions,
+    geoPoints,
+} from "./geo/geo-points.ts";
+export {
+    type CountryCollection,
+    type CountryFeature,
+    type CountryProperties,
+    NATURAL_EARTH_VERSION,
+    worldCountries,
+} from "./geo/world-countries.ts";
+export {
     type CommunityGraph,
     type CommunityGraphOptions,
     communityGraph,
