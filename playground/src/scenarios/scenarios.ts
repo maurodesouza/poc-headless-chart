@@ -159,6 +159,24 @@ export const SCENARIOS: readonly Scenario[] = [
         load: () => import("./graph-5k/graph-5k.tsx"),
     },
     {
+        id: "stats-gallery",
+        title: "Statistical: histogram, box plot, violin",
+        question: "Q8",
+        load: () => import("./stats-gallery/stats-gallery.tsx"),
+    },
+    {
+        id: "candles-1m",
+        title: "Candlesticks, 1 M bars with volume",
+        question: "Q8",
+        load: () => import("./candles-1m/candles-1m.tsx"),
+    },
+    {
+        id: "heatmap-gallery",
+        title: "Matrix: heatmap, calendar heatmap",
+        question: "Q8",
+        load: () => import("./heatmap-gallery/heatmap-gallery.tsx"),
+    },
+    {
         id: "contract-bare",
         title: "Contract: bare parts",
         hidden: true,

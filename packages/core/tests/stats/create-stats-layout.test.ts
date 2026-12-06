@@ -171,16 +171,12 @@ describe("candlestick and OHLC", () => {
     }
     const doc = (kind: "candlestick" | "ohlc"): ChartDocument => ({
         version: 1,
-        axes: [...AXES, { id: "volume", dimension: "y", scale: "linear" }],
+        axes: AXES,
         series: [{ id: "c", kind, xAxisId: "x", yAxisId: "y" }],
     });
 
     it("draws a candle and a volume bar per bar when they fit; the axes leave the volume pane", () => {
-        const { engine } = chart(
-            doc("candlestick"),
-            { c: candles(50) },
-            { volumeAxisId: "volume" },
-        );
+        const { engine } = chart(doc("candlestick"), { c: candles(50) });
         const all = marks(engine);
         expect(all.filter((mark) => mark.part === "volume")).toHaveLength(50);
         const first = all.find(
@@ -189,17 +185,24 @@ describe("candlestick and OHLC", () => {
         expect(first?.fields).toMatchObject({ bars: 1 });
         const view = engine.get("view");
         expect(view.axisBy.x?.domain).toEqual([-0.5, 49.5]);
-        // the volume axis' top is five times the highest volume (the bottom fifth)
-        expect(view.axisBy.volume?.domain).toEqual([0, 65]);
+        // the volume bars fill the bottom fifth at most, the tallest exactly
+        const volumes = all.filter((mark) => mark.part === "volume");
+        const tops = volumes.map((mark) =>
+            mark.shape.type === "rect" ? mark.shape.y : 0,
+        );
+        expect(Math.min(...tops)).toBeCloseTo(400 - 80);
+        // the price axis leaves that room under the lowest low
+        const [low, high] = view.axisBy.y?.domain ?? [0, 0];
+        let lowest = Number.POSITIVE_INFINITY;
+        for (const mark of all)
+            if (mark.fields?.low !== undefined)
+                lowest = Math.min(lowest, mark.fields.low);
+        expect((lowest - low) / (high - low)).toBeCloseTo(0.2);
     });
 
     it("aggregates a million bars per pixel column, keeping the envelope, and zooms back to bars", () => {
         const data = candles(1_000_000);
-        const { engine, model } = chart(
-            doc("ohlc"),
-            { c: data },
-            { volumeAxisId: "volume" },
-        );
+        const { engine, model } = chart(doc("ohlc"), { c: data });
         const all = marks(engine).filter((mark) => mark.part !== "volume");
         // 1000 px at 3 px a column
         expect(all.length).toBeLessThanOrEqual(334);
@@ -209,6 +212,11 @@ describe("candlestick and OHLC", () => {
         for (const value of data.fields.high) max = Math.max(max, value);
         expect(high).toBe(max);
         model.run("viewport.zoom", { axisId: "x", domain: [1000, 1100] });
+        // the price axis follows the zoom: the visible bars' lows to highs (with the volume room)
+        let visibleHigh = Number.NEGATIVE_INFINITY;
+        for (let i = 1000; i <= 1100; i++)
+            visibleHigh = Math.max(visibleHigh, data.fields.high[i] as number);
+        expect(engine.get("view").axisBy.y?.domain[1]).toBe(visibleHigh);
         expect(
             marks(engine)
                 .filter((mark) => mark.part !== "volume")
@@ -217,11 +225,7 @@ describe("candlestick and OHLC", () => {
     });
 
     it("announces a bar's open, high, low, close and volume, even inside an aggregated column", () => {
-        const { engine } = chart(
-            doc("candlestick"),
-            { c: candles(5000) },
-            { volumeAxisId: "volume" },
-        );
+        const { engine } = chart(doc("candlestick"), { c: candles(5000) });
         engine.run("key", { key: "ArrowRight" });
         engine.run("key", { key: "ArrowRight" });
         expect(engine.get("announcement")).toMatchObject({

@@ -12,7 +12,7 @@
 // - heatmap: `x` the column, `y` the row, field `value`;
 // - calendar: `x` a day (ms, UTC), `y` its value.
 import type { ChartData, StoredSeries } from "../data/create-chart-data.ts";
-import type { AxisScale, AxisView } from "../engine/engine-types.ts";
+import type { AxisScale } from "../engine/engine-types.ts";
 import type { AnnouncedChange } from "../keyboard/announcement.ts";
 import type { ChartLayout, LayoutInput } from "../marks/chart-layout.ts";
 import {
@@ -34,9 +34,10 @@ import { downsampleOhlc } from "../transform/downsample-ohlc.ts";
 import { densityOf, fieldExtent, quartilesOf } from "./stats-summary.ts";
 
 export interface StatsLayoutOptions {
-    /** the y axis of the candles' volume bars (absent: no volume bars) */
-    readonly volumeAxisId?: string;
-    /** the share of the plot's height the volume bars take, at the bottom (default 0.2) */
+    /**
+     * the share of the plot's height the candles' volume bars take at the bottom, scaled to the
+     * highest volume drawn (default 0.2; 0: no volume bars); the price axis leaves that room
+     */
     readonly volumeShare?: number;
     /** a box's or a violin's width, in x units (default 0.6) */
     readonly boxWidth?: number;
@@ -369,15 +370,20 @@ export function createStatsLayout(
                         ? plot.width / buckets
                         : Math.max(1, spacing);
                     const width = Math.max(1, column * candleWidth);
-                    const volumeAxis: AxisView | undefined =
-                        options.volumeAxisId
-                            ? axisBy[options.volumeAxisId]
-                            : undefined;
-                    const vs =
-                        volumeAxis && isLinear(volumeAxis.scale)
-                            ? volumeAxis.scale
-                            : undefined;
-                    const vBase = vs ? vs.map(0) : 0;
+                    // the volume pane: the plot's bottom share, scaled to the highest volume drawn
+                    const hasVolume =
+                        volumeShare > 0 && stored.fields?.volume !== undefined;
+                    let topVolume = 0;
+                    if (hasVolume) {
+                        for (let b = 0; b < bars.length; b++) {
+                            topVolume = Math.max(
+                                topVolume,
+                                bars.volume[b] as number,
+                            );
+                        }
+                    }
+                    const vBase = plot.y + plot.height;
+                    const vHeight = plot.height * volumeShare;
                     for (let b = 0; b < bars.length; b++) {
                         if ((bars.count[b] as number) === 0) continue;
                         const row = bars.index[b] as number;
@@ -413,8 +419,9 @@ export function createStatsLayout(
                             value: fields.close,
                             fields,
                         });
-                        if (vs) {
-                            const top = vs.map(fields.volume);
+                        if (hasVolume && topVolume > 0) {
+                            const top =
+                                vBase - (fields.volume / topVolume) * vHeight;
                             marks.push({
                                 seriesId: series.id,
                                 index: row,
@@ -559,18 +566,6 @@ export function createStatsLayout(
         let range: Range | undefined;
         const axis = state.axes.find((entry) => entry.id === axisId);
         if (!axis) return undefined;
-        if (axisId === options.volumeAxisId) {
-            for (const series of state.series) {
-                if (series.kind !== "candlestick" && series.kind !== "ohlc")
-                    continue;
-                const stored = data.get(series.id);
-                const volume = stored
-                    ? fieldExtent(stored, "volume")
-                    : undefined;
-                if (volume) range = union(range, [0, volume[1] / volumeShare]);
-            }
-            return range;
-        }
         const isX = axis.dimension === "x";
         for (const series of state.series) {
             if (!CARTESIAN.has(series.kind)) continue;
@@ -617,19 +612,33 @@ export function createStatsLayout(
                         if (xs)
                             range = union(range, [xs[0] - 0.5, xs[1] + 0.5]);
                     } else {
-                        const low =
-                            fieldExtent(stored, "low") ??
-                            fieldExtent(stored, "y");
-                        const high =
-                            fieldExtent(stored, "high") ??
-                            fieldExtent(stored, "y");
-                        if (low && high) {
-                            const span = high[1] - low[0];
+                        // the visible bars' lows to highs: the price axis follows a zoom
+                        const zoomed = state.viewport[series.xAxisId];
+                        let low: number | undefined;
+                        let high: number | undefined;
+                        if (zoomed) {
+                            const envelope = downsampleOhlc(stored, {
+                                from: Math.min(zoomed[0], zoomed[1]),
+                                to: Math.max(zoomed[0], zoomed[1]),
+                                buckets: 1,
+                            });
+                            if ((envelope.count[0] ?? 0) > 0) {
+                                low = envelope.low[0];
+                                high = envelope.high[0];
+                            }
+                        }
+                        low ??= (fieldExtent(stored, "low") ??
+                            fieldExtent(stored, "y"))?.[0];
+                        high ??= (fieldExtent(stored, "high") ??
+                            fieldExtent(stored, "y"))?.[1];
+                        if (low !== undefined && high !== undefined) {
                             // room under the candles for the volume pane
-                            const below = options.volumeAxisId
-                                ? (span * volumeShare) / (1 - volumeShare)
-                                : 0;
-                            range = union(range, [low[0] - below, high[1]]);
+                            const below =
+                                stored.fields?.volume && volumeShare > 0
+                                    ? ((high - low) * volumeShare) /
+                                      (1 - volumeShare)
+                                    : 0;
+                            range = union(range, [low - below, high]);
                         }
                     }
                     break;

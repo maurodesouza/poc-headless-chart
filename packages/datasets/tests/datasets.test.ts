@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { categorySeries } from "../src/categories/category-series.ts";
+import { ohlcBars } from "../src/finance/ohlc-bars.ts";
 import { communityGraph } from "../src/graph/community-graph.ts";
 import { folderTree } from "../src/hierarchy/folder-tree.ts";
 import { clusteredScatter } from "../src/scatter/clustered-scatter.ts";
@@ -82,5 +83,23 @@ describe("folderTree and communityGraph", () => {
             ),
         ).toBe(true);
         expect(graph.links.length).toBeGreaterThanOrEqual(495);
+    });
+});
+
+describe("ohlcBars", () => {
+    it("are deterministic, highs over and lows under the bodies, weekends skipped", () => {
+        const bars = ohlcBars({ bars: 2000, seed: 2 });
+        expect(ohlcBars({ bars: 2000, seed: 2 }).y).toEqual(bars.y);
+        for (let i = 0; i < 2000; i++) {
+            const { open, high, low, time } = bars.fields;
+            expect(high[i]).toBeGreaterThanOrEqual(
+                Math.max(open[i] as number, bars.y[i] as number),
+            );
+            expect(low[i]).toBeLessThanOrEqual(
+                Math.min(open[i] as number, bars.y[i] as number),
+            );
+            const weekday = new Date(time[i] as number).getUTCDay();
+            expect(weekday === 0 || weekday === 6).toBe(false);
+        }
     });
 });

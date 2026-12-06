@@ -4,6 +4,7 @@ export {
     type CategorySet,
     categorySeries,
 } from "./categories/category-series.ts";
+export { type OhlcBarsData, ohlcBars } from "./finance/ohlc-bars.ts";
 export {
     type CommunityGraph,
     type CommunityGraphOptions,

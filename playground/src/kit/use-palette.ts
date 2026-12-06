@@ -20,6 +20,8 @@ const snapshot = () =>
 
 export interface Palette {
     readonly series: readonly string[];
+    /** the sequential ramp, low to high (nine steps) */
+    readonly sequential: readonly string[];
     readonly line: string;
     readonly contrast: string;
     readonly base: string;
@@ -33,6 +35,9 @@ export function usePalette(): Palette {
         const read = (name: string) => style.getPropertyValue(name).trim();
         return {
             series: [1, 2, 3, 4, 5, 6].map((n) => read(`--color-series-${n}`)),
+            sequential: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
+                read(`--color-seq-${n}`),
+            ),
             line: read("--color-line"),
             contrast: read("--color-contrast"),
             base: read("--color-base"),
