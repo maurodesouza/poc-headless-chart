@@ -2,7 +2,8 @@
 // space less an origin (so a viewport step is uniforms only). Each shape kind gives what the
 // canvas would fill and stroke for it (`canvas/trace-mark.ts`, the same subpaths):
 // - fills as triangles: rects, arc sectors and rings, ribbons, candle and box bodies; a polygon
-//   (or a filled polyline) as a fan per ring plus a cover, filled even-odd through the stencil;
+//   as a fan per ring plus a cover, filled even-odd through the stencil; filled polylines of one
+//   look as their fans plus one cover, filled non-zero (the canvas' one shared path);
 // - points as circle instances (a radius in pixels);
 // - every outline as stroke segments, drawn as capsules the look's line wide.
 // Consecutive marks of one look are one batch, a polygon a batch of its own, as on the canvas.
@@ -26,8 +27,13 @@ export interface GeometryBatch {
     readonly look: number;
     /** fill triangles' vertices (a polygon: its fans) */
     readonly fill: StreamRange;
-    /** a polygon's cover (its bounds as two triangles): filled where the fans left odd */
+    /**
+     * a polygon's cover (its bounds as two triangles): filled where the fans left odd; or, with
+     * `nonzero`, where the fans' winding is not zero
+     */
     readonly cover?: StreamRange;
+    /** filled polylines: their fans count the winding (the canvas' non-zero rule) */
+    readonly nonzero?: boolean;
     readonly circles: StreamRange;
     readonly segments: StreamRange;
     /** its marks' y is pixels (`MarkRun.yInPixels`): only x follows the transform */
@@ -107,12 +113,40 @@ export function tessellateBuffers(
               circles: number;
               segments: number;
               polygon: boolean;
+              /** filled polylines, filled non-zero */
+              winding: boolean;
               yInPixels: boolean;
           }
         | undefined;
     let cover: StreamRange | undefined;
+    /** the bounds of a non-zero batch's fans so far */
+    let wound = [
+        Number.POSITIVE_INFINITY,
+        Number.POSITIVE_INFINITY,
+        Number.NEGATIVE_INFINITY,
+        Number.NEGATIVE_INFINITY,
+    ];
     const close = () => {
         if (!open) return;
+        if (open.winding) {
+            const [left, top, right, bottom] = wound as [
+                number,
+                number,
+                number,
+                number,
+            ];
+            if (left <= right && top <= bottom) {
+                const start = fills.length / FILL_FLOATS;
+                quad(left, top, right - left, bottom - top);
+                cover = { start, count: 6 };
+            }
+            wound = [
+                Number.POSITIVE_INFINITY,
+                Number.POSITIVE_INFINITY,
+                Number.NEGATIVE_INFINITY,
+                Number.NEGATIVE_INFINITY,
+            ];
+        }
         batches.push({
             look: open.look,
             // a polygon's fans end where its cover starts
@@ -131,6 +165,7 @@ export function tessellateBuffers(
                 start: open.segments,
                 count: segments.length / 8 - open.segments,
             },
+            ...(open.winding && cover ? { nonzero: true } : {}),
             ...(open.yInPixels ? { yInPixels: true } : {}),
         });
         open = undefined;
@@ -238,6 +273,16 @@ export function tessellateBuffers(
             }
         }
         if (!(left <= right && top <= bottom)) return;
+        if (open?.winding) {
+            // a non-zero batch: one cover over every polyline's fans, at its close
+            wound = [
+                Math.min(wound[0] as number, left),
+                Math.min(wound[1] as number, top),
+                Math.max(wound[2] as number, right),
+                Math.max(wound[3] as number, bottom),
+            ];
+            return;
+        }
         const start = fills.length / FILL_FLOATS;
         quad(left, top, right - left, bottom - top);
         cover = { start, count: 6 };
@@ -449,18 +494,19 @@ export function tessellateBuffers(
 
     let order = 0;
     for (const run of buffers.runs) {
-        const polygonal = run.kind === "polygon" || run.kind === "polyline";
         const yInPixels = run.yInPixels === true;
         for (let i = 0; i < run.length; i++, order++) {
             const look = looks.of[order] as number;
             if (look === 0) continue;
             const filled = looks.table[look - 1]?.fill !== undefined;
-            const alone = polygonal && filled;
+            const alone = run.kind === "polygon" && filled;
+            const winding = run.kind === "polyline" && filled;
             if (
                 !open ||
                 open.look !== look ||
                 open.polygon ||
                 alone ||
+                open.winding !== winding ||
                 open.yInPixels !== yInPixels
             ) {
                 close();
@@ -470,6 +516,7 @@ export function tessellateBuffers(
                     circles: circles.length / 3,
                     segments: segments.length / 8,
                     polygon: alone,
+                    winding,
                     yInPixels,
                 };
             }

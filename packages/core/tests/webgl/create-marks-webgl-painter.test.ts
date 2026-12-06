@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MarkStyle } from "../../src/canvas/create-marks-painter.ts";
 import { resolveLooks } from "../../src/canvas/paint-buffers.ts";
 import { marksToBuffers } from "../../src/marks/create-mark-buffers-builder.ts";
+import type { Mark } from "../../src/marks/mark.ts";
 import { createMarksWebglPainter } from "../../src/webgl/create-marks-webgl-painter.ts";
 import { tessellateBuffers } from "../../src/webgl/tessellate-buffers.ts";
 import { fakeGl, fakeWebglCanvas, fakeWebglHost } from "../fixtures/fake-gl.ts";
@@ -30,6 +31,33 @@ describe("mark buffers as WebGL geometry", () => {
         expect(geometry.segments.length % 4).toBe(0);
         // positions are less the first anchor
         expect([geometry.originX, geometry.originY]).toEqual([150, 100]);
+    });
+
+    it("fills polylines of one look together, non-zero, under one cover (the canvas' shared path)", () => {
+        const line = (index: number, dx: number): Mark => ({
+            seriesId: "s",
+            index,
+            shape: {
+                type: "polyline",
+                points: Float64Array.of(dx, 0, dx + 40, 0, dx + 40, 40, dx, 40),
+                width: 1,
+            },
+            x: dx,
+            y: 0,
+            value: 0,
+        });
+        const buffers = marksToBuffers([line(0, 0), line(1, 20), line(2, 60)]);
+        const red: MarkStyle = { fill: "red" };
+        const geometry = tessellateBuffers(
+            buffers,
+            resolveLooks(buffers, () => red),
+        );
+        expect(geometry.batches).toHaveLength(1);
+        const [batch] = geometry.batches;
+        expect(batch?.nonzero).toBe(true);
+        // two fan triangles per polyline, then one cover over all three
+        expect(batch?.fill.count).toBe(18);
+        expect(batch?.cover?.count).toBe(6);
     });
 
     it("skips marks without a look and strokes outlines only when the look strokes", () => {
@@ -114,7 +142,7 @@ describe("the WebGL marks painter", () => {
         expect(painter.stats().tessellations).toBe(4);
     });
 
-    it("places marks on the CPU under a curved transform, every step", () => {
+    it("keeps a log axis a pair of uniforms over log space: placed once, never per step", () => {
         const chart = shapesChart({ yScale: "log" });
         const gl = fakeGl();
         const host = fakeWebglHost({}, gl.gl);
@@ -127,8 +155,9 @@ describe("the WebGL marks painter", () => {
         expect(painter.stats().tessellations).toBe(1);
         wheel(chart.engine, chart.element, chart.fake);
         const stats = painter.stats();
-        expect(stats.uniformSteps).toBe(0);
-        expect(stats.tessellations).toBe(stats.paints);
+        expect(stats.paints).toBeGreaterThan(1);
+        expect(stats.uniformSteps).toBe(stats.paints - 1);
+        expect(stats.tessellations).toBe(1);
     });
 
     it("uploads big geometry in chunks over frames", () => {

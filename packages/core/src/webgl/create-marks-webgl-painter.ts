@@ -7,8 +7,12 @@
 // the SVG overlay (`Chart.Marks hovered`, `selected`).
 
 import {
+    hasLogSpace,
     identityTransform,
     isStraight,
+    logSpaceKey,
+    logSpacePlacement,
+    logSpaceTransform,
     sameTransform,
     sizeFactor,
     type ViewTransform,
@@ -311,42 +315,64 @@ export function createMarksWebglPainter(
     };
 
     /**
-     * A curved transform (a log axis) is no pair of uniforms: its marks are placed in pixels on
-     * the CPU, and every step tessellates again (the canvas maps them per vertex as it draws).
+     * A log axis is a pair of uniforms over log space: its marks are placed there on the CPU once
+     * (per buffers and log axes), and a step is uniforms again. Another curved transform, or a run
+     * whose y is pixels under one, is placed in pixels on the CPU at every step (the canvas maps
+     * them per vertex as it draws).
      */
     let placed:
         | {
               from: MarkBuffers;
+              key: string;
               transform: ViewTransform;
               buffers: MarkBuffers;
           }
         | undefined;
+    const placeAll = (buffers: MarkBuffers, transform: ViewTransform) => {
+        const marks: Mark[] = [];
+        for (const run of buffers.runs) {
+            for (let i = 0; i < run.length; i++) {
+                marks.push(materializeMark(buffers, run, i, transform));
+            }
+        }
+        return marksToBuffers(marks);
+    };
     const straightOf = (source: {
         buffers: MarkBuffers;
         transform: ViewTransform;
     }) => {
         if (isStraight(source.transform)) return source;
         if (
+            hasLogSpace(source.transform) &&
+            !source.buffers.runs.some((run) => run.yInPixels)
+        ) {
+            const key = `log ${logSpaceKey(source.transform)}`;
+            if (placed?.from !== source.buffers || placed.key !== key) {
+                placed = {
+                    from: source.buffers,
+                    key,
+                    transform: source.transform,
+                    buffers: placeAll(
+                        source.buffers,
+                        logSpacePlacement(source.transform),
+                    ),
+                };
+            }
+            return {
+                buffers: placed.buffers,
+                transform: logSpaceTransform(source.transform),
+            };
+        }
+        if (
             placed?.from !== source.buffers ||
+            placed.key !== "pixels" ||
             !sameTransform(placed.transform, source.transform)
         ) {
-            const marks: Mark[] = [];
-            for (const run of source.buffers.runs) {
-                for (let i = 0; i < run.length; i++) {
-                    marks.push(
-                        materializeMark(
-                            source.buffers,
-                            run,
-                            i,
-                            source.transform,
-                        ),
-                    );
-                }
-            }
             placed = {
                 from: source.buffers,
+                key: "pixels",
                 transform: source.transform,
-                buffers: marksToBuffers(marks),
+                buffers: placeAll(source.buffers, source.transform),
             };
         }
         return { buffers: placed.buffers, transform: identityTransform() };
@@ -481,13 +507,35 @@ export function createMarksWebglPainter(
                         FILL_FLOATS * 4,
                         0,
                     );
-                    context.stencilMask(0x80);
-                    context.stencilFunc(context.ALWAYS, 0, 0x80);
-                    context.stencilOp(
-                        context.KEEP,
-                        context.KEEP,
-                        context.INVERT,
-                    );
+                    if (batch.nonzero) {
+                        // non-zero: the fans count their winding in the low bits (front faces
+                        // up, back faces down), the cover fills where it is not zero; the ids
+                        // the low bits held start over
+                        context.stencilMask(0x7f);
+                        context.clear(context.STENCIL_BUFFER_BIT);
+                        stencilId = 0;
+                        context.stencilFunc(context.ALWAYS, 0, 0x7f);
+                        context.stencilOpSeparate(
+                            context.FRONT,
+                            context.KEEP,
+                            context.KEEP,
+                            context.INCR_WRAP,
+                        );
+                        context.stencilOpSeparate(
+                            context.BACK,
+                            context.KEEP,
+                            context.KEEP,
+                            context.DECR_WRAP,
+                        );
+                    } else {
+                        context.stencilMask(0x80);
+                        context.stencilFunc(context.ALWAYS, 0, 0x80);
+                        context.stencilOp(
+                            context.KEEP,
+                            context.KEEP,
+                            context.INVERT,
+                        );
+                    }
                     context.colorMask(false, false, false, false);
                     context.drawArrays(
                         context.TRIANGLES,
@@ -495,7 +543,11 @@ export function createMarksWebglPainter(
                         fills,
                     );
                     context.colorMask(true, true, true, true);
-                    context.stencilFunc(context.EQUAL, 0x80, 0x80);
+                    if (batch.nonzero) {
+                        context.stencilFunc(context.NOTEQUAL, 0, 0x7f);
+                    } else {
+                        context.stencilFunc(context.EQUAL, 0x80, 0x80);
+                    }
                     context.stencilOp(context.KEEP, context.KEEP, context.ZERO);
                     color(program, fill);
                     context.drawArrays(
