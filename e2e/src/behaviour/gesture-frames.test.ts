@@ -5,6 +5,7 @@
 // The step fails the check when it lights a pixel the exact frame leaves dark: a stretched picture
 // or a cell larger than a point does, a sample of the real points at their true size never does.
 // Compared within the same run, never against a stored image (canvas output varies by machine).
+import { writeFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import "../perf/page-globals.ts";
 import { PLAYGROUND } from "../ports.ts";
@@ -21,12 +22,14 @@ interface Capture {
     readonly previewing: boolean;
     /** the last step's sample level (Epic F; 0: every point) */
     readonly level: number | undefined;
+    /** the canvas as a PNG data URL, when asked for (the report's pictures) */
+    readonly image?: string;
 }
 
 /** Reads the canvas' lit pixels and the viewport, in the frame after the last input. */
-const capture = (page: Page): Promise<Capture> =>
+const capture = (page: Page, withImage = false): Promise<Capture> =>
     page.evaluate(
-        () =>
+        (image) =>
             new Promise<Capture>((resolve, reject) => {
                 requestAnimationFrame(() => {
                     const canvas = document.querySelector(
@@ -61,9 +64,11 @@ const capture = (page: Page): Promise<Capture> =>
                             chart?.painter?.get("paint-stats").previewing ??
                             false,
                         level: chart?.painter?.get("paint-stats").sampleLevel,
+                        ...(image ? { image: canvas.toDataURL() } : {}),
                     });
                 });
             }),
+        withImage,
     );
 
 /**
@@ -124,6 +129,7 @@ async function wheelSteps(
     at: { x: number; y: number },
     notches: number,
     deltaY: number,
+    withImage = false,
 ): Promise<Capture> {
     await page.mouse.move(at.x, at.y);
     for (let notch = 0; notch < notches - 1; notch++) {
@@ -131,7 +137,7 @@ async function wheelSteps(
         await page.waitForTimeout(16);
     }
     await page.mouse.wheel(0, deltaY);
-    return capture(page);
+    return capture(page, withImage);
 }
 
 /** A drag across the plot; returns the capture of the last step, before the button goes up. */
@@ -256,16 +262,27 @@ for (const scenario of ["scatter-5m", "scatter-10m"]) {
                 await wheelSteps(page, spot, 8, -120);
                 await rest(page);
             }
-            const deepZoom = await wheelSteps(page, spot, 4, -60);
-            // for the report (docs/reports): the step as shown, when a folder is named
+            // for the report (docs/reports): the step's canvas and the exact one, when a
+            // folder is named
             const shots = process.env.GESTURE_FRAMES_SHOTS;
-            if (shots) {
-                await page.getByTestId("chart").screenshot({
-                    path: `${shots}/${scenario}-deep-zoom-step.png`,
-                });
-            }
+            const deepZoom = await wheelSteps(page, spot, 4, -60, !!shots);
             await rest(page);
-            results["deep zoom"] = compare(deepZoom, await capture(page));
+            const deepExact = await capture(page, !!shots);
+            if (shots) {
+                for (const [name, frame] of [
+                    ["step", deepZoom],
+                    ["exact", deepExact],
+                ] as const) {
+                    writeFileSync(
+                        `${shots}/${scenario}-deep-zoom-${name}.png`,
+                        Buffer.from(
+                            (frame.image ?? "").split(",")[1] ?? "",
+                            "base64",
+                        ),
+                    );
+                }
+            }
+            results["deep zoom"] = compare(deepZoom, deepExact);
             const deepPan = await dragSteps(page, spot, { x: 45, y: -25 }, 6);
             await rest(page);
             results["deep pan"] = compare(deepPan, await capture(page));
