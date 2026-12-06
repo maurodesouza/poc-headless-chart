@@ -65,7 +65,6 @@ function setup(points: number, reads?: { count: number }) {
     const painter = createWebglPainter({
         engine,
         model,
-        data,
         canvas: fakeWebglCanvas(),
         host: host.host,
     });

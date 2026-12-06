@@ -16,7 +16,6 @@ import {
     readChartTokens,
 } from "../canvas/read-chart-tokens.ts";
 import type { CommandResult } from "../commands/command-types.ts";
-import type { ChartData } from "../data/create-chart-data.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
 import type { ChartView, SeriesView } from "../engine/engine-types.ts";
 import { backingStore } from "../geometry/backing-store.ts";
@@ -38,11 +37,6 @@ import {
 export interface WebglPainterOptions {
     readonly engine: ChartEngine;
     readonly model: ChartModel;
-    /**
-     * the chart's data store; the values uploaded are each series' mark buffers, the store's own
-     * arrays (Epic G), once per stored series
-     */
-    readonly data: ChartData;
     readonly canvas: WebglCanvas;
     /** default: the canvas' window */
     readonly host?: WebglHost;
