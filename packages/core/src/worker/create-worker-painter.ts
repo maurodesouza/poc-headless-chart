@@ -69,6 +69,8 @@ export interface WorkerPaintStats {
     readonly uploadMs: number;
     readonly densityCells: number;
     readonly tokenReads: number;
+    /** why the worker stopped painting (its script failed, or a paint threw); unset while it paints */
+    readonly error?: string;
 }
 
 export interface WorkerPainterGetMap {
@@ -151,8 +153,15 @@ export function createWorkerPainter(
     if (!port || typeof transfer !== "function") {
         return mainThreadPainter(options, host);
     }
+    let offscreen: ReturnType<typeof transfer>;
+    try {
+        offscreen = transfer.call(canvas);
+    } catch {
+        // the canvas already has a context, or was transferred: stop the worker, paint here
+        port.terminate?.();
+        return mainThreadPainter(options, host);
+    }
     const levelOfDetail = options.levelOfDetail ?? true;
-    const offscreen = transfer.call(canvas);
     const post = (message: ToWorker, transferList?: Transferable[]) =>
         port.postMessage(message, transferList);
     post({ type: "canvas", canvas: offscreen }, [
@@ -167,6 +176,7 @@ export function createWorkerPainter(
     let force = 0;
     let nextId = 0;
     let inFlight = false;
+    let broken = false;
     let waiting: WorkerFrame | undefined;
     let stats: WorkerPaintStats = {
         mode: "worker",
@@ -222,6 +232,7 @@ export function createWorkerPainter(
     };
 
     const send = (frame: WorkerFrame) => {
+        if (broken) return;
         if (inFlight) {
             if (waiting) stats = { ...stats, skipped: stats.skipped + 1 };
             waiting = frame;
@@ -231,9 +242,13 @@ export function createWorkerPainter(
         post({ type: "frame", frame });
     };
 
-    const onMessage = (event: { readonly data: unknown }) => {
+    const onMessage = (event: { readonly data?: unknown }) => {
         const message = event.data as WorkerPainted;
         if (message?.type !== "painted") return;
+        if (message.error !== undefined) {
+            stop(message.error);
+            return;
+        }
         stats = {
             ...stats,
             paintMs: message.paintMs,
@@ -245,7 +260,21 @@ export function createWorkerPainter(
         waiting = undefined;
         if (next) send(next);
     };
+    /** The worker cannot paint: no more frames are sent (the canvas is the worker's, so no fallback). */
+    const stop = (error: string) => {
+        broken = true;
+        inFlight = false;
+        waiting = undefined;
+        stats = { ...stats, error };
+    };
+    const onError = (event: { readonly data?: unknown }) =>
+        stop(
+            (event as { message?: string }).message ||
+                "the worker failed (its script, or a message it could not read)",
+        );
     port.addEventListener("message", onMessage);
+    port.addEventListener("error", onError);
+    port.addEventListener("messageerror", onError);
 
     /** Builds and posts a frame when anything drawn changed since the last one. */
     const paintIfChanged = () => {
@@ -380,6 +409,8 @@ export function createWorkerPainter(
             stopRatio();
             stopTheme();
             port.removeEventListener("message", onMessage);
+            port.removeEventListener("error", onError);
+            port.removeEventListener("messageerror", onError);
             port.terminate?.();
             if (frame !== undefined) host.cancelFrame(frame);
             frame = undefined;

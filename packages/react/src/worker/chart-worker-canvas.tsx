@@ -49,7 +49,8 @@ function setRef<T>(ref: React.Ref<T | null> | undefined, value: T | null) {
  * thread keeps only the engine, the DOM marks and one small message per frame. Like
  * `ChartCanvas` it takes no input and has no accessible content. Styled by the canvas' token mode.
  * A canvas is handed to a worker once: when React detaches and attaches the same element again
- * in the same task (Strict Mode), the painter is kept.
+ * in the same task (Strict Mode), the painter is kept. The engine, model and data never change
+ * under it: `Chart.Root` reads them on mount only (a new chart is a remount, a new element).
  */
 export function ChartWorkerCanvas(
     props: ChartWorkerCanvasProps,

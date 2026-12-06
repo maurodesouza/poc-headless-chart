@@ -502,7 +502,12 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
                 for (const upload of uploads.values())
                     gl.deleteBuffer(upload.buffer);
                 if (vao) gl.deleteVertexArray(vao);
+                if (programs) {
+                    gl.deleteProgram(programs.points.program);
+                    gl.deleteProgram(programs.lines.program);
+                }
             }
+            programs = undefined;
             uploads.clear();
         },
     };

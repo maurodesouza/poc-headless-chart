@@ -116,10 +116,16 @@ export function createProgram(
 ): Program {
     const program = gl.createProgram();
     if (!program) throw new Error("WebGL could not create a program");
-    gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, vertex));
-    gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, fragment));
+    const shaders = [
+        compile(gl, gl.VERTEX_SHADER, vertex),
+        compile(gl, gl.FRAGMENT_SHADER, fragment),
+    ];
+    for (const shader of shaders) gl.attachShader(program, shader);
     gl.linkProgram(program);
+    // linked (or not), the shaders are not needed: they go with the program
+    for (const shader of shaders) gl.deleteShader(shader);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        gl.deleteProgram(program);
         throw new Error(
             `WebGL program: ${gl.getProgramInfoLog(program) ?? ""}`,
         );

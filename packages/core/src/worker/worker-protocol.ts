@@ -10,13 +10,14 @@ import type { PointShape } from "../canvas/read-chart-tokens.ts";
 /** The end of a message channel: a `Worker` on the page, the worker's own scope inside it. */
 export interface WorkerPort {
     postMessage(message: unknown, transfer?: Transferable[]): void;
+    /** "error" and "messageerror" come from a `Worker` (its script failed, a message could not be read) */
     addEventListener(
-        type: "message",
-        listener: (event: { readonly data: unknown }) => void,
+        type: "message" | "error" | "messageerror",
+        listener: (event: { readonly data?: unknown }) => void,
     ): void;
     removeEventListener(
-        type: "message",
-        listener: (event: { readonly data: unknown }) => void,
+        type: "message" | "error" | "messageerror",
+        listener: (event: { readonly data?: unknown }) => void,
     ): void;
     /** stops the worker (a `Worker` has it; the painter calls it on destroy) */
     terminate?(): void;
@@ -70,4 +71,6 @@ export interface WorkerPainted {
     readonly paintMs: number;
     readonly points: number;
     readonly densityCells: number;
+    /** set when the paint threw: the page stops sending frames */
+    readonly error?: string;
 }

@@ -117,6 +117,17 @@ describe("the WebGL painter", () => {
         expect(gl.named("deleteBuffer")).toHaveLength(1);
     });
 
+    it("releases its buffers, programs and shaders on destroy", () => {
+        const { gl, painter } = setup();
+        // the shaders go with their program once linked
+        expect(gl.named("deleteShader")).toHaveLength(4);
+        gl.clear();
+        painter.destroy();
+        expect(gl.named("deleteBuffer")).toHaveLength(2);
+        expect(gl.named("deleteVertexArray")).toHaveLength(1);
+        expect(gl.named("deleteProgram")).toHaveLength(2);
+    });
+
     it("repaints from the tokens after a theme switch, on the next frame", () => {
         const { gl, host, painter } = setup();
         gl.clear();

@@ -25,7 +25,7 @@ const STYLE = {
     "--chart-unselected-opacity": "0.25",
 };
 
-type Listener = (event: { readonly data: unknown }) => void;
+type Listener = (event: { readonly data?: unknown }) => void;
 
 /** Two ports whose messages wait in a queue until `flush` (a worker's asynchrony, by hand). */
 function channel() {
@@ -38,8 +38,12 @@ function channel() {
             if (other === worker) sent.push(data as ToWorker);
             queue.push({ to: other, data });
         },
-        addEventListener: (_type, listener) => own.add(listener),
-        removeEventListener: (_type, listener) => own.delete(listener),
+        addEventListener: (type, listener) => {
+            if (type === "message") own.add(listener);
+        },
+        removeEventListener: (type, listener) => {
+            if (type === "message") own.delete(listener);
+        },
     });
     return {
         page: port(page, worker),
@@ -242,6 +246,103 @@ describe("the worker painter", () => {
             expect.objectContaining({ seriesId: "a", opacity: 0.25 }),
             expect.objectContaining({ seriesId: "b", opacity: 1 }),
         ]);
+    });
+
+    it("stops sending frames, with the error in its stats, when a paint throws", () => {
+        const { pipe, fake, element, painter, surface } = inWorker(100);
+        expect(painter.get("paint-stats").error).toBeUndefined();
+        const context = surface.canvas.getContext("2d") as unknown as {
+            putImageData: () => void;
+        };
+        context.putImageData = () => {
+            throw new Error("no pixels");
+        };
+        const frames = () =>
+            pipe.sent.filter((message) => message.type === "frame").length;
+        const before = frames();
+        element.dispatchEvent(input("wheel", { clientX: 500, deltaY: -20 }));
+        fake.frame();
+        pipe.flush();
+        // the worker answered the failed frame instead of leaving the page waiting
+        expect(frames()).toBe(before + 1);
+        expect(painter.get("paint-stats").error).toMatch(/no pixels/);
+        element.dispatchEvent(input("wheel", { clientX: 500, deltaY: -20 }));
+        fake.frame();
+        pipe.flush();
+        expect(frames()).toBe(before + 1);
+    });
+
+    it("stops waiting for a worker whose script failed, and stops sending", () => {
+        const chart = scatterChart(100);
+        const listeners = new Map<string, Set<Listener>>();
+        const sent: ToWorker[] = [];
+        let terminated = 0;
+        const port: WorkerPort = {
+            postMessage: (data) => sent.push(data as ToWorker),
+            addEventListener: (type, listener) => {
+                const own = listeners.get(type) ?? new Set();
+                own.add(listener);
+                listeners.set(type, own);
+            },
+            removeEventListener: (type, listener) =>
+                listeners.get(type)?.delete(listener),
+            terminate: () => {
+                terminated += 1;
+            },
+        };
+        const page = Object.assign(fakeCanvas().canvas, {
+            transferControlToOffscreen: () => fakeCanvas().canvas,
+        }) as WorkerCanvas;
+        const painter = createWorkerPainter({
+            engine: chart.engine,
+            model: chart.model,
+            data: chart.data,
+            canvas: page,
+            host: workerHost(),
+            worker: () => port,
+        });
+        const frames = () =>
+            sent.filter((message) => message.type === "frame").length;
+        expect(frames()).toBe(1);
+        for (const listener of listeners.get("error") ?? [])
+            listener({ data: undefined });
+        expect(painter.get("paint-stats").error).toMatch(/worker failed/);
+        chart.element.dispatchEvent(
+            input("wheel", { clientX: 500, deltaY: -20 }),
+        );
+        chart.fake.frame();
+        expect(frames()).toBe(1);
+        painter.destroy();
+        expect(terminated).toBe(1);
+        expect(listeners.get("error")?.size).toBe(0);
+    });
+
+    it("stops the worker it started when the canvas cannot be transferred", () => {
+        const chart = scatterChart(100);
+        const canvas = fakeCanvas({ pixels: true });
+        let terminated = 0;
+        const page = Object.assign(canvas.canvas, {
+            transferControlToOffscreen: () => {
+                throw new Error("already has a context");
+            },
+        }) as WorkerCanvas;
+        const painter = createWorkerPainter({
+            engine: chart.engine,
+            model: chart.model,
+            data: chart.data,
+            canvas: page,
+            host: workerHost(),
+            worker: () => ({
+                ...channel().page,
+                terminate: () => {
+                    terminated += 1;
+                },
+            }),
+        });
+        expect(terminated).toBe(1);
+        expect(painter.get("paint-stats").mode).toBe("main-thread");
+        expect(canvas.named("putImageData")).toHaveLength(1);
+        painter.destroy();
     });
 
     it("falls back to the canvas painter without OffscreenCanvas or without a worker", () => {

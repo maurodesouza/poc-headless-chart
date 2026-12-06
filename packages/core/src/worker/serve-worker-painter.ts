@@ -110,7 +110,7 @@ export function serveWorkerPainter(
         };
     };
 
-    const onMessage = (event: { readonly data: unknown }) => {
+    const onMessage = (event: { readonly data?: unknown }) => {
         const message = event.data as ToWorker;
         switch (message.type) {
             case "canvas":
@@ -130,7 +130,19 @@ export function serveWorkerPainter(
                 values.delete(message.seriesId);
                 return;
             case "frame":
-                scope.postMessage(paint(message.frame));
+                // always answer, or the page waits for this frame for good
+                try {
+                    scope.postMessage(paint(message.frame));
+                } catch (error) {
+                    scope.postMessage({
+                        type: "painted",
+                        id: message.frame.id,
+                        paintMs: 0,
+                        points: 0,
+                        densityCells: 0,
+                        error: String(error),
+                    } satisfies WorkerPainted);
+                }
                 return;
         }
     };
