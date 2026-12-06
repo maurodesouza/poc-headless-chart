@@ -1,0 +1,1847 @@
+{
+    "scenario": "scatter-10m",
+    "date": "2026-12-06T07:44:14.837Z",
+    "browser": "chromium 159.0.8154.6",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "vendor": "Google Inc. (Google)",
+    "gpu": false,
+    "phaseMs": 3000,
+    "results": [
+        {
+            "renderer": "fragiola-webgl",
+            "firstRenderMs": 2583,
+            "measures": [
+                {
+                    "name": "poc:dataset",
+                    "startMs": 83.1,
+                    "ms": 1054.9
+                },
+                {
+                    "name": "poc:ingest",
+                    "startMs": 1138.2,
+                    "ms": 43.4
+                }
+            ],
+            "load": {
+                "totalMs": 13210.68,
+                "idleMs": 1058.16,
+                "programMs": 11908.04,
+                "gcMs": 6.99,
+                "scriptMs": 237.49,
+                "top": [
+                    {
+                        "name": "uploadChunk (chart-webgl-Cq2tMPMz.js:102)",
+                        "selfMs": 67.45
+                    },
+                    {
+                        "name": "encodeValues (webgl-programs-BbTcEL9i.js:159)",
+                        "selfMs": 47.22
+                    },
+                    {
+                        "name": "extentOf (chart-root-BLbsp_GN.js:655)",
+                        "selfMs": 41.22
+                    },
+                    {
+                        "name": "(anonymous) (announce-Ajs1gpyD.js:1)",
+                        "selfMs": 8.78
+                    },
+                    {
+                        "name": "prepare (chart-root-BLbsp_GN.js:1354)",
+                        "selfMs": 6.97
+                    },
+                    {
+                        "name": "visitNode",
+                        "selfMs": 4.17
+                    },
+                    {
+                        "name": "context (webgl-programs-BbTcEL9i.js:16)",
+                        "selfMs": 4.03
+                    },
+                    {
+                        "name": "getBoundingClientRect",
+                        "selfMs": 3.51
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:2825)",
+                        "selfMs": 3.14
+                    },
+                    {
+                        "name": "paintIfChanged (chart-webgl-Cq2tMPMz.js:241)",
+                        "selfMs": 2.42
+                    },
+                    {
+                        "name": "compile (webgl-programs-BbTcEL9i.js:117)",
+                        "selfMs": 2.26
+                    },
+                    {
+                        "name": "appendChild",
+                        "selfMs": 2.24
+                    },
+                    {
+                        "name": "(anonymous) (format-CXjxXnM_.js:1)",
+                        "selfMs": 1.74
+                    },
+                    {
+                        "name": "renderWithHooks (index-QWn3x2Qc.js:3820)",
+                        "selfMs": 1.28
+                    },
+                    {
+                        "name": "(anonymous)",
+                        "selfMs": 1.23
+                    },
+                    {
+                        "name": "setAttribute",
+                        "selfMs": 1.01
+                    },
+                    {
+                        "name": "completeWork (index-QWn3x2Qc.js:5830)",
+                        "selfMs": 0.99
+                    },
+                    {
+                        "name": "continueUploads (chart-webgl-Cq2tMPMz.js:155)",
+                        "selfMs": 0.77
+                    },
+                    {
+                        "name": "beginWork (index-QWn3x2Qc.js:5641)",
+                        "selfMs": 0.77
+                    },
+                    {
+                        "name": "read (chart-canvas-DfNI--Z9.js:444)",
+                        "selfMs": 0.76
+                    },
+                    {
+                        "name": "(anonymous) (index-QWn3x2Qc.js:877)",
+                        "selfMs": 0.76
+                    },
+                    {
+                        "name": "compute (chart-root-BLbsp_GN.js:2577)",
+                        "selfMs": 0.74
+                    },
+                    {
+                        "name": "uploadOf (chart-webgl-Cq2tMPMz.js:117)",
+                        "selfMs": 0.57
+                    },
+                    {
+                        "name": "requestAnimationFrame",
+                        "selfMs": 0.53
+                    },
+                    {
+                        "name": "flushMutationEffects (index-QWn3x2Qc.js:8286)",
+                        "selfMs": 0.52
+                    }
+                ]
+            },
+            "zoom": {
+                "totalMs": 139930.32,
+                "idleMs": 23.96,
+                "programMs": 139658.95,
+                "gcMs": 5.96,
+                "scriptMs": 241.45,
+                "top": [
+                    {
+                        "name": "prepare (chart-root-BLbsp_GN.js:1354)",
+                        "selfMs": 158.54
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:2825)",
+                        "selfMs": 9.15
+                    },
+                    {
+                        "name": "setAttribute",
+                        "selfMs": 4.65
+                    },
+                    {
+                        "name": "visitNode",
+                        "selfMs": 3.46
+                    },
+                    {
+                        "name": "useRenderElement (chart-root-BLbsp_GN.js:4050)",
+                        "selfMs": 2.06
+                    },
+                    {
+                        "name": "checkIfContextChanged (index-QWn3x2Qc.js:3037)",
+                        "selfMs": 1.81
+                    },
+                    {
+                        "name": "paintIfChanged (chart-webgl-Cq2tMPMz.js:241)",
+                        "selfMs": 1.76
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:1651)",
+                        "selfMs": 1.72
+                    },
+                    {
+                        "name": "performWorkUntilDeadline (index-QWn3x2Qc.js:533)",
+                        "selfMs": 1.28
+                    },
+                    {
+                        "name": "commitHookEffectListMount (index-QWn3x2Qc.js:6168)",
+                        "selfMs": 1.27
+                    },
+                    {
+                        "name": "now (chart-root-BLbsp_GN.js:1299)",
+                        "selfMs": 1.14
+                    },
+                    {
+                        "name": "draw (chart-webgl-Cq2tMPMz.js:198)",
+                        "selfMs": 1.05
+                    },
+                    {
+                        "name": "updateSlot (index-QWn3x2Qc.js:3372)",
+                        "selfMs": 1.04
+                    },
+                    {
+                        "name": "dataAttributes (chart-root-BLbsp_GN.js:4039)",
+                        "selfMs": 1.03
+                    },
+                    {
+                        "name": "createWorkInProgress (index-QWn3x2Qc.js:2668)",
+                        "selfMs": 1.02
+                    },
+                    {
+                        "name": "view (chart-root-BLbsp_GN.js:2795)",
+                        "selfMs": 1.02
+                    },
+                    {
+                        "name": "ChartGridlines (chart-gridlines-BUh7jiuE.js:35)",
+                        "selfMs": 0.99
+                    },
+                    {
+                        "name": "updateWorkInProgressHook (index-QWn3x2Qc.js:3910)",
+                        "selfMs": 0.99
+                    },
+                    {
+                        "name": "reconcileChildrenArray (index-QWn3x2Qc.js:3403)",
+                        "selfMs": 0.9
+                    },
+                    {
+                        "name": "requestIdleCallback",
+                        "selfMs": 0.83
+                    },
+                    {
+                        "name": "buildSeries (chart-root-BLbsp_GN.js:2464)",
+                        "selfMs": 0.82
+                    },
+                    {
+                        "name": "bubbleProperties (index-QWn3x2Qc.js:5822)",
+                        "selfMs": 0.79
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:3971)",
+                        "selfMs": 0.78
+                    },
+                    {
+                        "name": "useEngineValue (chart-root-BLbsp_GN.js:3979)",
+                        "selfMs": 0.78
+                    },
+                    {
+                        "name": "(anonymous) (chart-webgl-Cq2tMPMz.js:303)",
+                        "selfMs": 0.77
+                    }
+                ],
+                "chartFrames": {
+                    "count": 50,
+                    "coreMs": {
+                        "p50": 0.1,
+                        "p95": 0.1,
+                        "p99": 0.3,
+                        "max": 0.3
+                    },
+                    "paintMs": {
+                        "p50": 0.1,
+                        "p95": 0.2,
+                        "p99": 0.2,
+                        "max": 0.2
+                    },
+                    "totalMs": {
+                        "p50": 0.9,
+                        "p95": 1.8,
+                        "p99": 4.9,
+                        "max": 4.9
+                    }
+                }
+            },
+            "pan": {
+                "totalMs": 8957.44,
+                "idleMs": 340.24,
+                "programMs": 8604.87,
+                "gcMs": 0.26,
+                "scriptMs": 12.07,
+                "top": [
+                    {
+                        "name": "visitNode",
+                        "selfMs": 3.3
+                    },
+                    {
+                        "name": "hoverAt (chart-root-BLbsp_GN.js:1552)",
+                        "selfMs": 0.77
+                    },
+                    {
+                        "name": "nearest (chart-root-BLbsp_GN.js:1450)",
+                        "selfMs": 0.56
+                    },
+                    {
+                        "name": "(anonymous) (index-QWn3x2Qc.js:8810)",
+                        "selfMs": 0.52
+                    },
+                    {
+                        "name": "draw (chart-webgl-Cq2tMPMz.js:198)",
+                        "selfMs": 0.52
+                    },
+                    {
+                        "name": "(anonymous)",
+                        "selfMs": 0.51
+                    },
+                    {
+                        "name": "get nextSibling",
+                        "selfMs": 0.29
+                    },
+                    {
+                        "name": "ChartAxis (chart-axis-tick-C6QxIx2d.js:49)",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "retarget",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "useCachedRead (chart-root-BLbsp_GN.js:3967)",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "captureSnapshot",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "buildAxis (chart-root-BLbsp_GN.js:2381)",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "shouldSetTextContent (index-QWn3x2Qc.js:9665)",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "setAttribute",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:774)",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "ChartPlot (chart-root-BLbsp_GN.js:4163)",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "FrameProbe (frame-probe-DdMfiDKC.js:7)",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:2975)",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "setValueForAttribute (index-QWn3x2Qc.js:1644)",
+                        "selfMs": 0.26
+                    },
+                    {
+                        "name": "expectValue",
+                        "selfMs": 0.25
+                    },
+                    {
+                        "name": "querySelectorAll",
+                        "selfMs": 0.25
+                    },
+                    {
+                        "name": "ChartGridlines (chart-gridlines-BUh7jiuE.js:35)",
+                        "selfMs": 0.25
+                    },
+                    {
+                        "name": "onPointerUp (chart-root-BLbsp_GN.js:3228)",
+                        "selfMs": 0.25
+                    },
+                    {
+                        "name": "hasSelectionCapabilities (index-QWn3x2Qc.js:2490)",
+                        "selfMs": 0.24
+                    },
+                    {
+                        "name": "exports.createElement (index-QWn3x2Qc.js:340)",
+                        "selfMs": 0.24
+                    }
+                ],
+                "chartFrames": {
+                    "count": 4,
+                    "coreMs": {
+                        "p50": 0,
+                        "p95": 0.1,
+                        "p99": 0.1,
+                        "max": 0.1
+                    },
+                    "paintMs": {
+                        "p50": 0.1,
+                        "p95": 0.2,
+                        "p99": 0.2,
+                        "max": 0.2
+                    },
+                    "totalMs": {
+                        "p50": 0.8,
+                        "p95": 1.2,
+                        "p99": 1.2,
+                        "max": 1.2
+                    }
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-canvas",
+            "firstRenderMs": 1327.1,
+            "measures": [
+                {
+                    "name": "poc:dataset",
+                    "startMs": 63.8,
+                    "ms": 1147.7
+                },
+                {
+                    "name": "poc:ingest",
+                    "startMs": 1211.6,
+                    "ms": 49.7
+                }
+            ],
+            "load": {
+                "totalMs": 3343.02,
+                "idleMs": 2504.3,
+                "programMs": 77.79,
+                "gcMs": 18.53,
+                "scriptMs": 742.39,
+                "top": [
+                    {
+                        "name": "prepare (chart-root-BLbsp_GN.js:1354)",
+                        "selfMs": 287.14
+                    },
+                    {
+                        "name": "prepare (chart-canvas-DfNI--Z9.js:113)",
+                        "selfMs": 179.32
+                    },
+                    {
+                        "name": "addPoint (chart-canvas-DfNI--Z9.js:40)",
+                        "selfMs": 85.15
+                    },
+                    {
+                        "name": "extentOf (chart-root-BLbsp_GN.js:655)",
+                        "selfMs": 38.85
+                    },
+                    {
+                        "name": "rasterDensity (raster-points-Bj_pqOz_.js:151)",
+                        "selfMs": 30.45
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:2825)",
+                        "selfMs": 26.88
+                    },
+                    {
+                        "name": "addDensityValues (chart-canvas-DfNI--Z9.js:61)",
+                        "selfMs": 17.74
+                    },
+                    {
+                        "name": "map (chart-root-BLbsp_GN.js:1913)",
+                        "selfMs": 10.67
+                    },
+                    {
+                        "name": "(anonymous) (chart-canvas-DfNI--Z9.js:381)",
+                        "selfMs": 9.27
+                    },
+                    {
+                        "name": "runJob (chart-canvas-DfNI--Z9.js:943)",
+                        "selfMs": 6.7
+                    },
+                    {
+                        "name": "visitNode",
+                        "selfMs": 3.29
+                    },
+                    {
+                        "name": "putImageData",
+                        "selfMs": 3.17
+                    },
+                    {
+                        "name": "now (chart-root-BLbsp_GN.js:1299)",
+                        "selfMs": 2.17
+                    },
+                    {
+                        "name": "appendChild",
+                        "selfMs": 2.06
+                    },
+                    {
+                        "name": "(anonymous)",
+                        "selfMs": 1.78
+                    },
+                    {
+                        "name": "putDensity (chart-canvas-DfNI--Z9.js:929)",
+                        "selfMs": 1.45
+                    },
+                    {
+                        "name": "renderWithHooks (index-QWn3x2Qc.js:3820)",
+                        "selfMs": 1.28
+                    },
+                    {
+                        "name": "(anonymous) (chart-canvas-DfNI--Z9.js:949)",
+                        "selfMs": 1.28
+                    },
+                    {
+                        "name": "image (chart-canvas-DfNI--Z9.js:804)",
+                        "selfMs": 1.27
+                    },
+                    {
+                        "name": "setTransform",
+                        "selfMs": 1.01
+                    },
+                    {
+                        "name": "setTextContent (index-QWn3x2Qc.js:1837)",
+                        "selfMs": 0.8
+                    },
+                    {
+                        "name": "completeWork (index-QWn3x2Qc.js:5830)",
+                        "selfMs": 0.77
+                    },
+                    {
+                        "name": "setAttribute",
+                        "selfMs": 0.77
+                    },
+                    {
+                        "name": "requestAnimationFrame",
+                        "selfMs": 0.77
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:4250)",
+                        "selfMs": 0.76
+                    }
+                ]
+            },
+            "zoom": {
+                "totalMs": 3401.55,
+                "idleMs": 433.52,
+                "programMs": 179.15,
+                "gcMs": 4.31,
+                "scriptMs": 2784.58,
+                "top": [
+                    {
+                        "name": "pyramidGrid (chart-canvas-DfNI--Z9.js:180)",
+                        "selfMs": 1920.59
+                    },
+                    {
+                        "name": "rasterDensity (raster-points-Bj_pqOz_.js:151)",
+                        "selfMs": 361.66
+                    },
+                    {
+                        "name": "gx (chart-canvas-DfNI--Z9.js:203)",
+                        "selfMs": 137.56
+                    },
+                    {
+                        "name": "addPoint (chart-canvas-DfNI--Z9.js:40)",
+                        "selfMs": 88.42
+                    },
+                    {
+                        "name": "gy (chart-canvas-DfNI--Z9.js:204)",
+                        "selfMs": 43.3
+                    },
+                    {
+                        "name": "putImageData",
+                        "selfMs": 42.62
+                    },
+                    {
+                        "name": "addDensityValues (chart-canvas-DfNI--Z9.js:61)",
+                        "selfMs": 20.04
+                    },
+                    {
+                        "name": "setAttribute",
+                        "selfMs": 11.57
+                    },
+                    {
+                        "name": "map (chart-root-BLbsp_GN.js:1913)",
+                        "selfMs": 11.26
+                    },
+                    {
+                        "name": "image (chart-canvas-DfNI--Z9.js:804)",
+                        "selfMs": 9.77
+                    },
+                    {
+                        "name": "pyramidFrame (chart-canvas-DfNI--Z9.js:396)",
+                        "selfMs": 5.2
+                    },
+                    {
+                        "name": "updateProperties (index-QWn3x2Qc.js:9448)",
+                        "selfMs": 4.65
+                    },
+                    {
+                        "name": "nearest (chart-root-BLbsp_GN.js:1450)",
+                        "selfMs": 4.52
+                    },
+                    {
+                        "name": "visitNode",
+                        "selfMs": 3.74
+                    },
+                    {
+                        "name": "dataAttributes (chart-root-BLbsp_GN.js:4039)",
+                        "selfMs": 3.63
+                    },
+                    {
+                        "name": "compute (chart-root-BLbsp_GN.js:2577)",
+                        "selfMs": 3.46
+                    },
+                    {
+                        "name": "useRenderElement (chart-root-BLbsp_GN.js:4050)",
+                        "selfMs": 3.28
+                    },
+                    {
+                        "name": "buildSeries (chart-root-BLbsp_GN.js:2464)",
+                        "selfMs": 3.06
+                    },
+                    {
+                        "name": "putDensity (chart-canvas-DfNI--Z9.js:929)",
+                        "selfMs": 2.58
+                    },
+                    {
+                        "name": "postMessage",
+                        "selfMs": 2.25
+                    },
+                    {
+                        "name": "beginWork (index-QWn3x2Qc.js:5641)",
+                        "selfMs": 2.04
+                    },
+                    {
+                        "name": "createWorkInProgress (index-QWn3x2Qc.js:2668)",
+                        "selfMs": 2.04
+                    },
+                    {
+                        "name": "validateSchema (chart-root-BLbsp_GN.js:3482)",
+                        "selfMs": 1.9
+                    },
+                    {
+                        "name": "number (format-CXjxXnM_.js:63)",
+                        "selfMs": 1.82
+                    },
+                    {
+                        "name": "(anonymous) (index-QWn3x2Qc.js:8810)",
+                        "selfMs": 1.78
+                    }
+                ],
+                "chartFrames": {
+                    "count": 152,
+                    "coreMs": {
+                        "p50": 0,
+                        "p95": 0.1,
+                        "p99": 0.2,
+                        "max": 0.2
+                    },
+                    "paintMs": {
+                        "p50": 15.1,
+                        "p95": 29.6,
+                        "p99": 39.5,
+                        "max": 40.2
+                    },
+                    "totalMs": {
+                        "p50": 15.9,
+                        "p95": 30.5,
+                        "p99": 40.4,
+                        "max": 41
+                    }
+                }
+            },
+            "pan": {
+                "totalMs": 3329.45,
+                "idleMs": 585.67,
+                "programMs": 120.49,
+                "gcMs": 1.26,
+                "scriptMs": 2622.03,
+                "top": [
+                    {
+                        "name": "pyramidGrid (chart-canvas-DfNI--Z9.js:180)",
+                        "selfMs": 1761.62
+                    },
+                    {
+                        "name": "rasterDensity (raster-points-Bj_pqOz_.js:151)",
+                        "selfMs": 272.5
+                    },
+                    {
+                        "name": "addPoint (chart-canvas-DfNI--Z9.js:40)",
+                        "selfMs": 182.96
+                    },
+                    {
+                        "name": "gx (chart-canvas-DfNI--Z9.js:203)",
+                        "selfMs": 150.28
+                    },
+                    {
+                        "name": "addDensityValues (chart-canvas-DfNI--Z9.js:61)",
+                        "selfMs": 64.89
+                    },
+                    {
+                        "name": "map (chart-root-BLbsp_GN.js:1913)",
+                        "selfMs": 38.03
+                    },
+                    {
+                        "name": "gy (chart-canvas-DfNI--Z9.js:204)",
+                        "selfMs": 28.07
+                    },
+                    {
+                        "name": "putImageData",
+                        "selfMs": 25.97
+                    },
+                    {
+                        "name": "setAttribute",
+                        "selfMs": 7.02
+                    },
+                    {
+                        "name": "image (chart-canvas-DfNI--Z9.js:804)",
+                        "selfMs": 4.71
+                    },
+                    {
+                        "name": "number (format-CXjxXnM_.js:63)",
+                        "selfMs": 3.24
+                    },
+                    {
+                        "name": "paintIfChanged (chart-canvas-DfNI--Z9.js:1073)",
+                        "selfMs": 3
+                    },
+                    {
+                        "name": "visitNode",
+                        "selfMs": 2.96
+                    },
+                    {
+                        "name": "compute (chart-root-BLbsp_GN.js:2577)",
+                        "selfMs": 2.52
+                    },
+                    {
+                        "name": "requestAnimationFrame",
+                        "selfMs": 1.77
+                    },
+                    {
+                        "name": "beginWork (index-QWn3x2Qc.js:5641)",
+                        "selfMs": 1.77
+                    },
+                    {
+                        "name": "paintBig (chart-canvas-DfNI--Z9.js:984)",
+                        "selfMs": 1.74
+                    },
+                    {
+                        "name": "createDensityAccumulator (chart-canvas-DfNI--Z9.js:10)",
+                        "selfMs": 1.52
+                    },
+                    {
+                        "name": "useRenderElement (chart-root-BLbsp_GN.js:4050)",
+                        "selfMs": 1.51
+                    },
+                    {
+                        "name": "validateSchema (chart-root-BLbsp_GN.js:3482)",
+                        "selfMs": 1.51
+                    },
+                    {
+                        "name": "updateProperties (index-QWn3x2Qc.js:9448)",
+                        "selfMs": 1.51
+                    },
+                    {
+                        "name": "putDensity (chart-canvas-DfNI--Z9.js:929)",
+                        "selfMs": 1.49
+                    },
+                    {
+                        "name": "postMessage",
+                        "selfMs": 1.49
+                    },
+                    {
+                        "name": "commitHostUpdate (index-QWn3x2Qc.js:6321)",
+                        "selfMs": 1.49
+                    },
+                    {
+                        "name": "dataAttributes (chart-root-BLbsp_GN.js:4039)",
+                        "selfMs": 1.47
+                    }
+                ],
+                "chartFrames": {
+                    "count": 135,
+                    "coreMs": {
+                        "p50": 0,
+                        "p95": 0.1,
+                        "p99": 0.2,
+                        "max": 0.2
+                    },
+                    "paintMs": {
+                        "p50": 16.7,
+                        "p95": 24,
+                        "p99": 24.3,
+                        "max": 24.4
+                    },
+                    "totalMs": {
+                        "p50": 17.2,
+                        "p95": 24.6,
+                        "p99": 24.8,
+                        "max": 24.8
+                    }
+                }
+            }
+        },
+        {
+            "renderer": "fragiola-worker",
+            "firstRenderMs": 1210.4,
+            "measures": [
+                {
+                    "name": "poc:dataset",
+                    "startMs": 48.9,
+                    "ms": 1048.2
+                },
+                {
+                    "name": "poc:ingest",
+                    "startMs": 1097.2,
+                    "ms": 43.3
+                }
+            ],
+            "load": {
+                "totalMs": 3221.36,
+                "idleMs": 2737.99,
+                "programMs": 48.7,
+                "gcMs": 7.55,
+                "scriptMs": 427.12,
+                "top": [
+                    {
+                        "name": "prepare (chart-root-BLbsp_GN.js:1354)",
+                        "selfMs": 288.13
+                    },
+                    {
+                        "name": "sendValues (scatter-chart-DkfDiosu.js:139)",
+                        "selfMs": 53.92
+                    },
+                    {
+                        "name": "extentOf (chart-root-BLbsp_GN.js:655)",
+                        "selfMs": 40.33
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:2825)",
+                        "selfMs": 14.79
+                    },
+                    {
+                        "name": "visitNode",
+                        "selfMs": 2.46
+                    },
+                    {
+                        "name": "set (chart-root-BLbsp_GN.js:683)",
+                        "selfMs": 2.28
+                    },
+                    {
+                        "name": "appendChild",
+                        "selfMs": 1.49
+                    },
+                    {
+                        "name": "useRenderElement (chart-root-BLbsp_GN.js:4050)",
+                        "selfMs": 1.34
+                    },
+                    {
+                        "name": "completeWork (index-QWn3x2Qc.js:5830)",
+                        "selfMs": 0.88
+                    },
+                    {
+                        "name": "transferControlToOffscreen",
+                        "selfMs": 0.81
+                    },
+                    {
+                        "name": "next",
+                        "selfMs": 0.76
+                    },
+                    {
+                        "name": "_shadowRoot",
+                        "selfMs": 0.56
+                    },
+                    {
+                        "name": "(anonymous) (index-QWn3x2Qc.js:14)",
+                        "selfMs": 0.55
+                    },
+                    {
+                        "name": "(anonymous) (index-QWn3x2Qc.js:11549)",
+                        "selfMs": 0.51
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:0)",
+                        "selfMs": 0.51
+                    },
+                    {
+                        "name": "getBoundingClientRect",
+                        "selfMs": 0.51
+                    },
+                    {
+                        "name": "postMessage",
+                        "selfMs": 0.5
+                    },
+                    {
+                        "name": "get Temporal",
+                        "selfMs": 0.5
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:1646)",
+                        "selfMs": 0.49
+                    },
+                    {
+                        "name": "(anonymous) (scatter-chart-DkfDiosu.js:370)",
+                        "selfMs": 0.49
+                    },
+                    {
+                        "name": "visitChild",
+                        "selfMs": 0.47
+                    },
+                    {
+                        "name": "now (chart-root-BLbsp_GN.js:1299)",
+                        "selfMs": 0.41
+                    },
+                    {
+                        "name": "setTextContent (index-QWn3x2Qc.js:1837)",
+                        "selfMs": 0.33
+                    },
+                    {
+                        "name": "attemptEarlyBailoutIfNoScheduledUpdate (index-QWn3x2Qc.js:5589)",
+                        "selfMs": 0.32
+                    },
+                    {
+                        "name": "requestIdleCallback",
+                        "selfMs": 0.29
+                    }
+                ]
+            },
+            "zoom": {
+                "totalMs": 3346.12,
+                "idleMs": 3047.96,
+                "programMs": 150.95,
+                "gcMs": 2.74,
+                "scriptMs": 144.48,
+                "top": [
+                    {
+                        "name": "setAttribute",
+                        "selfMs": 13.57
+                    },
+                    {
+                        "name": "nearest (chart-root-BLbsp_GN.js:1450)",
+                        "selfMs": 4.23
+                    },
+                    {
+                        "name": "visitNode",
+                        "selfMs": 3.98
+                    },
+                    {
+                        "name": "updateProperties (index-QWn3x2Qc.js:9448)",
+                        "selfMs": 3.7
+                    },
+                    {
+                        "name": "useRenderElement (chart-root-BLbsp_GN.js:4050)",
+                        "selfMs": 3.23
+                    },
+                    {
+                        "name": "setValueForAttribute (index-QWn3x2Qc.js:1644)",
+                        "selfMs": 2.97
+                    },
+                    {
+                        "name": "dataAttributes (chart-root-BLbsp_GN.js:4039)",
+                        "selfMs": 2.81
+                    },
+                    {
+                        "name": "paintIfChanged (scatter-chart-DkfDiosu.js:211)",
+                        "selfMs": 2.48
+                    },
+                    {
+                        "name": "createWorkInProgress (index-QWn3x2Qc.js:2668)",
+                        "selfMs": 2.25
+                    },
+                    {
+                        "name": "postMessage",
+                        "selfMs": 2.25
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:3971)",
+                        "selfMs": 2.25
+                    },
+                    {
+                        "name": "(anonymous) (index-QWn3x2Qc.js:8810)",
+                        "selfMs": 2.21
+                    },
+                    {
+                        "name": "compute (chart-root-BLbsp_GN.js:2577)",
+                        "selfMs": 2.03
+                    },
+                    {
+                        "name": "updateWorkInProgressHook (index-QWn3x2Qc.js:3910)",
+                        "selfMs": 2.02
+                    },
+                    {
+                        "name": "renderWithHooks (index-QWn3x2Qc.js:3820)",
+                        "selfMs": 1.99
+                    },
+                    {
+                        "name": "buildSeries (chart-root-BLbsp_GN.js:2464)",
+                        "selfMs": 1.96
+                    },
+                    {
+                        "name": "validateSchema (chart-root-BLbsp_GN.js:3482)",
+                        "selfMs": 1.81
+                    },
+                    {
+                        "name": "setTimeout",
+                        "selfMs": 1.69
+                    },
+                    {
+                        "name": "(anonymous) (index-QWn3x2Qc.js:14)",
+                        "selfMs": 1.54
+                    },
+                    {
+                        "name": "commit (chart-root-BLbsp_GN.js:3885)",
+                        "selfMs": 1.53
+                    },
+                    {
+                        "name": "completeWork (index-QWn3x2Qc.js:5830)",
+                        "selfMs": 1.51
+                    },
+                    {
+                        "name": "(anonymous) (frame-probe-DdMfiDKC.js:41)",
+                        "selfMs": 1.5
+                    },
+                    {
+                        "name": "performWorkUntilDeadline (index-QWn3x2Qc.js:533)",
+                        "selfMs": 1.49
+                    },
+                    {
+                        "name": "onWheel (chart-root-BLbsp_GN.js:3151)",
+                        "selfMs": 1.49
+                    },
+                    {
+                        "name": "view (chart-root-BLbsp_GN.js:2795)",
+                        "selfMs": 1.47
+                    }
+                ],
+                "chartFrames": {
+                    "count": 182,
+                    "coreMs": {
+                        "p50": 0,
+                        "p95": 0.1,
+                        "p99": 0.2,
+                        "max": 0.2
+                    },
+                    "paintMs": {
+                        "p50": 95.3,
+                        "p95": 145,
+                        "p99": 261,
+                        "max": 261
+                    },
+                    "totalMs": {
+                        "p50": 0.6,
+                        "p95": 0.9,
+                        "p99": 1.2,
+                        "max": 1.5
+                    }
+                }
+            },
+            "pan": {
+                "totalMs": 3337.15,
+                "idleMs": 3052.76,
+                "programMs": 164.73,
+                "gcMs": 1.77,
+                "scriptMs": 117.9,
+                "top": [
+                    {
+                        "name": "setAttribute",
+                        "selfMs": 10.59
+                    },
+                    {
+                        "name": "dataAttributes (chart-root-BLbsp_GN.js:4039)",
+                        "selfMs": 4.27
+                    },
+                    {
+                        "name": "visitNode",
+                        "selfMs": 4.1
+                    },
+                    {
+                        "name": "useRenderElement (chart-root-BLbsp_GN.js:4050)",
+                        "selfMs": 2.86
+                    },
+                    {
+                        "name": "(anonymous) (index-QWn3x2Qc.js:8810)",
+                        "selfMs": 2.66
+                    },
+                    {
+                        "name": "postMessage",
+                        "selfMs": 2.52
+                    },
+                    {
+                        "name": "buildSeries (chart-root-BLbsp_GN.js:2464)",
+                        "selfMs": 2.45
+                    },
+                    {
+                        "name": "updateProperties (index-QWn3x2Qc.js:9448)",
+                        "selfMs": 2.44
+                    },
+                    {
+                        "name": "beginWork (index-QWn3x2Qc.js:5641)",
+                        "selfMs": 2.3
+                    },
+                    {
+                        "name": "reconcileChildFibersImpl (index-QWn3x2Qc.js:3458)",
+                        "selfMs": 2.24
+                    },
+                    {
+                        "name": "compute (chart-root-BLbsp_GN.js:2577)",
+                        "selfMs": 2.03
+                    },
+                    {
+                        "name": "(anonymous) (chart-root-BLbsp_GN.js:3982)",
+                        "selfMs": 1.98
+                    },
+                    {
+                        "name": "dispatchContinuousEvent (index-QWn3x2Qc.js:11004)",
+                        "selfMs": 1.77
+                    },
+                    {
+                        "name": "completeWork (index-QWn3x2Qc.js:5830)",
+                        "selfMs": 1.75
+                    },
+                    {
+                        "name": "getActiveElementDeep (index-QWn3x2Qc.js:2476)",
+                        "selfMs": 1.72
+                    },
+                    {
+                        "name": "number (format-CXjxXnM_.js:63)",
+                        "selfMs": 1.63
+                    },
+                    {
+                        "name": "checkIfSnapshotChanged (index-QWn3x2Qc.js:4113)",
+                        "selfMs": 1.53
+                    },
+                    {
+                        "name": "commitHostUpdate (index-QWn3x2Qc.js:6321)",
+                        "selfMs": 1.52
+                    },
+                    {
+                        "name": "pushHostContainer (index-QWn3x2Qc.js:1155)",
+                        "selfMs": 1.49
+                    },
+                    {
+                        "name": "validateSchema (chart-root-BLbsp_GN.js:3482)",
+                        "selfMs": 1.48
+                    },
+                    {
+                        "name": "getBoundingClientRect",
+                        "selfMs": 1.47
+                    },
+                    {
+                        "name": "mergeProps (chart-root-BLbsp_GN.js:4003)",
+                        "selfMs": 1.28
+                    },
+                    {
+                        "name": "exports.createElement (index-QWn3x2Qc.js:340)",
+                        "selfMs": 1.27
+                    },
+                    {
+                        "name": "getListener (index-QWn3x2Qc.js:2009)",
+                        "selfMs": 1.27
+                    },
+                    {
+                        "name": "useCachedRead (chart-root-BLbsp_GN.js:3967)",
+                        "selfMs": 1.26
+                    }
+                ],
+                "chartFrames": {
+                    "count": 178,
+                    "coreMs": {
+                        "p50": 0,
+                        "p95": 0.1,
+                        "p99": 0.2,
+                        "max": 0.3
+                    },
+                    "paintMs": {
+                        "p50": 102.3,
+                        "p95": 129.4,
+                        "p99": 140.2,
+                        "max": 140.2
+                    },
+                    "totalMs": {
+                        "p50": 0.5,
+                        "p95": 0.8,
+                        "p99": 1.4,
+                        "max": 3.5
+                    }
+                }
+            }
+        },
+        {
+            "renderer": "echarts-gl",
+            "firstRenderMs": 5912.4,
+            "measures": [
+                {
+                    "name": "poc:dataset",
+                    "startMs": 175.7,
+                    "ms": 1156.2
+                },
+                {
+                    "name": "poc:prepare",
+                    "startMs": 1341.4,
+                    "ms": 42.4
+                }
+            ],
+            "load": {
+                "totalMs": 13427.09,
+                "idleMs": 3175.48,
+                "programMs": 9206.03,
+                "gcMs": 19.87,
+                "scriptMs": 1025.71,
+                "top": [
+                    {
+                        "name": "progress (index-ylgS7hr9.js:110645)",
+                        "selfMs": 153.2
+                    },
+                    {
+                        "name": "DataStore.get (index-ylgS7hr9.js:19536)",
+                        "selfMs": 128.64
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:21824)",
+                        "selfMs": 113.86
+                    },
+                    {
+                        "name": "fillStorageForTypedArray (index-ylgS7hr9.js:18511)",
+                        "selfMs": 93.83
+                    },
+                    {
+                        "name": "applyTransform$1 (index-ylgS7hr9.js:1336)",
+                        "selfMs": 72.54
+                    },
+                    {
+                        "name": "SeriesData.get (index-ylgS7hr9.js:26139)",
+                        "selfMs": 65.69
+                    },
+                    {
+                        "name": "update (index-ylgS7hr9.js:108738)",
+                        "selfMs": 61.8
+                    },
+                    {
+                        "name": "_updateBuffer (index-ylgS7hr9.js:90482)",
+                        "selfMs": 55.18
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:113845)",
+                        "selfMs": 42.49
+                    },
+                    {
+                        "name": "updateBoundingBox (index-ylgS7hr9.js:90707)",
+                        "selfMs": 36.39
+                    },
+                    {
+                        "name": "_removeTransformInPoints (index-ylgS7hr9.js:110598)",
+                        "selfMs": 30.92
+                    },
+                    {
+                        "name": "Cartesian2D.dataToPoint (index-ylgS7hr9.js:39309)",
+                        "selfMs": 14.38
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:1)",
+                        "selfMs": 12.81
+                    },
+                    {
+                        "name": "prepareStore (index-ylgS7hr9.js:19356)",
+                        "selfMs": 11.01
+                    },
+                    {
+                        "name": "measureText",
+                        "selfMs": 6.62
+                    },
+                    {
+                        "name": "ZRender (index-ylgS7hr9.js:7319)",
+                        "selfMs": 5.18
+                    },
+                    {
+                        "name": "createExtension (index-ylgS7hr9.js:84623)",
+                        "selfMs": 4.33
+                    },
+                    {
+                        "name": "getContext",
+                        "selfMs": 3.86
+                    },
+                    {
+                        "name": "each$12 (index-ylgS7hr9.js:969)",
+                        "selfMs": 3.1
+                    },
+                    {
+                        "name": "parseDeclarations (index-ylgS7hr9.js:88122)",
+                        "selfMs": 2.15
+                    },
+                    {
+                        "name": "sort$2 (index-ylgS7hr9.js:3024)",
+                        "selfMs": 1.89
+                    },
+                    {
+                        "name": "_uniformParser (index-ylgS7hr9.js:88338)",
+                        "selfMs": 1.62
+                    },
+                    {
+                        "name": "use (index-ylgS7hr9.js:25307)",
+                        "selfMs": 1.27
+                    },
+                    {
+                        "name": "incrementalRender (index-ylgS7hr9.js:110573)",
+                        "selfMs": 1.03
+                    },
+                    {
+                        "name": "visitNode",
+                        "selfMs": 1.02
+                    }
+                ]
+            },
+            "zoom": {
+                "totalMs": 148857.39,
+                "idleMs": 60.46,
+                "programMs": 107255.89,
+                "gcMs": 697.7,
+                "scriptMs": 40843.35,
+                "top": [
+                    {
+                        "name": "DataStore.get (index-ylgS7hr9.js:19536)",
+                        "selfMs": 7618.32
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:21824)",
+                        "selfMs": 6184.06
+                    },
+                    {
+                        "name": "progress (index-ylgS7hr9.js:110645)",
+                        "selfMs": 6119.96
+                    },
+                    {
+                        "name": "applyTransform$1 (index-ylgS7hr9.js:1336)",
+                        "selfMs": 4497.08
+                    },
+                    {
+                        "name": "Cartesian2D.dataToPoint (index-ylgS7hr9.js:39309)",
+                        "selfMs": 3778.74
+                    },
+                    {
+                        "name": "SeriesData.get (index-ylgS7hr9.js:26139)",
+                        "selfMs": 3600.19
+                    },
+                    {
+                        "name": "bufferData",
+                        "selfMs": 2492.04
+                    },
+                    {
+                        "name": "update (index-ylgS7hr9.js:108738)",
+                        "selfMs": 2237.13
+                    },
+                    {
+                        "name": "_removeTransformInPoints (index-ylgS7hr9.js:110598)",
+                        "selfMs": 2007.5
+                    },
+                    {
+                        "name": "updateBoundingBox (index-ylgS7hr9.js:90707)",
+                        "selfMs": 1778.65
+                    },
+                    {
+                        "name": "incrementalRender (index-ylgS7hr9.js:110573)",
+                        "selfMs": 30
+                    },
+                    {
+                        "name": "GLViewHelper.removeTransformInPoint (index-ylgS7hr9.js:110514)",
+                        "selfMs": 26.12
+                    },
+                    {
+                        "name": "each$12 (index-ylgS7hr9.js:969)",
+                        "selfMs": 17.95
+                    },
+                    {
+                        "name": "generateKernel (index-ylgS7hr9.js:102100)",
+                        "selfMs": 14.97
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:1173)",
+                        "selfMs": 10.92
+                    },
+                    {
+                        "name": "dirtyAll (index-ylgS7hr9.js:89492)",
+                        "selfMs": 9.49
+                    },
+                    {
+                        "name": "Attribute$1.init (index-ylgS7hr9.js:90235)",
+                        "selfMs": 9.48
+                    },
+                    {
+                        "name": "setSizeScale (index-ylgS7hr9.js:109026)",
+                        "selfMs": 8.38
+                    },
+                    {
+                        "name": "Model._doGet (index-ylgS7hr9.js:14930)",
+                        "selfMs": 6.83
+                    },
+                    {
+                        "name": "renderPass (index-ylgS7hr9.js:88942)",
+                        "selfMs": 6.72
+                    },
+                    {
+                        "name": "halton (index-ylgS7hr9.js:102065)",
+                        "selfMs": 5.89
+                    },
+                    {
+                        "name": "Model.getShallow (index-ylgS7hr9.js:14890)",
+                        "selfMs": 5.87
+                    },
+                    {
+                        "name": "ViewGL.setPostEffect (index-ylgS7hr9.js:103750)",
+                        "selfMs": 5.54
+                    },
+                    {
+                        "name": "Task.perform (index-ylgS7hr9.js:18788)",
+                        "selfMs": 5.07
+                    },
+                    {
+                        "name": "render (index-ylgS7hr9.js:88837)",
+                        "selfMs": 5.01
+                    }
+                ]
+            },
+            "pan": {
+                "totalMs": 8483.52,
+                "idleMs": 350.19,
+                "programMs": 6422.42,
+                "gcMs": 31.91,
+                "scriptMs": 1679.01,
+                "top": [
+                    {
+                        "name": "DataStore.get (index-ylgS7hr9.js:19536)",
+                        "selfMs": 320.95
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:21824)",
+                        "selfMs": 252.73
+                    },
+                    {
+                        "name": "progress (index-ylgS7hr9.js:110645)",
+                        "selfMs": 240.53
+                    },
+                    {
+                        "name": "applyTransform$1 (index-ylgS7hr9.js:1336)",
+                        "selfMs": 180.14
+                    },
+                    {
+                        "name": "SeriesData.get (index-ylgS7hr9.js:26139)",
+                        "selfMs": 152.87
+                    },
+                    {
+                        "name": "Cartesian2D.dataToPoint (index-ylgS7hr9.js:39309)",
+                        "selfMs": 148.49
+                    },
+                    {
+                        "name": "bufferData",
+                        "selfMs": 110.24
+                    },
+                    {
+                        "name": "update (index-ylgS7hr9.js:108738)",
+                        "selfMs": 89.62
+                    },
+                    {
+                        "name": "_removeTransformInPoints (index-ylgS7hr9.js:110598)",
+                        "selfMs": 86.4
+                    },
+                    {
+                        "name": "updateBoundingBox (index-ylgS7hr9.js:90707)",
+                        "selfMs": 72.27
+                    },
+                    {
+                        "name": "each$12 (index-ylgS7hr9.js:969)",
+                        "selfMs": 1.77
+                    },
+                    {
+                        "name": "GLViewHelper.removeTransformInPoint (index-ylgS7hr9.js:110514)",
+                        "selfMs": 1.51
+                    },
+                    {
+                        "name": "generateKernel (index-ylgS7hr9.js:102100)",
+                        "selfMs": 1.23
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:1173)",
+                        "selfMs": 1.06
+                    },
+                    {
+                        "name": "visitNode",
+                        "selfMs": 0.85
+                    },
+                    {
+                        "name": "dirtyAll (index-ylgS7hr9.js:89492)",
+                        "selfMs": 0.76
+                    },
+                    {
+                        "name": "captureSnapshot",
+                        "selfMs": 0.59
+                    },
+                    {
+                        "name": "copyRgba$1 (index-ylgS7hr9.js:4707)",
+                        "selfMs": 0.53
+                    },
+                    {
+                        "name": "Eventful.trigger (index-ylgS7hr9.js:1459)",
+                        "selfMs": 0.52
+                    },
+                    {
+                        "name": "Model._doGet (index-ylgS7hr9.js:14930)",
+                        "selfMs": 0.5
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:8949)",
+                        "selfMs": 0.49
+                    },
+                    {
+                        "name": "getBufferChunks (index-ylgS7hr9.js:90467)",
+                        "selfMs": 0.29
+                    },
+                    {
+                        "name": "ProgramManager.getProgram (index-ylgS7hr9.js:87928)",
+                        "selfMs": 0.29
+                    },
+                    {
+                        "name": "uniform1f",
+                        "selfMs": 0.29
+                    },
+                    {
+                        "name": "updateLocalTransform (index-ylgS7hr9.js:83894)",
+                        "selfMs": 0.28
+                    }
+                ]
+            }
+        },
+        {
+            "renderer": "echarts",
+            "firstRenderMs": 15549.5,
+            "measures": [
+                {
+                    "name": "poc:dataset",
+                    "startMs": 372.7,
+                    "ms": 2452.2
+                }
+            ],
+            "load": {
+                "totalMs": 17483.84,
+                "idleMs": 4519.67,
+                "programMs": 7600.15,
+                "gcMs": 42.53,
+                "scriptMs": 5321.5,
+                "top": [
+                    {
+                        "name": "fillRect",
+                        "selfMs": 2250.15
+                    },
+                    {
+                        "name": "_b.<computed> (index-ylgS7hr9.js:18590)",
+                        "selfMs": 513.61
+                    },
+                    {
+                        "name": "DataStore._initDataFromProvider (index-ylgS7hr9.js:19497)",
+                        "selfMs": 410.64
+                    },
+                    {
+                        "name": "DataStore.get (index-ylgS7hr9.js:19536)",
+                        "selfMs": 320.57
+                    },
+                    {
+                        "name": "LargeSymbolPath.afterBrush (index-ylgS7hr9.js:38776)",
+                        "selfMs": 222.51
+                    },
+                    {
+                        "name": "clone$4 (index-ylgS7hr9.js:874)",
+                        "selfMs": 176.47
+                    },
+                    {
+                        "name": "applyTransform$1 (index-ylgS7hr9.js:1336)",
+                        "selfMs": 162.08
+                    },
+                    {
+                        "name": "progress (index-ylgS7hr9.js:35120)",
+                        "selfMs": 132.56
+                    },
+                    {
+                        "name": "DataStore.initData (index-ylgS7hr9.js:19383)",
+                        "selfMs": 107.59
+                    },
+                    {
+                        "name": "parseDataValue (index-ylgS7hr9.js:18941)",
+                        "selfMs": 89.97
+                    },
+                    {
+                        "name": "getDimValueSimply (index-ylgS7hr9.js:20028)",
+                        "selfMs": 67.63
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:0)",
+                        "selfMs": 66.45
+                    },
+                    {
+                        "name": "Storage._updateAndAddDisplayable (index-ylgS7hr9.js:3090)",
+                        "selfMs": 61.55
+                    },
+                    {
+                        "name": "LargeSymbolDraw.incrementalUpdate (index-ylgS7hr9.js:38877)",
+                        "selfMs": 50.3
+                    },
+                    {
+                        "name": "makeIdFromName (index-ylgS7hr9.js:26493)",
+                        "selfMs": 36.87
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:8392)",
+                        "selfMs": 36.29
+                    },
+                    {
+                        "name": "SeriesData._doInit (index-ylgS7hr9.js:26055)",
+                        "selfMs": 30.02
+                    },
+                    {
+                        "name": "Transformable.updateTransform (index-ylgS7hr9.js:6021)",
+                        "selfMs": 24.66
+                    },
+                    {
+                        "name": "Path.update (index-ylgS7hr9.js:10794)",
+                        "selfMs": 22.06
+                    },
+                    {
+                        "name": "Cartesian2D.dataToPoint (index-ylgS7hr9.js:39309)",
+                        "selfMs": 21.32
+                    },
+                    {
+                        "name": "BoundingRect.contain (index-ylgS7hr9.js:2205)",
+                        "selfMs": 21.15
+                    },
+                    {
+                        "name": "Transformable.needLocalTransform (index-ylgS7hr9.js:6018)",
+                        "selfMs": 19.94
+                    },
+                    {
+                        "name": "shapeCompareFunc (index-ylgS7hr9.js:3059)",
+                        "selfMs": 18.02
+                    },
+                    {
+                        "name": "bindCommonProps (index-ylgS7hr9.js:22928)",
+                        "selfMs": 16.32
+                    },
+                    {
+                        "name": "Group.traverse (index-ylgS7hr9.js:7240)",
+                        "selfMs": 14.99
+                    }
+                ]
+            },
+            "zoom": {
+                "totalMs": 3445.91,
+                "idleMs": 1185.16,
+                "programMs": 1087.4,
+                "gcMs": 7.93,
+                "scriptMs": 1165.42,
+                "top": [
+                    {
+                        "name": "fillRect",
+                        "selfMs": 223.55
+                    },
+                    {
+                        "name": "DataStore.get (index-ylgS7hr9.js:19536)",
+                        "selfMs": 146.51
+                    },
+                    {
+                        "name": "progress (index-ylgS7hr9.js:35120)",
+                        "selfMs": 79.45
+                    },
+                    {
+                        "name": "applyTransform$1 (index-ylgS7hr9.js:1336)",
+                        "selfMs": 78.69
+                    },
+                    {
+                        "name": "brush$1 (index-ylgS7hr9.js:23070)",
+                        "selfMs": 49.05
+                    },
+                    {
+                        "name": "LargeSymbolPath.afterBrush (index-ylgS7hr9.js:38776)",
+                        "selfMs": 31.07
+                    },
+                    {
+                        "name": "LargeSymbolPath.getBoundingRect (index-ylgS7hr9.js:38819)",
+                        "selfMs": 30.99
+                    },
+                    {
+                        "name": "LargeSymbolDraw.incrementalUpdate (index-ylgS7hr9.js:38877)",
+                        "selfMs": 24.74
+                    },
+                    {
+                        "name": "each$12 (index-ylgS7hr9.js:969)",
+                        "selfMs": 20.16
+                    },
+                    {
+                        "name": "Cartesian2D.dataToPoint (index-ylgS7hr9.js:39309)",
+                        "selfMs": 14.44
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:1173)",
+                        "selfMs": 11.58
+                    },
+                    {
+                        "name": "Model._doGet (index-ylgS7hr9.js:14930)",
+                        "selfMs": 10.82
+                    },
+                    {
+                        "name": "extend$1 (index-ylgS7hr9.js:913)",
+                        "selfMs": 8.47
+                    },
+                    {
+                        "name": "Task.perform (index-ylgS7hr9.js:18788)",
+                        "selfMs": 8.17
+                    },
+                    {
+                        "name": "bindPathAndTextCommonStyle (index-ylgS7hr9.js:22966)",
+                        "selfMs": 7.65
+                    },
+                    {
+                        "name": "Storage._updateAndAddDisplayable (index-ylgS7hr9.js:3090)",
+                        "selfMs": 7.4
+                    },
+                    {
+                        "name": "fillText",
+                        "selfMs": 7.32
+                    },
+                    {
+                        "name": "Model.getShallow (index-ylgS7hr9.js:14890)",
+                        "selfMs": 6.58
+                    },
+                    {
+                        "name": "bindCommonProps (index-ylgS7hr9.js:22928)",
+                        "selfMs": 6.26
+                    },
+                    {
+                        "name": "HashMap.get (index-ylgS7hr9.js:1165)",
+                        "selfMs": 6.22
+                    },
+                    {
+                        "name": "Transformable.getLocalTransform (index-ylgS7hr9.js:6140)",
+                        "selfMs": 6.12
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:14091)",
+                        "selfMs": 6.02
+                    },
+                    {
+                        "name": "BoundingRect.contain (index-ylgS7hr9.js:2205)",
+                        "selfMs": 5.78
+                    },
+                    {
+                        "name": "HashMap.each (index-ylgS7hr9.js:1172)",
+                        "selfMs": 5.37
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:21660)",
+                        "selfMs": 4.81
+                    }
+                ]
+            },
+            "pan": {
+                "totalMs": 3441.45,
+                "idleMs": 89.7,
+                "programMs": 2038.02,
+                "gcMs": 4.36,
+                "scriptMs": 1309.37,
+                "top": [
+                    {
+                        "name": "fillRect",
+                        "selfMs": 604.1
+                    },
+                    {
+                        "name": "DataStore.get (index-ylgS7hr9.js:19536)",
+                        "selfMs": 155.45
+                    },
+                    {
+                        "name": "LargeSymbolPath.afterBrush (index-ylgS7hr9.js:38776)",
+                        "selfMs": 60.5
+                    },
+                    {
+                        "name": "applyTransform$1 (index-ylgS7hr9.js:1336)",
+                        "selfMs": 44
+                    },
+                    {
+                        "name": "Cartesian2D.dataToPoint (index-ylgS7hr9.js:39309)",
+                        "selfMs": 38.59
+                    },
+                    {
+                        "name": "each$12 (index-ylgS7hr9.js:969)",
+                        "selfMs": 27.29
+                    },
+                    {
+                        "name": "LargeSymbolDraw.incrementalUpdate (index-ylgS7hr9.js:38877)",
+                        "selfMs": 22.08
+                    },
+                    {
+                        "name": "LargeSymbolPath.getBoundingRect (index-ylgS7hr9.js:38819)",
+                        "selfMs": 20.88
+                    },
+                    {
+                        "name": "createFloat32Array (index-ylgS7hr9.js:33639)",
+                        "selfMs": 19.37
+                    },
+                    {
+                        "name": "brushText (index-ylgS7hr9.js:22893)",
+                        "selfMs": 8.75
+                    },
+                    {
+                        "name": "Group.traverse (index-ylgS7hr9.js:7240)",
+                        "selfMs": 8.37
+                    },
+                    {
+                        "name": "Model._doGet (index-ylgS7hr9.js:14930)",
+                        "selfMs": 8.35
+                    },
+                    {
+                        "name": "BoundingRect.contain (index-ylgS7hr9.js:2205)",
+                        "selfMs": 7.84
+                    },
+                    {
+                        "name": "Transformable.updateTransform (index-ylgS7hr9.js:6021)",
+                        "selfMs": 6.36
+                    },
+                    {
+                        "name": "Task.perform (index-ylgS7hr9.js:18788)",
+                        "selfMs": 5.73
+                    },
+                    {
+                        "name": "brush$1 (index-ylgS7hr9.js:23070)",
+                        "selfMs": 5.52
+                    },
+                    {
+                        "name": "bindCommonProps (index-ylgS7hr9.js:22928)",
+                        "selfMs": 5.28
+                    },
+                    {
+                        "name": "bindPathAndTextCommonStyle (index-ylgS7hr9.js:22966)",
+                        "selfMs": 5.24
+                    },
+                    {
+                        "name": "Model.getShallow (index-ylgS7hr9.js:14890)",
+                        "selfMs": 5.24
+                    },
+                    {
+                        "name": "extend$1 (index-ylgS7hr9.js:913)",
+                        "selfMs": 5.23
+                    },
+                    {
+                        "name": "(anonymous) (index-ylgS7hr9.js:1173)",
+                        "selfMs": 5.04
+                    },
+                    {
+                        "name": "fillText",
+                        "selfMs": 5.01
+                    },
+                    {
+                        "name": "TooltipHTMLContent.getSize (index-ylgS7hr9.js:66805)",
+                        "selfMs": 4.79
+                    },
+                    {
+                        "name": "Transformable.getLocalTransform (index-ylgS7hr9.js:6140)",
+                        "selfMs": 4.22
+                    },
+                    {
+                        "name": "tryEnsureTypedArray (index-ylgS7hr9.js:33642)",
+                        "selfMs": 3.82
+                    }
+                ]
+            }
+        }
+    ]
+}

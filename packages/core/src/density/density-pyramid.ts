@@ -3,8 +3,9 @@
 // finest one, each cell holding how many points fall in it and the last series (in drawing order)
 // that has one. Built once per data, a step at a time in idle time. A gesture frame is then drawn
 // from the cells, not the points: it costs about the plot's pixels whatever the volume, and lands
-// within a cell of the exact frame (under a device pixel at the level chosen, until a zoom passes
-// the finest level). The exact frame is still painted from the points, when the gesture rests.
+// within a cell of the exact frame (at most a point's side in device pixels at the level chosen,
+// until a zoom passes the finest level). The exact frame is still painted from the points, when
+// the gesture rests.
 import type { DensityGrid, DensityRegion } from "./density-grid.ts";
 
 /** The finest level: 2048 × 2048 cells (16 MB of counts, 4 MB of series). */
@@ -152,9 +153,9 @@ export interface PyramidAxis {
 
 /**
  * Fills a density grid of the region (the shape `rasterDensity` stamps: squares of `size` CSS
- * pixels at each occupied cell) from the pyramid's level whose cells are about a device pixel: a
- * cell finer than a pixel lands at its centre's pixel, a coarser one (a zoom past the finest
- * level) covers the pixels it spans. The cost is the cells in view, not the points.
+ * pixels at each occupied cell) from the pyramid's coarsest level whose cells are within a
+ * point's side in device pixels: such a cell lands at its centre's pixel, a coarser one (a zoom
+ * past the finest level) covers the pixels it spans. The cost is the cells in view, not the points.
  */
 export function pyramidGrid(
     pyramid: DensityPyramid,
@@ -184,13 +185,14 @@ export function pyramidGrid(
     }
     const offsetX = region.x + side / 2 - 0.5 - (side - 1);
     const offsetY = region.y + sideY / 2 - 0.5 - (sideY - 1);
-    // device pixels per data unit, and the coarsest level whose cells are within a device pixel
+    // device pixels per data unit, and the coarsest level whose cells are within a point's side
+    // (a cell drawn at its centre then lands inside the stamp of any of its points)
     const pxX = Math.abs(x.a * scaleX);
     const pxY = Math.abs(y.a * scaleY);
     const finest = pyramid.levels.length - 1;
     const needed = Math.max(
-        Math.ceil(Math.log2(Math.max(1, pyramid.spanX * pxX))),
-        Math.ceil(Math.log2(Math.max(1, pyramid.spanY * pxY))),
+        Math.ceil(Math.log2(Math.max(1, (pyramid.spanX * pxX) / side))),
+        Math.ceil(Math.log2(Math.max(1, (pyramid.spanY * pxY) / sideY))),
     );
     const k = Math.min(finest, Math.max(0, needed));
     const level = pyramid.levels[k] as PyramidLevel;
@@ -215,7 +217,7 @@ export function pyramidGrid(
     const c1 = Math.min(cells - 1, Math.max(columnOf(0), columnOf(width)) + 1);
     const r0 = Math.max(0, Math.min(rowOf(0), rowOf(height)) - 1);
     const r1 = Math.min(cells - 1, Math.max(rowOf(0), rowOf(height)) + 1);
-    const coarse = cellX * pxX > 1 || cellY * pxY > 1;
+    const coarse = cellX * pxX > side || cellY * pxY > sideY;
     let occupied = 0;
     for (let row = r0; row <= r1; row++) {
         const fromY = pyramid.minY + row * cellY;
