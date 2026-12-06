@@ -7,17 +7,20 @@ A proof of concept for a future Fragiola library, `@fragiola/charts`. It answers
 > through the Fragiola model API**, all at once? That would be a paid-grade product (Highcharts,
 > AG Charts Enterprise) for free.
 
-The seven sub-questions, the scenarios, the measurements and how each verdict is reached are in
+Epic D (#23) added the last one: can the same architecture cover **every chart type the
+competitors offer**, maps and 3D included ([`docs/reports/catalogue.md`](docs/reports/catalogue.md))?
+
+The eight sub-questions, the scenarios, the measurements and how each verdict is reached are in
 [`docs/plan.md`](docs/plan.md). The results go in `docs/reports/`; the decisions taken on the way
 in [`docs/decisions.md`](docs/decisions.md).
 
 | workspace | name | contains | depends on |
 | --- | --- | --- | --- |
-| `packages/core` | `@poc/chart` | the renderer-agnostic core: scales, ticks, downsampling, geometry, hit-testing, the data store, the model (model API), the engine (measure, gestures, keyboard, view); the opt-in painters at `@poc/chart/canvas`, `@poc/chart/webgl` and `@poc/chart/worker` | nothing at runtime |
-| `packages/react` | `@poc/chart-react` | the React adapter: the `Chart.*` primitives rendering SVG over the core's view (with the keyboard parts: focus indicator, live region, data table) and the part hooks; `ChartCanvas`, `ChartWebgl` and `ChartWorkerCanvas` at `@poc/chart-react/canvas`, `/webgl` and `/worker` | `@poc/chart`; peers `react`, `react-dom` |
-| `packages/datasets` | `@poc/datasets` (private) | seeded synthetic data: random walks (1 M per series), clustered scatter (300 k to 10 M), small categorical sets | none |
+| `packages/core` | `@poc/chart` | the renderer-agnostic core: scales (linear, time, band, log, sequential), ticks, downsampling, transforms (binning, quartiles, density, OHLC), geometry, hit-testing, the data store, the model (model API), the engine (measure, gestures, keyboard, view, and the `ChartLayout` a family plugs in); the opt-in families at `@poc/chart/polar`, `/stats` (statistical, financial, matrix), `/layout` (hierarchy, flow, network) and `/geo`; the opt-in painters at `/canvas` (with the marks painter), `/webgl` (with the 3D scene) and `/worker` | nothing at runtime |
+| `packages/react` | `@poc/chart-react` | the React adapter: the `Chart.*` primitives rendering SVG over the core's view (with the keyboard parts: focus indicator, live region, data table), `Chart.Marks` and `Chart.Guides` for the families, and the part hooks; `ChartCanvas` and `ChartMarksCanvas`, `ChartWebgl` and `ChartScene`, `ChartWorkerCanvas` at `@poc/chart-react/canvas`, `/webgl` and `/worker`; the families' entries re-exported at `/polar`, `/stats`, `/layout`, `/geo` | `@poc/chart`; peers `react`, `react-dom` |
+| `packages/datasets` | `@poc/datasets` (private) | seeded synthetic data: random walks (1 M per series), clustered scatter (300 k to 10 M), small categorical sets, hierarchies and graphs, candles (1 M bars), 3D clusters and surfaces; Natural Earth's 1:110m countries (public domain, v5.1.2, simplified and encoded by `scripts/build-world-countries.ts`) | none |
 | `playground` | private | the scenarios at `/<scenario>` (Vite, React, Tailwind with the palette roles, light and dark) | the three packages |
-| `baseline` | private | the same scenarios in ECharts, ECharts GL and uPlot, for comparison only; Recharts as a size subject only | `echarts`, `echarts-gl`, `uplot`, `recharts` (devDependencies) |
+| `baseline` | private | the same scenarios in ECharts, ECharts GL and uPlot, for comparison only (the families' at volume too: ECharts' treemap, sunburst, sankey, graph, candlestick, heatmap and map, ECharts GL's `scatter3D` and `surface`); Recharts as a size subject only | `echarts`, `echarts-gl`, `uplot`, `recharts` (devDependencies) |
 | `e2e` | private | Playwright: behaviour, contract, alignment and accessibility tests (CI), and the performance harness (`pnpm perf`, local only) | |
 
 ## Non-negotiable rules
@@ -29,7 +32,9 @@ implementation detail.
    series, geometry, hit-testing and keyboard targets, and holds the interaction state. It never
    decides how a mark looks. SVG (Epic A), canvas (Epic B) and WebGL (Epic C) are three renderers
    of the same view (the worker painter is the canvas renderer run in a worker); none of them
-   changes what the core computes, and the library never switches renderer by itself.
+   changes what the core computes, and the library never switches renderer by itself. A chart
+   family is a `ChartLayout` the one engine runs (decision 41): its marks and guides are the
+   same view for every renderer, and without a layout the cartesian hot paths are unchanged.
 2. **The Fragiola core rules apply to `@poc/chart`**, enforced by
    `packages/core/tests/guard.test.ts`:
    - zero runtime dependencies;
@@ -82,13 +87,13 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
   suffixes stay (`.test.ts`, `.perf.ts`, `.config.ts`). The only exceptions are names a tool
   fixes (`README.md`, `AGENTS.md`, `LICENSE`, `index.html`, `package.json`).
 - **A package's `src/` is never flat.** Its root holds only its entries (`index.ts`, `parts.ts`,
-  `canvas.ts`, `webgl.ts`, `worker.ts`).
+  `canvas.ts`, `webgl.ts`, `worker.ts`, `polar.ts`, `stats.ts`, `layout.ts`, `geo.ts`).
 
   | workspace | folders |
   | --- | --- |
-  | `core` | one per domain: `scale/`, `tick/`, `time-zone/`, `downsample/`, `geometry/`, `hit/`, `data/`, `model/`, `commands/`, `schema/`, `engine/`, `keyboard/`, `density/`, `canvas/`, `webgl/`, `worker/` (the last three reached only from their entries) |
+  | `core` | one per domain: `scale/`, `tick/`, `time-zone/`, `downsample/`, `transform/`, `geometry/`, `hit/`, `data/`, `model/`, `commands/`, `schema/`, `engine/`, `keyboard/`, `density/`, `coord/` (cartesian and polar coordinate systems), `marks/` (marks, guides and their hit test), `polar/`, `stats/`, `layout/` (hierarchy, sankey, force), `geo/`, `camera/` (the orbit camera's commands), `canvas/`, `webgl/` (`webgl/scene/`: the 3D camera, layout and painter), `worker/` (the families and painters reached only from their entries) |
   | `react` | `components/`, `hooks/`, `utils/`, `canvas/`, `webgl/`, `worker/`; the namespace in `parts.ts` |
-  | `datasets` | `random/`, `series/`, `scatter/`, `categories/` |
+  | `datasets` | `random/`, `series/`, `scatter/`, `categories/`, `hierarchy/`, `graph/`, `finance/`, `geo/`, `scene/` |
   | `playground` | `app/` (shell), `scenarios/<scenario>/` (and the manifest `scenarios.ts`), `kit/` (router, theme, probes, and the app code scenarios share: undo, URL state, announcements), `theme/` |
   | `baseline` | `echarts/` (ECharts GL's page too), `uplot/`, `kit/` |
   | `e2e` | `behaviour/`, `contract/`, `alignment/` (canvas and WebGL against SVG, pixel by pixel), `a11y/`, `perf/` (the harness: presented frames read from a Chromium trace) |

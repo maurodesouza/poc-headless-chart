@@ -230,4 +230,89 @@ The representatives the POC builds:
 
 ## The Q8 verdict
 
-Written by #22 from what #18–#21 built: see the sections below once they are filled.
+**Q8: partly.** Ten of the eleven families are **proven**: a representative of each was built on
+the one engine, and it keeps every non-negotiable rule. The rest of their types are **covered**,
+because they need nothing those representatives do not already prove. Two things remain:
+
+- **Other** (101–108) is covered for five of its eight types. The other three each need one
+  small thing no proof covers: animation, text measurement and raster images (see [open needs](#open-needs)).
+- **Two types in proven families** need the same things: the effect scatter (20) needs animation,
+  and the raster tile map (93) needs raster images.
+
+No family breaks a rule, so the answer is not "no". The rule in `docs/plan.md` gives "partly" when
+any need is still open. Each open need is named below with what it requires.
+
+**3D is proven, but only with the data table as its stated accessible path.** The keyboard walks
+every point and reports its x, y and z. It turns, zooms and resets the camera, and announces each
+change. axe passes. What the keyboard cannot convey is depth: which point is in front of which,
+and the shape of a surface. A point hidden behind another is reached by the walk, but nobody can
+see it. So the reading path for a 3D chart is its data table. The keyboard and the announcements
+are for orientation.
+
+### Per family
+
+| family | verdict | built (Issue) | why |
+| --- | --- | --- | --- |
+| cartesian (1–26) | **proven**, with 20 open (animation) | Epics A–C: line, area, bars, scatter from 300 k to 10 M points, on SVG, canvas, WebGL and a worker | Already answered by Q1–Q7. Bullet, dumbbell, lollipop, range bars, waterfall and error bars are marks on two axes; the box plot and candles (#20) proved the multi-value marks. The Gantt is a band axis with range bars. The effect scatter's ripple is an animation, which the POC has no system for (open). |
+| polar (27–39) | **proven** | #18: pie, donut with a centre slot, nested rings, radar, gauge with bands and a needle, polar bars, rose | A polar coordinate system and arcs from the core; a sector hit test; the explode, focus and selection go through the model; the arrows walk the slices with their share in the record. The semi-circle pie, the variable radius and the wind rose are options of the same layout; the linear gauge is cartesian. The radial heatmap is the heatmap on polar coordinates. The Smith chart is a coordinate system like `createPolar` (design, not new architecture). |
+| hierarchy (40–47) | **proven** | #19: treemap, sunburst and icicle with drill-down | `hierarchyData` refuses cycles; the squarified and partition layouts; the tree keyboard (siblings, child, parent) with the path in every record; the drill is undoable model state that untrusted JSON can also drive. Circle packing, tree, dendrogram and the organization chart are further layouts over the same rows. The voronoi treemap and the flame graph are a placement algorithm (design) and a partition with a time axis. |
+| flow (48–51) | **proven** | #19: sankey | Nodes and links, Kahn layering with cycles refused, ribbons as marks; the keyboard goes along the columns, then along the links. The chord, arc diagram and parallel sets are other placements of the same nodes and links (ribbons on a circle, arcs on a line, stacked columns). |
+| network (52–56) | **proven** | #19: force-directed graph of 5 000 nodes on the canvas | A deterministic Barnes-Hut simulation, stepped on the host's frames until it cools. A dragged node is pinned in transient steps and one commit. The keyboard goes from a node to its neighbours and back. The circular and fixed-position graphs, packed bubbles and Venn diagrams are other layouts over the same entry; a GPU graph is the WebGL points painter plus lines. |
+| statistical (57–68) | **proven** | #20: histogram, box plot with outliers, violin | Transforms in the core (binning, quartiles, density); the box and the violin as multi-value marks with their quartiles in the record. Density, 2D histogram, regression and Q-Q are more transforms. Contour is a marching-squares transform to paths. A SPLOM is the synced charts of Q5. Parallel coordinates and ternary plots are coordinate systems like polar. |
+| financial (69–77) | **proven** | #20: candlestick and OHLC, 1 M bars, a volume pane, a gap-free index axis | `downsampleOhlc` keeps every bar's high and low per pixel column at any zoom, and the record carries the four prices. Heikin-Ashi, Renko, Kagi, point-and-figure and the technical indicators are transforms on the same bars. Flags and events are marks; the order book and the volume profile are area and bar marks. |
+| matrix (78–83) | **proven** | #20: heatmap, calendar heatmap | Two band axes or a calendar placement; the keyboard moves by row and by column. Tile maps, waffles, parliaments and punch cards are other placements of cells; a correlation matrix is a heatmap. |
+| geographic (84–93) | **proven**, with 93 open (raster images) | #21: world choropleth (177 countries, four projections), 100 000 places on the canvas, an orthographic globe | Projections, GeoJSON to paths (holes, cut at the antimeridian, clipped at the horizon), simplified for each zoom level; a point-in-polygon grid index on the true geometry. Zoom and pan on two axes, so undo and the URL work unchanged. The globe's camera is model state. The compass keys and the app's name order. The flow map's great circles are sampled the way the graticule is. Geo heatmaps and dot-density maps are the points painter; a drill-down map is the hierarchy's drill over regions; pies on a map are a polar layout per anchor (`featureAnchors`). A raster tile map needs image tiles placed by the zoom (open). |
+| 3D (94–100) | **proven, with the data table as the reading path** | #21: 3D scatter (1 500 points), lit 3D surface (24 × 24) on WebGL | An orbit camera as model state (undoable, in the URL, driven by commands). One matrix for both the GPU and the CPU, so hover and the focus indicator stand on the drawn pixel. Box guides and ticks for the app's labels. 3D bars and lines are more programs for the same scene. Mesh, isosurface and volume rendering are more programs and transforms (marching cubes; design). Highcharts' 3D pie and funnel are a camera over flat marks. A 3D map is geo rings extruded into the scene. |
+| other (101–108) | **open** for 102, 103 and 106; the rest covered | none built | The funnel and pyramid are a stacked layout like the treemap's. A quadrant chart is a scatter with guides; the KPI indicator and annotations are the app's DOM over the chart's anchors. The carpet plot is a coordinate system. Open: the word cloud needs text measurement, the liquid fill needs animation, and the image plot needs raster images. |
+
+### What the families changed in the architecture
+
+Each addition is a decision in [`docs/decisions.md`](../decisions.md) (41–52). **No
+non-negotiable rule changed:**
+
+- the core still has zero runtime dependencies and no text (`guard.test.ts` covers the new
+  folders);
+- the contract tests style every family's scenario through `className` and `data-*` only, and
+  the bare charts render no text of their own;
+- every family's interaction state is a command on the model: drill, pin, explode, camera,
+  viewport;
+- every family reached by keyboard passes axe in e2e, on SVG, on the canvas (network, map points)
+  and on WebGL (3D).
+
+The additions:
+
+1. **`ChartLayout`** (decision 41). A family plugs into the one engine as a layout. The layout
+   places marks and guides, hit-tests them, owns its keymap, navigation and announcements, and
+   answers gestures. The engine keeps one focus, live region, gesture and model wiring for every
+   family. Without a layout, the cartesian hot paths are unchanged: `line-1m` and `scatter-300k`
+   were re-measured after the refactor with no regression
+   ([performance.md](performance.md#epic-d-the-families)).
+2. **Coordinate systems** (`coord/`): `createCartesian` and `createPolar`, used by the families
+   only.
+3. **Marks and guides** (decision 42): one generic shape per mark (a path, a polygon, a point)
+   with `fields` for the record. Four React parts draw every family (`Chart.Marks`, `Chart.Mark`,
+   `Chart.Guides`, `Chart.Guide`). The canvas marks painter draws them at volume (decision 46).
+4. **Transforms and scales** in the main entry (decision 45): binning, quartiles, density, OHLC
+   downsampling, log and sequential scales.
+5. **Opt-in entries** (decisions 43, 44, 47, 49): `/polar`, `/stats`, `/layout` and `/geo`, with
+   3D inside `/webgl`. Import-graph tests keep them out of the main entry.
+6. **The orbit camera** (decision 48): model state with `camera.*` commands, shared by the globe
+   and the 3D scenes.
+7. **New key actions** (decision 50): a compass (`go-north` and the other three directions) and
+   `reset-view`.
+8. **The data store took every family's shape** with no new store: bins, groups, candles with
+   `fields`, regions as points (index i is feature i), and x/y/z.
+
+### Open needs
+
+| need | types | what it requires | rule at risk |
+| --- | --- | --- | --- |
+| animation | effect scatter (20), liquid fill (103); transitions for every family | A clock injected through the host, the same way the force simulation already steps. It interpolates a view between two commits. The model is untouched: an animation is never state. | none (the force layout already steps on the host's frames) |
+| text measurement | word cloud (102) | A `measure(text, font)` function the app injects. The core cannot measure text, because it has no DOM and no text. | none: the app supplies the measure, as it supplies the labels |
+| raster images | raster tile map (93), image plot (106) | An image part placed by the viewport: tiles chosen per zoom level, or one image stretched over two axes. The fetching is the app's. | none: the core computes the placement, and the app's `<img>` or canvas draws it |
+
+### Numbers (reports only)
+
+[performance.md](performance.md#epic-d-the-families) has the frames of the families at volume,
+next to ECharts and ECharts GL. Size is in [final.md](final.md#size-a-report-not-a-budget): each
+family is an opt-in entry of 6–14 KB gzipped, and the React stack with every family is 74 KB.
