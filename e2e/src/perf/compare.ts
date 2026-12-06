@@ -40,6 +40,8 @@ export interface Comparison {
     readonly durationMs?: number;
     /** wheel notches before a drag pan; default 8 */
     readonly panZoomNotches?: number;
+    /** wait for a quiet main thread before each run (`PerfCase.settle`, decision 67) */
+    readonly settle?: boolean;
     /** runs once per throttling rate after the renderers (in-page measurements) */
     readonly extra?: (page: Page, cpuThrottling: number) => Promise<void>;
 }
@@ -73,6 +75,7 @@ export async function compare(
                                 ...renderer,
                                 interaction,
                                 durationMs: comparison.durationMs ?? 5000,
+                                settle: comparison.settle ?? false,
                                 ...(interaction === "drag-pan" &&
                                 !renderer.prepare
                                     ? { prepare }

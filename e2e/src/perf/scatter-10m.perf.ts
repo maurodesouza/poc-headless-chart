@@ -42,6 +42,8 @@ test("perf: scatter-10m, Fragiola WebGL beside ECharts GL and ECharts", async ({
     ];
     const runs = await compare(browser, page, {
         renderers,
+        // the load goes on past the first render (uploads, chunks, indexes): a quiet page first
+        settle: true,
         extra: async (current, cpuThrottling) => {
             hit[`${cpuThrottling}x`] = await inPage(
                 current,
