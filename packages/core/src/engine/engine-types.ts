@@ -1,6 +1,8 @@
+import type { ViewTransform } from "../coord/view-transform.ts";
 import type { BarRect } from "../geometry/bar-rects.ts";
 import type { Direction } from "../geometry/inline-range.ts";
 import type { LayoutView } from "../marks/create-layout-view.ts";
+import type { MarkBuffers } from "../marks/mark-buffers.ts";
 import type { SeriesKind } from "../model/chart-types.ts";
 import type { BandScale } from "../scale/create-band-scale.ts";
 import type { LinearScale } from "../scale/create-linear-scale.ts";
@@ -65,6 +67,14 @@ export interface SeriesView {
     readonly line: string;
     /** a bar series' rectangles */
     readonly bars: readonly BarRect[];
+    /**
+     * the series' marks on the render pipeline (Epic G): a scatter's points and a line's or an
+     * area's vertices in data space (the data store's own arrays), a bar series' rectangles in
+     * pixels; what the painters draw through `transform`
+     */
+    readonly buffers: MarkBuffers;
+    /** the buffers' space to pixels: the series' axes (the identity for bars) */
+    readonly transform: ViewTransform;
 }
 
 /** Everything a renderer needs, computed by the engine: no pixel is decided by a renderer. */
@@ -106,6 +116,11 @@ export interface ViewStats {
     readonly recomputedSeries: number;
     /** how many views were computed so far */
     readonly computations: number;
+    /**
+     * layouts run so far (Epic G): series buffers made, and a family layout's marks or buffers
+     * placed; a viewport step runs none on the pipeline (a report and a test)
+     */
+    readonly layoutRuns: number;
 }
 
 /** The point with the keyboard focus, with its values and pixels. */
