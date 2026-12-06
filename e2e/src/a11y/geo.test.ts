@@ -74,20 +74,38 @@ test.describe("world-choropleth", () => {
         if (!box) throw new Error("no plot");
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.wheel(0, -600);
-        await expect.poll(async () => Object.keys(await viewport(page)).sort()).toEqual(["x", "y"]);
+        await expect
+            .poll(async () => Object.keys(await viewport(page)).sort())
+            .toEqual(["x", "y"]);
+        // the wheel's steps are transient: the view is read once its gesture is committed
+        await expect(page.getByTestId("steps")).toHaveText("1 steps");
         const zoomed = await viewport(page);
         await page.mouse.down();
-        await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2 + 40, { steps: 6 });
+        await page.mouse.move(
+            box.x + box.width / 2 - 120,
+            box.y + box.height / 2 + 40,
+            { steps: 6 },
+        );
         await page.mouse.up();
-        await expect.poll(async () => (await viewport(page)).x?.[0]).not.toBe(zoomed.x?.[0]);
+        await expect
+            .poll(async () => (await viewport(page)).x?.[0])
+            .not.toBe(zoomed.x?.[0]);
         expect(page.url()).toMatch(/view=x%3A/);
         await page.getByTestId("undo").click();
-        await expect.poll(async () => (await viewport(page)).x?.[0]).toBe(zoomed.x?.[0]);
+        await expect
+            .poll(async () => (await viewport(page)).x?.[0])
+            .toBe(zoomed.x?.[0]);
         const url = page.url();
         await page.reload();
-        await expect(page.locator('[data-chart-part="mark"][data-shape="polygon"]').first()).toBeAttached();
+        await expect(
+            page
+                .locator('[data-chart-part="mark"][data-shape="polygon"]')
+                .first(),
+        ).toBeAttached();
         expect(page.url()).toBe(url);
-        await expect.poll(async () => (await viewport(page)).x?.[0]).toBe(zoomed.x?.[0]);
+        await expect
+            .poll(async () => (await viewport(page)).x?.[0])
+            .toBe(zoomed.x?.[0]);
         await map.plot.focus();
         await page.keyboard.press("0");
         await expect.poll(() => viewport(page)).toEqual({});
@@ -115,13 +133,19 @@ test.describe("globe", () => {
     }) => {
         await page.goto(`${PLAYGROUND}/globe`);
         const globe = await card(page, "globe");
-        await expect(globe.section.locator('[data-chart-part="mark"]').first()).toBeAttached();
+        await expect(
+            globe.section.locator('[data-chart-part="mark"]').first(),
+        ).toBeAttached();
         expect(await camera(page)).toBeNull();
         const box = await globe.plot.boundingBox();
         if (!box) throw new Error("no plot");
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.down();
-        await page.mouse.move(box.x + box.width / 2 + 150, box.y + box.height / 2, { steps: 8 });
+        await page.mouse.move(
+            box.x + box.width / 2 + 150,
+            box.y + box.height / 2,
+            { steps: 8 },
+        );
         await page.mouse.up();
         const turned = await camera(page);
         expect(turned?.yaw).toBeLessThan((10 * Math.PI) / 180);
@@ -129,7 +153,9 @@ test.describe("globe", () => {
         await expect(page.getByTestId("steps")).toHaveText("1 steps");
         const url = page.url();
         await page.reload();
-        await expect.poll(async () => (await camera(page))?.yaw).toBe(turned?.yaw);
+        await expect
+            .poll(async () => (await camera(page))?.yaw)
+            .toBe(turned?.yaw);
         expect(page.url()).toBe(url);
         await page.getByTestId("undo").click();
         await expect.poll(() => camera(page)).toBeNull();
@@ -151,14 +177,22 @@ test.describe("globe", () => {
         await page.keyboard.press("0");
         await page.keyboard.press("End");
         await expect(globe.region).toHaveText(/^Zimbabwe, /);
-        for (let i = 0; i < 400; i++) {
-            const text = await globe.region.textContent();
-            if (text?.startsWith("Fiji")) break;
-            await page.keyboard.press("PageUp");
+        // one step at a time, each announced before the next (the live region lags a key)
+        await page.keyboard.press("Home");
+        await expect(globe.region).toHaveText(/^Afghanistan, /);
+        for (let i = 0; i < 177; i++) {
+            const text = (await globe.region.textContent()) ?? "";
+            if (text.startsWith("Fiji")) break;
+            await page.keyboard.press("PageDown");
+            await expect(globe.region).not.toHaveText(text);
         }
         await expect(globe.region).toHaveText(/^Fiji, /);
-        await expect.poll(async () => (await camera(page))?.yaw ?? 0).toBeGreaterThan(2.5);
-        await expect(globe.section.getByTestId("focus-indicator")).toBeVisible();
+        await expect
+            .poll(async () => (await camera(page))?.yaw ?? 0)
+            .toBeGreaterThan(2.5);
+        await expect(
+            globe.section.getByTestId("focus-indicator"),
+        ).toBeVisible();
         const results = await new AxeBuilder({ page }).analyze();
         expect(results.violations).toEqual([]);
     });
@@ -171,10 +205,13 @@ test.describe("map-points-100k", () => {
         test.setTimeout(90_000);
         await page.goto(`${PLAYGROUND}/map-points-100k`);
         await page.waitForFunction(
-            () => (window.__pocChart?.painter?.get("paint-stats").marks ?? 0) > 0,
+            () =>
+                (window.__pocChart?.painter?.get("paint-stats").marks ?? 0) > 0,
         );
         const marks = () =>
-            page.evaluate(() => window.__pocChart?.painter?.get("paint-stats").marks ?? 0);
+            page.evaluate(
+                () => window.__pocChart?.painter?.get("paint-stats").marks ?? 0,
+            );
         expect(await marks()).toBeGreaterThan(99_000);
         const map = await card(page, "map-points");
         await map.plot.focus();
@@ -187,14 +224,17 @@ test.describe("map-points-100k", () => {
         await page.keyboard.press("+");
         await expect.poll(marks).toBeLessThan(99_000);
         const anchor = await page.evaluate(() => {
-            const mark = window.__pocChart?.engine.get("view").layout?.marks[500];
+            const mark =
+                window.__pocChart?.engine.get("view").layout?.marks[500];
             return mark ? { x: mark.x, y: mark.y } : null;
         });
         if (!anchor) throw new Error("no mark");
         const box = await map.plot.boundingBox();
         if (!box) throw new Error("no plot");
         await page.mouse.move(box.x + anchor.x, box.y + anchor.y);
-        await expect(map.section.locator('[data-chart-part="tooltip"]')).toHaveText(/^Place \d+/);
+        await expect(
+            map.section.locator('[data-chart-part="tooltip"]'),
+        ).toHaveText(/^Place \d+/);
         const results = await new AxeBuilder({ page }).analyze();
         expect(results.violations).toEqual([]);
     });

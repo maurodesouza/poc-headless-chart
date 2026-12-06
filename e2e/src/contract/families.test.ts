@@ -124,7 +124,13 @@ test.describe("the families' contract", () => {
             await page.goto(`${PLAYGROUND}/${scenario}`);
             const roots = page.locator('[data-chart-part="root"]');
             await expect(
-                roots.first().locator('[data-chart-part="mark"]').first(),
+                // a 3D scene's marks are WebGL's: its SVG holds the cube's guides
+                roots
+                    .first()
+                    .locator(
+                        '[data-chart-part="mark"], [data-chart-part="guide"]',
+                    )
+                    .first(),
             ).toBeAttached();
             for (const root of await roots.all()) {
                 const styles = await root.evaluate((element) =>
