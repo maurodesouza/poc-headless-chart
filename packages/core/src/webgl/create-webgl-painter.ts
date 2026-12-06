@@ -51,9 +51,13 @@ export interface WebglPaintStats {
     /** the last paint's CPU time (uniforms and draw calls), ms */
     readonly paintMs: number;
     readonly paints: number;
-    /** series values uploaded so far, and the last upload's time */
+    /** series values uploaded so far, and the last upload step's time */
     readonly uploads: number;
     readonly uploadMs: number;
+    /** points the last paint drew (fewer than the data while a big series is still uploading) */
+    readonly points: number;
+    /** a big series is still uploading: the frames that follow draw more of it (Epic E) */
+    readonly pending: boolean;
     readonly tokenMs: number;
     readonly tokenReads: number;
     readonly contextLosses: number;
@@ -87,10 +91,20 @@ interface Upload {
     readonly length: number;
     readonly originX: number;
     readonly originY: number;
+    /** the points on the GPU so far: a big series arrives in chunks, a frame at a time */
+    uploaded: number;
 }
 
 const FLOAT = 4;
 const STRIDE = 4 * FLOAT;
+/**
+ * A big series is uploaded this many points at a time (4 MB): the first frame draws the first
+ * chunk of every series and the next frames add chunks within `UPLOAD_BUDGET_MS`, so a 10 M point
+ * upload never blocks a frame. The points of a series are in no spatial order, so a first chunk
+ * is a thinned picture of the whole cloud (Epic E, decision 59).
+ */
+const UPLOAD_CHUNK = 1 << 18;
+const UPLOAD_BUDGET_MS = 8;
 
 function originOf(values: Float64Array, length: number): number {
     for (let i = 0; i < length; i++) {
@@ -133,7 +147,11 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
         tokenReads: 0,
         contextLosses: 0,
         supported: true,
+        points: 0,
+        pending: false,
     };
+    /** the reused staging buffer of one chunk */
+    let staging: Float32Array | undefined;
 
     const setUp = (): boolean => {
         // no WebGL2, or programs the driver cannot build: not tried again on every view
@@ -184,7 +202,36 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
         return color ?? undefined;
     };
 
-    /** The series' values on the GPU, uploaded on first use and when its data is replaced. */
+    /** Uploads the next chunk of a big series. */
+    const uploadChunk = (context: WebGL2RenderingContext, upload: Upload) => {
+        const from = upload.uploaded;
+        const count = Math.min(UPLOAD_CHUNK, upload.length - from);
+        if (count <= 0) return;
+        staging ??= new Float32Array(UPLOAD_CHUNK * 4);
+        const { stored } = upload;
+        const chunk = encodeValues(
+            stored.x.subarray(from, from + count),
+            stored.y.subarray(from, from + count),
+            count,
+            upload.originX,
+            upload.originY,
+            staging,
+        );
+        context.bindBuffer(context.ARRAY_BUFFER, upload.buffer);
+        context.bufferSubData(
+            context.ARRAY_BUFFER,
+            from * STRIDE,
+            chunk,
+            0,
+            count * 4,
+        );
+        upload.uploaded = from + count;
+    };
+
+    /**
+     * The series' values on the GPU, uploaded on first use and when its data is replaced; a big
+     * series only its first chunk (the rest follows on the next frames: `continueUploads`).
+     */
     const uploadOf = (
         context: WebGL2RenderingContext,
         seriesId: string,
@@ -200,18 +247,37 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
         const originX = originOf(stored.x, stored.length);
         const originY = originOf(stored.y, stored.length);
         context.bindBuffer(context.ARRAY_BUFFER, buffer);
-        context.bufferData(
-            context.ARRAY_BUFFER,
-            encodeValues(stored.x, stored.y, stored.length, originX, originY),
-            context.STATIC_DRAW,
-        );
-        const upload = {
+        const upload: Upload = {
             stored,
             buffer,
             length: stored.length,
             originX,
             originY,
+            uploaded: 0,
         };
+        if (stored.length <= UPLOAD_CHUNK) {
+            context.bufferData(
+                context.ARRAY_BUFFER,
+                encodeValues(
+                    stored.x,
+                    stored.y,
+                    stored.length,
+                    originX,
+                    originY,
+                ),
+                context.STATIC_DRAW,
+            );
+            upload.uploaded = stored.length;
+        } else {
+            // the whole buffer now, its values a chunk at a time
+            context.bufferData(
+                context.ARRAY_BUFFER,
+                stored.length * STRIDE,
+                context.STATIC_DRAW,
+            );
+            uploadChunk(context, upload);
+            scheduleUploads();
+        }
         uploads.set(seriesId, upload);
         stats = {
             ...stats,
@@ -219,6 +285,30 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
             uploadMs: host.now() - started,
         };
         return upload;
+    };
+
+    /** Uploads chunks of the big series, a series after another, within a frame's budget. */
+    let uploadFrame: number | undefined;
+    const continueUploads = () => {
+        uploadFrame = undefined;
+        const context = gl;
+        if (!context || lost) return;
+        const started = host.now();
+        let left = [...uploads.values()].filter(
+            (upload) => upload.uploaded < upload.length,
+        );
+        while (left.length > 0) {
+            for (const upload of left) uploadChunk(context, upload);
+            left = left.filter((upload) => upload.uploaded < upload.length);
+            if (host.now() - started >= UPLOAD_BUDGET_MS) break;
+        }
+        stats = { ...stats, uploadMs: host.now() - started };
+        force += 1;
+        paintIfChanged();
+        if (left.length > 0) scheduleUploads();
+    };
+    const scheduleUploads = () => {
+        uploadFrame ??= host.requestFrame(continueUploads);
     };
 
     /** Sets the projection uniforms of one series (its axes' lines, less its origin). */
@@ -277,8 +367,9 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
         view: ChartView,
         current: ChartTokens,
         opacityOf: (seriesId: string) => number,
-    ) => {
-        if (!programs) return;
+    ): number => {
+        let drawn = 0;
+        if (!programs) return drawn;
         for (const series of view.series) {
             const own = current.series[series.seriesId];
             const color = colorOf(current, series.seriesId);
@@ -288,7 +379,8 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
             const yLine = y && axisLine(y);
             if (!own || !color || !xLine || !yLine) continue;
             const upload = uploadOf(context, series.seriesId);
-            if (!upload || upload.length === 0) continue;
+            if (!upload || upload.uploaded === 0) continue;
+            const count = upload.uploaded;
             const alpha = color[3] * opacityOf(series.seriesId);
             const ratio = host.pixelRatio();
             if (series.kind === "scatter") {
@@ -309,10 +401,11 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
                     alpha,
                 );
                 bindValues(context, program, upload, ["a_hi", "a_lo"], 0, 0);
-                context.drawArrays(context.POINTS, 0, upload.length);
+                context.drawArrays(context.POINTS, 0, count);
+                drawn += count;
                 continue;
             }
-            if (upload.length < 2) continue;
+            if (count < 2) continue;
             const program = programs.lines;
             context.useProgram(program.program);
             project(context, program, upload, xLine, yLine, view);
@@ -340,9 +433,11 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
                 context.TRIANGLE_STRIP,
                 0,
                 4,
-                upload.length - 1,
+                count - 1,
             );
+            drawn += count;
         }
+        return drawn;
     };
 
     /** Paints when anything drawn changed since the last paint. */
@@ -406,7 +501,7 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
         context.bindVertexArray(vao);
         const selecting = selection.length > 0;
         const selected = new Set(selection.map((point) => point.seriesId));
-        draw(context, { ...all, series }, current, (seriesId) =>
+        const drawn = draw(context, { ...all, series }, current, (seriesId) =>
             selecting && !selected.has(seriesId)
                 ? current.unselectedOpacity
                 : 1,
@@ -416,6 +511,10 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
             ...stats,
             paintMs: host.now() - started,
             paints: stats.paints + 1,
+            points: drawn,
+            pending: [...uploads.values()].some(
+                (upload) => upload.uploaded < upload.length,
+            ),
         };
     };
 
@@ -498,6 +597,8 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
             stopContext();
             if (frame !== undefined) host.cancelFrame(frame);
             frame = undefined;
+            if (uploadFrame !== undefined) host.cancelFrame(uploadFrame);
+            uploadFrame = undefined;
             if (gl && !lost) {
                 for (const upload of uploads.values())
                     gl.deleteBuffer(upload.buffer);

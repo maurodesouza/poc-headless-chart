@@ -12,6 +12,32 @@ function seeded(seed: number) {
 }
 
 describe("createScatterIndex", () => {
+    it("builds in steps (`prepare`) to the same answers as a build on the first query", () => {
+        const next = seeded(3);
+        const length = 300_000;
+        const x = new Float64Array(length).map(() => next() * 100);
+        const y = new Float64Array(length).map(() => next() * 100);
+        x[7] = Number.NaN;
+        const stepped = createScatterIndex(x, y, length);
+        const direct = createScatterIndex(x, y, length);
+        let steps = 0;
+        // stop at every check: the build advances a slice at a time
+        while (!stepped.prepare(() => true)) steps++;
+        expect(steps).toBeGreaterThan(3);
+        expect(stepped.built).toBe(true);
+        expect(direct.built).toBe(false);
+        const xScale = createLinearScale({ domain: [0, 100], range: [0, 800] });
+        const yScale = createLinearScale({ domain: [0, 100], range: [400, 0] });
+        for (let query = 0; query < 200; query++) {
+            const px = next() * 800;
+            const py = next() * 400;
+            expect(stepped.nearest(xScale, yScale, px, py, 24)).toEqual(
+                direct.nearest(xScale, yScale, px, py, 24),
+            );
+        }
+        expect(direct.built).toBe(true);
+    });
+
     it("finds the nearest point in pixels, through any zoom of the scales", () => {
         const next = seeded(11);
         const length = 5000;

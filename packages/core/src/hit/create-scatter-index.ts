@@ -3,7 +3,9 @@
 // object per point) and kept while the data holds: a zoom or a pan changes the scales, not the
 // grid, so the first hover after a view change costs a query, not a rebuild. The pixel index
 // (`createSpatialIndex`) was rebuilt over 300 k projected points on every zoom frame while the
-// pointer sat on the plot (docs/reports/performance.md, "Causes").
+// pointer sat on the plot (docs/reports/performance.md, "Causes"). At 10 M points the build is a
+// few hundred milliseconds, so it can also run in steps (`prepare`), in the page's idle time after
+// the first frame (Epic E, decision 57): the chart answers "not ready" until it is built.
 import type { Hit } from "./hit.ts";
 
 /** A scale the query reads: value to pixel and back (linear and time scales). */
@@ -24,8 +26,13 @@ export interface ScatterIndex {
         py: number,
         radius: number,
     ): Omit<Hit, "seriesId"> | undefined;
-    /** whether the grid was built (it is, on the first query) */
+    /** whether the grid was built (it is, on the first query, or by `prepare`) */
     readonly built: boolean;
+    /**
+     * Builds the grid a step at a time: works until `stop()` says so (checked every few
+     * thousand points) and returns whether the grid is built. A query finishes what is left.
+     */
+    prepare(stop: () => boolean): boolean;
 }
 
 interface Grid {
@@ -40,6 +47,9 @@ interface Grid {
     readonly entries: Int32Array;
 }
 
+/** Points between two checks of a step's budget. */
+const STEP = 1 << 16;
+
 /** Cells per side: about four points a cell, at most 1024 × 1024. */
 function sideOf(length: number): number {
     return Math.max(1, Math.min(1024, Math.round(Math.sqrt(length / 4))));
@@ -53,65 +63,135 @@ export function createScatterIndex(
 ): ScatterIndex {
     let grid: Grid | undefined;
 
-    const build = (): Grid => {
-        let minX = Number.POSITIVE_INFINITY;
-        let minY = Number.POSITIVE_INFINITY;
-        let maxX = Number.NEGATIVE_INFINITY;
-        let maxY = Number.NEGATIVE_INFINITY;
-        for (let i = 0; i < length; i++) {
-            const vx = x[i] as number;
-            const vy = y[i] as number;
-            if (!(Number.isFinite(vx) && Number.isFinite(vy))) continue;
-            if (vx < minX) minX = vx;
-            if (vx > maxX) maxX = vx;
-            if (vy < minY) minY = vy;
-            if (vy > maxY) maxY = vy;
-        }
-        if (minX > maxX) minX = minY = maxX = maxY = 0;
-        const side = sideOf(length);
-        // a cell a little larger than the span / side, so the maximum lands in the last cell
-        const cellX = (maxX - minX) / side || 1;
-        const cellY = (maxY - minY) / side || 1;
-        const columns = side;
-        const rows = side;
-        const cells = columns * rows;
-        const cellOf = new Int32Array(length);
-        const counts = new Int32Array(cells + 1);
-        for (let i = 0; i < length; i++) {
-            const vx = x[i] as number;
-            const vy = y[i] as number;
-            if (!(Number.isFinite(vx) && Number.isFinite(vy))) {
-                cellOf[i] = -1;
-                continue;
+    // the build's state between steps: the extent pass, the cells pass, the entries pass
+    let phase = 0;
+    let cursor = 0;
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    let cellX = 1;
+    let cellY = 1;
+    let side = 1;
+    let cellOf: Int32Array | undefined;
+    let counts: Int32Array | undefined;
+    let cellStart: Int32Array | undefined;
+    let fill: Int32Array | undefined;
+    let entries: Int32Array | undefined;
+
+    /** Advances the build until `stop()`; true when the grid is built. */
+    const prepare = (stop: () => boolean): boolean => {
+        if (grid) return true;
+        for (;;) {
+            if (phase === 0) {
+                // the values' extent
+                while (cursor < length) {
+                    const end = Math.min(length, cursor + STEP);
+                    for (let i = cursor; i < end; i++) {
+                        const vx = x[i] as number;
+                        const vy = y[i] as number;
+                        if (!(Number.isFinite(vx) && Number.isFinite(vy)))
+                            continue;
+                        if (vx < minX) minX = vx;
+                        if (vx > maxX) maxX = vx;
+                        if (vy < minY) minY = vy;
+                        if (vy > maxY) maxY = vy;
+                    }
+                    cursor = end;
+                    if (cursor < length && stop()) return false;
+                }
+                if (minX > maxX) minX = minY = maxX = maxY = 0;
+                side = sideOf(length);
+                // a cell a little larger than the span / side, so the maximum lands in the last cell
+                cellX = (maxX - minX) / side || 1;
+                cellY = (maxY - minY) / side || 1;
+                cellOf = new Int32Array(length);
+                counts = new Int32Array(side * side + 1);
+                phase = 1;
+                cursor = 0;
+                if (stop()) return false;
             }
-            const column = Math.min(
-                columns - 1,
-                Math.floor((vx - minX) / cellX),
-            );
-            const row = Math.min(rows - 1, Math.floor((vy - minY) / cellY));
-            const cell = row * columns + column;
-            cellOf[i] = cell;
-            counts[cell + 1] = (counts[cell + 1] as number) + 1;
+            if (phase === 1) {
+                // each point's cell, counted
+                const cells = cellOf as Int32Array;
+                const count = counts as Int32Array;
+                while (cursor < length) {
+                    const end = Math.min(length, cursor + STEP);
+                    for (let i = cursor; i < end; i++) {
+                        const vx = x[i] as number;
+                        const vy = y[i] as number;
+                        if (!(Number.isFinite(vx) && Number.isFinite(vy))) {
+                            cells[i] = -1;
+                            continue;
+                        }
+                        const column = Math.min(
+                            side - 1,
+                            Math.floor((vx - minX) / cellX),
+                        );
+                        const row = Math.min(
+                            side - 1,
+                            Math.floor((vy - minY) / cellY),
+                        );
+                        const cell = row * side + column;
+                        cells[i] = cell;
+                        count[cell + 1] = (count[cell + 1] as number) + 1;
+                    }
+                    cursor = end;
+                    if (cursor < length && stop()) return false;
+                }
+                const total = side * side;
+                for (let c = 1; c <= total; c++) {
+                    count[c] = (count[c] as number) + (count[c - 1] as number);
+                }
+                cellStart = count;
+                fill = count.slice(0, total);
+                entries = new Int32Array(count[total] as number);
+                counts = undefined;
+                phase = 2;
+                cursor = 0;
+                if (stop()) return false;
+            }
+            // each cell's points, in index order
+            const cells = cellOf as Int32Array;
+            const at = fill as Int32Array;
+            const out = entries as Int32Array;
+            while (cursor < length) {
+                const end = Math.min(length, cursor + STEP);
+                for (let i = cursor; i < end; i++) {
+                    const cell = cells[i] as number;
+                    if (cell < 0) continue;
+                    out[at[cell] as number] = i;
+                    at[cell] = (at[cell] as number) + 1;
+                }
+                cursor = end;
+                if (cursor < length && stop()) return false;
+            }
+            grid = {
+                minX,
+                minY,
+                cellX,
+                cellY,
+                columns: side,
+                rows: side,
+                cellStart: cellStart as Int32Array,
+                entries: out,
+            };
+            cellOf = undefined;
+            fill = undefined;
+            return true;
         }
-        for (let c = 1; c <= cells; c++) {
-            counts[c] = (counts[c] as number) + (counts[c - 1] as number);
-        }
-        const cellStart = counts.slice();
-        const cursor = counts.slice(0, cells);
-        const entries = new Int32Array(cellStart[cells] as number);
-        for (let i = 0; i < length; i++) {
-            const cell = cellOf[i] as number;
-            if (cell < 0) continue;
-            entries[cursor[cell] as number] = i;
-            cursor[cell] = (cursor[cell] as number) + 1;
-        }
-        return { minX, minY, cellX, cellY, columns, rows, cellStart, entries };
+    };
+
+    const build = (): Grid => {
+        prepare(() => false);
+        return grid as Grid;
     };
 
     return {
         get built() {
             return grid !== undefined;
         },
+        prepare,
         nearest(xScale, yScale, px, py, radius) {
             if (length === 0) return undefined;
             grid ??= build();
