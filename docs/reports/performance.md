@@ -1,10 +1,12 @@
 # Report: frames at volume, and how Fragiola compares (Q7)
 
-Epic C (#17), Issues #13–#16. Verdict by the rule of [`docs/plan.md`](../plan.md#verdict-rules).
+Epic C (#17), Issues #13–#16; the 5 M and 10 M verdict was redone by Epic E (#30), in the
+[first section](#epic-e-5-m-and-10-m-points-load-zoom-and-pan-the-new-verdict). Verdict by the rule of [`docs/plan.md`](../plan.md#verdict-rules).
 **The numbers are reports, never gates** (AGENTS.md rule 8): they compare only with each other,
 taken on one machine, and nothing in the repository asserts a time or a size.
 
-- **Q7 — partly.** Up to 1 M points Fragiola's best renderer is **better or equal** than the best
+- **Q7 — partly** (Epic C; Epic E turned its 11 worse cases at 5 M and 10 M to better or equal on
+  the CPU paths, leaving A, D and E, and WebGL on a GPU open). Up to 1 M points Fragiola's best renderer is **better or equal** than the best
   of ECharts, ECharts GL and uPlot on zoom and pan, unthrottled and at 4× CPU (often by a wide
   margin: `scatter-1m` zoom at 4× 36.8 fps against ECharts' 26.4; `line-10m` zoom unthrottled
   53.6 against uPlot's 25.8), and on first render at 4×. It is **worse** in 15 of 48 cases, each
@@ -22,6 +24,208 @@ taken on one machine, and nothing in the repository asserts a time or a size.
   so every WebGL number here is SwiftShader, a software rasterizer: 0.4–17 fps for Fragiola's
   WebGL painter, 0.1–3.1 fps for ECharts GL. On a real GPU a WebGL frame costs the CPU next to
   nothing (it is uniforms), so the WebGL rows say nothing about WebGL on users' machines.
+
+## Epic E: 5 M and 10 M points, load, zoom and pan (the new verdict)
+
+Epic E (#30), Issues #26–#29. The maintainer opened `scatter-5m` and `scatter-10m` in Chrome on
+this machine's RTX 3070 and found ECharts clearly faster to load, zoom and pan. Every Epic C
+number below was taken on a software rasterizer, so it could not show that. The maintainer's
+experience is the ground truth this section answers.
+
+**No GPU run happened.** The NVIDIA kernel module (595.99.02) and its user-space library (NVML
+595.112) disagree until the machine reboots. So every new browser gets a software renderer:
+headless Chromium reports `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))`, and
+headed Google Chrome with its GPU flags reports no WebGL at all ("none"). The probe of
+`pnpm perf:gpu` refused to run on it, which is what it is for. The verdict below therefore rests
+on the **CPU paths** (the canvas and the worker, which need no GPU) against ECharts' canvas, plus
+**CPU-side evidence** for WebGL from V8 profiles. After a reboot, one command gives the GPU numbers:
+
+```sh
+pnpm perf:gpu -- src/perf/scatter-5m.perf.ts src/perf/scatter-10m.perf.ts
+```
+
+It runs headed Chrome on the GPU, stops if the renderer is software, and writes
+`docs/reports/data/gpu/scatter-5m.json` and `scatter-10m.json`, with the renderer string in each.
+
+- **Q7 at 5 M and 10 M: better.** It was worse in 11 cases (zoom, pan and hover). On the CPU
+  paths Fragiola is now better than ECharts' canvas, or equal, on zoom, pan, hover and load, both
+  unthrottled and at 4× CPU.
+  - Zoom at 4×: 43.7 fps against 24.5 at 5 M, and 43.2 against 24.2 at 10 M.
+  - Pan at 4×: 50.0 against 32.9 at 5 M, and 50.3 against 31.3 at 10 M.
+  - Hover at 4×: 0 dropped frames against 4 at 5 M, and 0 against 2 at 10 M.
+  - Load: first points come sooner and the page is fully drawn far sooner (10 M at 4×: 2.8 s
+    against 28.6 s).
+  - The WebGL rows of both libraries (Fragiola's and ECharts GL) are **software, and skipped** in
+    these runs (decision 68). They are open until `pnpm perf:gpu` runs.
+- **What made the maintainer's Chrome slower** (named from profiles, fixed, tested): see
+  [the causes](#the-causes-at-5-m-and-10-m) below.
+  - The hover's hit index was built inside the first wheel step and the first hover: 227 ms at
+    10 M, in one task.
+  - Every wheel step ran a hit test on top of the zoom.
+  - The data set was generated on the main thread: about 1 s, in both apps.
+  - The WebGL upload was one block.
+  - On the canvas, an exact frame touched every point at every step.
+  - On a GPU, Fragiola's WebGL zoom was already uniforms. Its main-thread cost was the first
+    three items.
+
+### The causes at 5 M and 10 M
+
+From `pnpm perf:profile`: a V8 CPU profile per renderer of the load, a 3 s wheel zoom and a 3 s
+drag pan, at 10 M points, against unminified builds (decision 63). The profiles are
+[before](data/epic-e/before/profile-scatter-10m.json) and
+[after](data/profile/scatter-10m.json). Self time, ms, from the profiles. Software WebGL's
+rasterizing shows as `program` (not script) and is left out.
+
+- **F — the hit index on the first zoom step and the first hover (every renderer).**
+  - Fragiola's WebGL zoom spent its script time in the scatter index's `build`: 227 ms in the
+    first step. Next came `nearest`, the hit test re-run under the pointer on every step: 30 ms
+    over 3 s, and up to 40 ms a move at 4× (cause B).
+  - **Fix:** the index is built after the first frame, in idle slices, and the hover answers "not
+    ready" until then (decision 57). No hit test runs during a zoom (decision 58). The query
+    searches outward from the pointer and stops early (decision 70).
+  - Hit test per move at 10 M, p95: 12.7 → 0.2 ms unthrottled, and 51.0 → 0.7 ms at 4×. The first
+    query went from 230 ms (1 061 at 4×) to 0.2 ms (1.2), because it is built by then.
+  - The WebGL zoom's script went from 327 ms to 228 ms over 3 s. What remains of it is the idle
+    index build (`prepare`, 135 ms), in slices no longer than 12 ms.
+- **G — the data set made on the main thread (both apps).**
+  - `normal`, `clusteredScatter` and `buildScatter` took about 0.95 s of each page's load at 10 M.
+  - **Fix:** both apps make it in a worker, with the same module (decision 60). It is reported as
+    `poc:dataset` (0.5–1.2 s, off the main thread).
+  - Fragiola's WebGL load script went from 1 302 ms to 237 ms. The ECharts pages lose the same
+    work, from the same module.
+- **H — one WebGL upload.**
+  - `uploadOf` and `encodeValues`, about 150 ms in one task before the first frame at 10 M.
+  - **Fix:** chunks of 256 k points within 8 ms a frame (decision 59). On SwiftShader the first
+    frame came at 2.6 s instead of 5.8 s. Rasterizing dominates that time, so on a GPU it says
+    little. The task itself is gone.
+  - A test counts zero reads of the values during a zoom and a pan: no per-point CPU work.
+- **C — the canvas' exact frame at every step** (Epic C's cause).
+  - `densityGrid` and `projectPoints` took 2.2 s of 3 s of zoom at 10 M. A chart frame took
+    119 ms at p95.
+  - **Fix:** the exact frame is painted a chunk at a time and shown complete, byte-equal to a
+    direct paint (decision 64). A gesture step draws the last picture transformed while it is
+    close, and past that a frame from a density pyramid built in idle time (decision 65).
+  - Profile after: 628 ms of script over the 3 s zoom (`pyramidGrid` 232 ms, the exact frames'
+    `addPoint` 107 ms), with a chart frame at 13.6 ms at p95 (it was 119 ms).
+  - A first build drew the pyramid at every step and the pan at 4× fell to 16 fps (30–50 ms a
+    frame). The preview-first order fixed it: 50 fps.
+- **ECharts GL re-projects every point on the CPU at every zoom frame.**
+  - In its 3 s zoom at 10 M: `DataStore.get` 7.6 s, `progress` 6.1 s,
+    `Cartesian2D.dataToPoint` 3.8 s and `bufferData` 2.5 s of script (the software rasterizer
+    stretched the 3 s).
+  - That work is on the CPU, so a GPU would not remove it. Fragiola's WebGL zoom changes only
+    uniforms (tested). This is the case `pnpm perf:gpu` must settle on the GPU.
+
+### Q7 at 5 M and 10 M after Epic E
+
+`pnpm perf`: 3 repeats; ECharts in the same runs. The page settles first: three 40 ms idle periods
+before each interaction (decision 67). Renderer: **software** (SwiftShader). The canvas and worker
+paths draw on the CPU, and the WebGL renderers of both sides are skipped (decision 68). Data:
+[`scatter-5m.json`](data/scatter-5m.json), [`scatter-10m.json`](data/scatter-10m.json). Median
+(min–max) fps, or dropped frames for hover.
+
+| scenario | case | CPU | best Fragiola | Fragiola | ECharts (canvas) | verdict | run |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `scatter-5m` | wheel-zoom | 1× | canvas | 58.5 (58.1–58.5) | 53.9 (53.3–54.2) | **better** | software, CPU path |
+| `scatter-5m` | wheel-zoom | 4× | worker† | 53.6 (53.2–55.4); canvas 43.7 | 24.5 (23.4–25.9) | **better** | software, CPU path |
+| `scatter-5m` | drag-pan | 1× | worker† | 58.1 (58.1–58.5); canvas 58.0 | 47.8 (47.0–47.9) | **better** | software, CPU path |
+| `scatter-5m` | drag-pan | 4× | canvas | 50.0 (48.0–50.8) | 32.9 (32.7–37.9) | **better** | software, CPU path |
+| `scatter-5m` | hover (dropped) | 1× | canvas | 1 (0–1) | 4 (2–4) | **equal** | software, CPU path |
+| `scatter-5m` | hover (dropped) | 4× | canvas | 0 (0–0) | 4 (3–4) | **equal** | software, CPU path |
+| `scatter-5m` | first points | 1× | canvas | 685 ms | 1 067 ms | **better** | software, CPU path |
+| `scatter-5m` | first points | 4× | canvas | 1 021 ms | 2 492 ms | **better** | software, CPU path |
+| `scatter-10m` | wheel-zoom | 1× | canvas | 58.0 (57.4–58.2) | 54.9 (54.0–55.0) | **better** | software, CPU path |
+| `scatter-10m` | wheel-zoom | 4× | canvas | 43.2 (43.1–43.3) | 24.2 (23.7–25.4) | **better** | software, CPU path |
+| `scatter-10m` | drag-pan | 1× | canvas | 57.0 (50.2–58.1) | 48.4 (48.0–48.5) | **better** | software, CPU path |
+| `scatter-10m` | drag-pan | 4× | canvas | 50.3 (50.3–51.2) | 31.3 (27.7–33.1) | **better** | software, CPU path |
+| `scatter-10m` | hover (dropped) | 1× | canvas | 4 (2–29) | 3 (2–4) | **equal** | software, CPU path |
+| `scatter-10m` | hover (dropped) | 4× | canvas | 0 (0–0) | 2 (2–2) | **equal** | software, CPU path |
+| `scatter-10m` | first points | 1× | canvas | 1 299 ms | 2 196 ms | **better** | software, CPU path |
+| `scatter-10m` | first points | 4× | canvas | 1 605 ms | 4 489 ms | **better** | software, CPU path |
+| both | WebGL against ECharts GL | 1×, 4× | WebGL | — | — | **open** | needs `pnpm perf:gpu` after a reboot |
+
+The comparison rule is Q7's: with repeats, worse or better means the ranges do not overlap.
+Hover counts as equal within 5 frames. The worker (†) counts by its points'
+refresh rate, as in Epic C.
+
+### Load
+
+From the navigation, median of 3, ms. The metrics are defined in decision 62.
+- **Interactive** is the first pointer move answered within 50 ms. For Fragiola it is
+  also given as **hover-interactive**: the later of interactive and `hit-ready`, when a move
+  finds a point. ECharts' moves are hit-tested from the start, so hover-interactive is the
+  number to compare with its interactive.
+- **Long tasks** is the main-thread total in tasks of 50 ms or more.
+- **Before** is this branch with only the load harness and the worker data set
+  ([data](data/epic-e/before/)): the same harness, renderer and machine.
+
+| scenario | renderer | CPU | first points | fully drawn | interactive | hover-interactive | long tasks |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `scatter-5m` | canvas, before | 1× | 817 | 817 | 1 030 | (the same) | 275 |
+| `scatter-5m` | canvas, after | 1× | 685 | 756 | 850 | 1 061 | 0 |
+| `scatter-5m` | ECharts | 1× | 1 067 | 3 879 | 1 335 | — | 397 |
+| `scatter-5m` | canvas, before | 4× | 1 599 | 1 599 | 2 231 | (the same) | 1 270 |
+| `scatter-5m` | canvas, after | 4× | 1 021 | 1 625 | 1 620 | 2 649 | 213 |
+| `scatter-5m` | ECharts | 4× | 2 492 | 14 393 | 14 395 | — | 13 358 |
+| `scatter-10m` | canvas, before | 1× | 1 537 | 1 537 | 1 882 | (the same) | 551 |
+| `scatter-10m` | canvas, after | 1× | 1 299 | 1 444 | 1 437 | 1 900 | 0 |
+| `scatter-10m` | ECharts | 1× | 2 196 | 9 455 | 2 390 | — | 868 |
+| `scatter-10m` | canvas, before | 4× | 2 747 | 2 747 | 3 982 | (the same) | 2 420 |
+| `scatter-10m` | canvas, after | 4× | 1 605 | 2 788 | 2 070 | 4 607 | 274 |
+| `scatter-10m` | ECharts | 4× | 4 489 | 28 573 | 28 584 | — | 26 675 |
+
+**Reading.**
+- The first points come 15–42 % sooner, and the page answers input 17–48 % sooner. Long tasks
+  nearly vanish.
+- The cost is a later useful hover on the slowest case: at 10 M and 4×, the idle-built index is
+  ready at 4.6 s, against the before page's first answered hover at 4.0 s. Before, that hover
+  was the one move that built the index. Now every move is answered from 2.1 s on, and the
+  crosshair appears from 4.6 s.
+- ECharts draws its first points later and finishes far later: it is progressive, so "fully drawn"
+  is its last chunk. Until then its main thread is busy, which is why its interactive equals its
+  fully drawn at 4×.
+- Hover-interactive is 1.1 s at 5 M and 1.9 s at 10 M unthrottled, against ECharts' 1.3 s and
+  2.4 s.
+
+### Before and after, frames
+
+The same harness, renderer and machine; 3 repeats each; median fps (dropped frames for hover).
+Before is the branch at its load-harness commit, measured again
+([data](data/epic-e/before/)). Epic C's runs (500 ms settle, 1 repeat) are kept next to it.
+
+| scenario | renderer | case | CPU | Epic C | before | after |
+| --- | --- | --- | --- | --- | --- | --- |
+| `scatter-5m` | canvas | wheel-zoom | 1× | 37.4 | 36.8 | 58.5 |
+| `scatter-5m` | canvas | wheel-zoom | 4× | 12.9 | 9.9 | 43.7 |
+| `scatter-5m` | canvas | drag-pan | 1× | 30.7 | 38.6 | 58.0 |
+| `scatter-5m` | canvas | drag-pan | 4× | 19.1 | 17.3 | 50.0 |
+| `scatter-5m` | canvas | hover, dropped | 1× | 27 | 26 | 1 |
+| `scatter-5m` | canvas | hover, dropped | 4× | 40 | 50 | 0 |
+| `scatter-5m` | worker | wheel-zoom | 4× | 52.9 | 36.1 | 53.6 |
+| `scatter-5m` | worker | hover, dropped | 4× | 24 | 32 | 0 |
+| `scatter-10m` | canvas | wheel-zoom | 1× | 23.4 | 22.2 | 58.0 |
+| `scatter-10m` | canvas | wheel-zoom | 4× | 7.0 | 6.8 | 43.2 |
+| `scatter-10m` | canvas | drag-pan | 1× | 25.7 | 35.3 | 57.0 |
+| `scatter-10m` | canvas | drag-pan | 4× | 12.0 | 4.8 | 50.3 |
+| `scatter-10m` | canvas | hover, dropped | 1× | 30 | 33 | 4 |
+| `scatter-10m` | canvas | hover, dropped | 4× | 61 | 65 | 0 |
+
+The other scatter volumes were checked once for regressions (`scatter-1m`, canvas and ECharts,
+one repeat, [data](data/epic-e/scatter-1m-canvas.json)):
+- Pan at 4×: 49.5 against Epic C's 45.6.
+- Zoom at 4×: 29.6 against 36.8.
+- On the same day ECharts' zoom at 4× also fell, 26.4 → 21.5. The machine was shared with other
+  jobs for this whole Epic, so the 1 M zoom is read as within the spread, not as a regression.
+- Hover at 4×: 0 dropped, against ECharts' 3. The hit test p95 is 0.5 ms.
+
+What these numbers do not settle:
+- **WebGL against ECharts GL on a GPU.** Both are skipped on software. On the CPU side,
+  Fragiola's zoom and pan steps are uniforms (no read of the values: tested), while ECharts GL
+  re-projects and re-uploads every point per frame. That predicts Fragiola's WebGL leads once a
+  GPU draws both, but it is a prediction until `pnpm perf:gpu` runs.
+- **The maintainer's Chrome had the GPU.** The causes F, G and H are main-thread costs that a
+  GPU does not remove, which is why they showed up there. The canvas fixes (C) matter on machines
+  without one.
 
 ## Method
 
@@ -330,10 +534,14 @@ one per chart (AGENTS.md rule 1), and the docs would carry this table.
 | lines past ~1 M points, or a slow device | **canvas** (`ChartCanvas`) | `line-10m` pan 4× 35.8 fps (SVG 17.8); `line-1m-canvas` pan 4× 52.0 (SVG 43.3) |
 | scatter up to ~1 M points | **canvas** | 52–58 fps zoom and pan unthrottled at 300 k and 1 M; 37–56 at 4× |
 | scatter at 1 M and more, the main thread busy elsewhere | **worker** (`ChartWorkerCanvas`) | the page keeps 56–58 fps at 5 M, its points refresh ~21–24 times a second; hover and keys stay on the page |
-| scatter at 5 M and more on a hardware GPU | **WebGL** (`ChartWebgl`), to measure | a zoom is uniforms (about 1 ms of chart work a frame at 10 M), but this machine has no GPU: unmeasured |
+| scatter at 2 M and more, no GPU (or a software one) | **canvas** (its progressive path, Epic E) | `scatter-10m` zoom and pan 43–58 fps, unthrottled and at 4× (ECharts 24–55) |
+| scatter at 2 M and more on a hardware GPU | **WebGL** (`ChartWebgl`), to measure | a zoom is uniforms (no read of the values, tested); unmeasured on a GPU here. The playground picks it by size and the reported renderer (decision 66) |
 
 ## Caveats
 
+- **Epic E's runs settle first** (decision 67) and skip software WebGL (decision 68); Epic C's
+  runs at 5 M and 10 M did neither. The machine was shared with other jobs during Epic E, so
+  its absolute numbers moved from run to run; each comparison uses runs taken together.
 - **Software WebGL.** Every WebGL row (Fragiola's and ECharts GL's) is SwiftShader. They compare
   with each other, not with a real GPU.
 - **Fewer repeats** at 5 M and 10 M (one run): a 10 % or 5-frame margin stands in for the spread.

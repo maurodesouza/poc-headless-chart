@@ -1,7 +1,7 @@
 # POC plan
 
-Decided on 2026-12-05 (Epics #5 and #10; Q7 added by Epic C, #17; Q8 by Epic D, #23). Status at
-the end of this page.
+Decided on 2026-12-05 (Epics #5 and #10; Q7 added by Epic C, #17; Q8 by Epic D, #23; Q7 at 5 M and
+10 M revisited by Epic E, #30). Status at the end of this page.
 
 ## The question
 
@@ -21,7 +21,7 @@ of every other Fragiola library: a framework-free core, thin adapters, styling b
 | Q4 | Does **accessibility** really work (keyboard across series and points, screen reader announcements, also on the canvas chart)? | B (#10) |
 | Q5 | Is **interaction state through the model API** worth it (synced charts, URL state, undo, untrusted JSON driving the chart, data kept outside the model)? | B (#10) |
 | Q6 | Is the **headless API pleasant** (the same chart built with Tailwind classes and `data-*`, composed from parts)? | A (#5) |
-| Q7 | Does the Fragiola architecture **match or beat ECharts (canvas and GL) and uPlot** on first render, zoom, pan and hover, unthrottled and at 4× CPU, from 300 k to 10 M points? | C (#17) |
+| Q7 | Does the Fragiola architecture **match or beat ECharts (canvas and GL) and uPlot** on first render, zoom, pan and hover, unthrottled and at 4× CPU, from 300 k to 10 M points? | C (#17), E (#30) |
 | Q8 | Can one framework-free core (coordinate systems, layouts, transforms, geo, 3D) with renderer-agnostic views, the headless primitive contract, the model API and the accessibility pattern cover **the whole competitor catalogue** (ECharts, Highcharts, AG Charts, Recharts, Nivo, Vega-Lite, Plotly, amCharts, ApexCharts), maps and 3D included? | D (#23) |
 
 ## Hypotheses
@@ -140,6 +140,7 @@ Epic B's report weighs it.
 | B (#10) | canvas, hybrid layers, accessibility, synced charts and URL state; Q2–Q5; the final report (`docs/reports/final.md`) | done: Q2 yes (one gap), Q3 yes, Q4 yes (provisional: screen reader pass pending), Q5 yes; recommendation: go, with changes |
 | C (#17) | trace-based harness, stress scenarios, the canvas frame pipeline, WebGL and worker painters, Q7 (`docs/reports/performance.md`) | done: Q7 partly (better or equal on zoom and pan up to 1 M points and on every line case but two small ones; worse at 5 M and 10 M, where the CPU canvas loses zoom and pan to ECharts' progressive canvas and the hit test drops hover frames, and on hover at 300 k and 1 M unthrottled; each case with a named cause; WebGL unmeasured on a real GPU) |
 | D (#23) | the competitor catalogue (`docs/reports/catalogue.md`); coordinate systems and layouts in the core; one representative per family (polar, hierarchy, flow, network, statistical, financial, matrix, geographic, 3D); Q8 and the full catalogue plan (`docs/reports/production-scope.md`) | done: Q8 partly (108 types in 11 families; ten families proven, 3D with the data table as its reading path; no rule broken; three open needs, animation, text measurement and raster images, hold five types: 20, 93, 102, 103, 106) |
+| E (#30) | 5 M and 10 M points after the maintainer's real-GPU finding: `pnpm perf:gpu` and the renderer in every report, load metrics on both sides, CPU profiles, the deferred hit index, chunked WebGL uploads, the canvas' progressive exact frames and density pyramid, the ring-search hit test; the new 5 M / 10 M verdict (`docs/reports/performance.md`) | done: at 5 M and 10 M the CPU paths are better than or equal to ECharts' canvas on zoom, pan, hover and load, at 1× and 4×; WebGL against ECharts GL on a GPU open (the driver needs a reboot; `pnpm perf:gpu` is ready) |
 
 ## Status
 
@@ -162,3 +163,7 @@ Epic B's report weighs it.
 | #20 | statistical, financial and matrix (`/stats`): histogram, box plot, violin, 1 M candles with volume, heatmap, calendar | done |
 | #21 | geographic (`/geo`) and 3D (`/webgl`): choropleth, 100 000 map points, globe, 3D scatter and surface; the orbit camera | done |
 | #22 | Q8 verdict, the full catalogue plan, size per family entry, final report, close-out | done |
+| #26 | `pnpm perf:gpu`, the renderer in every perf JSON, load metrics on both sides, `pnpm perf:profile`, the named causes | done (no GPU reachable: CPU-side evidence) |
+| #27 | the first frame before the hit index, hover "not ready" until then, the data sets made in a worker in both apps | done |
+| #28 | no per-point CPU work on WebGL zoom and pan, chunked uploads, the canvas' progressive exact frames and pyramid gesture frames, the ring-search hit test, the playground's renderer by size and GPU | done |
+| #29 | the final runs, the 5 M / 10 M verdict, the reports and the close-out | done |
