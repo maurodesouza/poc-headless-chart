@@ -26,6 +26,8 @@ import { scatterIndexOf } from "../engine/hover-at.ts";
 import { type IdleHost, runWhenIdle } from "../engine/run-when-idle.ts";
 import {
     type CellBox,
+    SAMPLE_GROUP_FLOOR,
+    type SampleGroups,
     type ScatterCells,
     type ScatterIndex,
     sampleLevelOf,
@@ -167,6 +169,85 @@ function addSample(
     return added;
 }
 
+/** The first position in `[from, to)` whose column is `column` or more (columns ascend). */
+function firstColumn(
+    columns: Uint16Array,
+    from: number,
+    to: number,
+    column: number,
+): number {
+    let low = from;
+    let high = to;
+    while (low < high) {
+        const middle = (low + high) >>> 1;
+        if ((columns[middle] as number) < column) low = middle + 1;
+        else high = middle;
+    }
+    return low;
+}
+
+/**
+ * The stretches of each level group, from `minimum` up, that fall in the box's columns, and how
+ * many points they hold together.
+ */
+function groupRanges(
+    groups: SampleGroups,
+    box: CellBox,
+    minimum: number,
+): { ranges: number[]; scanned: number } {
+    const ranges: number[] = [];
+    let scanned = 0;
+    for (let j = minimum; j <= 31; j++) {
+        const from = groups.start[j] as number;
+        const to = groups.start[j + 1] as number;
+        if (from === to) continue;
+        const a = firstColumn(groups.column, from, to, box.fromColumn);
+        const b = firstColumn(groups.column, a, to, box.toColumn + 1);
+        if (a === b) continue;
+        ranges.push(a, b);
+        scanned += b - a;
+    }
+    return { ranges, scanned };
+}
+
+/** Adds the group points of the ranges whose y is within `[low, high]`. */
+function addGroups(
+    target: DensityAccumulator,
+    groups: SampleGroups,
+    ranges: readonly number[],
+    low: number,
+    high: number,
+    xScale: DensityScale,
+    yScale: DensityScale,
+    level: number,
+): number {
+    const { grid, scaleX, scaleY, offsetX, offsetY } = target;
+    const { width, height, count, top } = grid;
+    const { x, y } = groups;
+    let added = 0;
+    for (let r = 0; r < ranges.length; r += 2) {
+        const to = ranges[r + 1] as number;
+        for (let k = ranges[r] as number; k < to; k++) {
+            const vy = y[k] as number;
+            if (!(vy >= low && vy <= high)) continue;
+            added++;
+            const cx = Math.floor(
+                Math.fround(xScale.map(x[k] as number)) * scaleX - offsetX,
+            );
+            const cy = Math.floor(
+                Math.fround(yScale.map(vy)) * scaleY - offsetY,
+            );
+            if (!(cx >= 0 && cy >= 0 && cx < width && cy < height)) continue;
+            const cell = cy * width + cx;
+            const seen = count[cell] as number;
+            if (seen === 0) target.occupied++;
+            count[cell] = seen + 1;
+            top[cell] = level;
+        }
+    }
+    return added;
+}
+
 /**
  * The step of a view: its points in the plan's region, all of them within `budget` points, or the
  * sample of the least level that is. `previous` (the last step's level) is kept while its sample
@@ -200,18 +281,22 @@ export function scatterStep(
     const upper = region.y / scaleY - margin;
     const lower = (region.y + region.height) / scaleY + margin;
     const boxes: (CellBox | undefined)[] = [];
+    const yRanges: [number, number][] = [];
     let inView = 0;
     for (let s = 0; s < plan.series.length; s++) {
         const index = indexes[s];
         const axis = axes[s];
         if (!index?.sampled || !index.cells || !axis) return undefined;
+        const y0 = axis.y.invert(upper);
+        const y1 = axis.y.invert(lower);
         const box = index.cellsIn(
             axis.x.invert(left),
             axis.x.invert(right),
-            axis.y.invert(upper),
-            axis.y.invert(lower),
+            y0,
+            y1,
         );
         boxes.push(box);
+        yRanges.push([Math.min(y0, y1), Math.max(y0, y1)]);
         if (box) inView += index.countIn(box);
     }
     let level = 0;
@@ -263,6 +348,26 @@ export function scatterStep(
                 points += to - from;
             }
         } else {
+            // a high level: its level groups, in order, while they hold few more points than the
+            // box's (a view narrow in y reads the cells instead)
+            const groups = cells.sample;
+            if (groups && level >= SAMPLE_GROUP_FLOOR) {
+                const { ranges, scanned } = groupRanges(groups, box, level);
+                if (scanned <= 4 * Math.max(budget, 1)) {
+                    const [low, high] = yRanges[s] as [number, number];
+                    points += addGroups(
+                        target,
+                        groups,
+                        ranges,
+                        low,
+                        high,
+                        axis.x,
+                        axis.y,
+                        s + 1,
+                    );
+                    continue;
+                }
+            }
             points += addSample(
                 target,
                 stored.x,

@@ -111,8 +111,6 @@ export interface ProgressiveFrame {
     step(stop: () => boolean): boolean;
     /** the grid so far (complete once `step` returned true) */
     grid(): DensityGrid;
-    /** the points added so far */
-    added(): number;
     readonly plan: ScatterPlan;
 }
 
@@ -149,11 +147,9 @@ export function startProgressiveFrame(
     );
     let current = 0;
     let cursor = 0;
-    let added = 0;
     return {
         plan,
         grid: () => densityOf(target),
-        added: () => added,
         step(stop) {
             while (current < plan.series.length) {
                 const { stored } = plan.series[current] as PlannedSeries;
@@ -173,7 +169,6 @@ export function startProgressiveFrame(
                         axis.y,
                         current + 1,
                     );
-                    added += end - cursor;
                     cursor = end;
                     if (cursor < stored.length && stop()) return false;
                 }

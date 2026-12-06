@@ -187,8 +187,8 @@ export interface CanvasPainterOptions {
      */
     readonly progressive?: number | false;
     /**
-     * The points a gesture step of a dense scatter may draw (Epic F). By default, what the
-     * exact frame's chunks paint in their per-frame budget (`CHUNK_BUDGET_MS`), as measured.
+     * The points a gesture step of a dense scatter may draw (Epic F). By default, what the steps
+     * go through in half the exact frame's per-frame budget (`CHUNK_BUDGET_MS`), as measured.
      */
     readonly stepPoints?: number;
 }
@@ -657,12 +657,17 @@ function enlargesPoints(view: ChartView, transform: PreviewTransform): boolean {
     );
 }
 
-/** A first guess of the points the exact frame's chunks add per ms, until one is measured. */
+/** A first guess of the points a step goes through per ms, until one is measured. */
 const FIRST_RATE = 10_000;
 /** The least a measure must last to count, ms (shorter ones are the clock's noise). */
-const MEASURE_MIN_MS = 2;
+const MEASURE_MIN_MS = 1;
+/**
+ * A step's time for its points, ms: half a chunk's, as the rest of the step (the plot's pixels
+ * written and put) costs about as much again.
+ */
+const STEP_BUDGET_MS = CHUNK_BUDGET_MS / 2;
 /** The least a step may draw, whatever the measure. */
-const MIN_STEP_POINTS = 20_000;
+const MIN_STEP_POINTS = 5_000;
 /** How long the exact frame takes to blend in over a sampled step, ms. */
 const BLEND_MS = 150;
 
@@ -892,7 +897,7 @@ export function createCanvasPainter(
     let lastLevel = 0;
     /** the picture on screen is a sampled step */
     let sampledOnScreen = false;
-    /** points the exact frame's chunks add per ms, as measured (a first guess until then) */
+    /** points a step goes through per ms, as measured (a first guess until then) */
     let rate = FIRST_RATE;
     const measured = (points: number, ms: number) => {
         if (ms < MEASURE_MIN_MS || points <= 0) return;
@@ -900,7 +905,7 @@ export function createCanvasPainter(
     };
     const stepBudget = () =>
         options.stepPoints ??
-        Math.max(MIN_STEP_POINTS, Math.round(rate * CHUNK_BUDGET_MS));
+        Math.max(MIN_STEP_POINTS, Math.round(rate * STEP_BUDGET_MS));
 
     /**
      * Draws a step of the plan's view from its points, when the indexes are ready: an exact step
@@ -932,7 +937,8 @@ export function createCanvasPainter(
             stepBuffer,
         );
         if (!step) return undefined;
-        measured(step.points, host.now() - from);
+        // only a step its budget held tells the rate (a deep one is mostly fixed costs)
+        if (step.points >= budget / 2) measured(step.points, host.now() - from);
         stepBuffer = step.grid;
         lastLevel = step.level;
         putDensity(context, plan, step.grid);
@@ -1052,11 +1058,9 @@ export function createCanvasPainter(
         const context = canvas.getContext("2d");
         if (!current || !context) return;
         const started = host.now();
-        const before = current.frame.added();
         const done = current.frame.step(
             () => host.now() - started >= CHUNK_BUDGET_MS,
         );
-        measured(current.frame.added() - before, host.now() - started);
         const grid = current.frame.grid();
         buffers.grid = grid;
         if (done) {

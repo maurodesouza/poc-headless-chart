@@ -47,6 +47,26 @@ export interface ScatterCells {
     readonly entries: Int32Array;
     /** per cell, the highest sample level of its points (once `sampled`) */
     readonly topLevel: Uint8Array | undefined;
+    /** the points of the higher sample levels in level groups (once `sampled`) */
+    readonly sample: SampleGroups | undefined;
+}
+
+/** From this sample level up, the points are also kept in level groups (`SampleGroups`). */
+export const SAMPLE_GROUP_FLOOR = 4;
+
+/**
+ * The points of sample level `SAMPLE_GROUP_FLOOR` or more (one in 16), grouped by level and, in a
+ * group, by the grid's column, with a copy of their values: a step at a high level reads them in
+ * order, a column range at a time, instead of visiting every cell in view and reading values
+ * scattered through the series.
+ */
+export interface SampleGroups {
+    /** level j's points are `[start[j], start[j + 1])`, for j from the floor to 31 */
+    readonly start: Int32Array;
+    /** each point's column in the grid (ascending within a group) */
+    readonly column: Uint16Array;
+    readonly x: Float64Array;
+    readonly y: Float64Array;
 }
 
 /** A scale the query reads: value to pixel and back (linear and time scales). */
@@ -250,9 +270,14 @@ export function createScatterIndex(
         return grid as Grid;
     };
 
-    // the sample order's state between steps: the next cell, and its result per cell
+    // the sample order's state between steps: the phase (sort, count, fill), the next cell, and
+    // its result per cell
+    let samplePhase = 0;
     let sampleCell = 0;
     let topLevel: Uint8Array | undefined;
+    let groupStart: Int32Array | undefined;
+    let groupFill: Int32Array | undefined;
+    let groups: SampleGroups | undefined;
     let sampled = false;
     let levels = new Uint8Array(64);
     let scratch = new Int32Array(64);
@@ -314,18 +339,82 @@ export function createScatterIndex(
         const total = columns * rows;
         topLevel ??= new Uint8Array(total);
         const tops = topLevel;
+        if (samplePhase === 0) {
+            // each cell in sample order
+            while (sampleCell < total) {
+                const end = Math.min(total, sampleCell + 4096);
+                for (let cell = sampleCell; cell < end; cell++) {
+                    tops[cell] = sortCell(
+                        out,
+                        cellStart[cell] as number,
+                        cellStart[cell + 1] as number,
+                    );
+                }
+                sampleCell = end;
+                if (sampleCell < total && stop()) return false;
+            }
+            samplePhase = 1;
+            sampleCell = 0;
+            groupStart = new Int32Array(34);
+            if (stop()) return false;
+        }
+        const starts = groupStart as Int32Array;
+        if (samplePhase === 1) {
+            // the size of each level group: the heads of the cells
+            while (sampleCell < total) {
+                const end = Math.min(total, sampleCell + 4096);
+                for (let cell = sampleCell; cell < end; cell++) {
+                    if ((tops[cell] as number) < SAMPLE_GROUP_FLOOR) continue;
+                    const last = cellStart[cell + 1] as number;
+                    for (let k = cellStart[cell] as number; k < last; k++) {
+                        const level = sampleLevelOf(out[k] as number);
+                        if (level < SAMPLE_GROUP_FLOOR) break;
+                        starts[level + 1] = (starts[level + 1] as number) + 1;
+                    }
+                }
+                sampleCell = end;
+                if (sampleCell < total && stop()) return false;
+            }
+            for (let j = 1; j < 34; j++) {
+                starts[j] = (starts[j] as number) + (starts[j - 1] as number);
+            }
+            const size = starts[33] as number;
+            groups = {
+                start: starts,
+                column: new Uint16Array(size),
+                x: new Float64Array(size),
+                y: new Float64Array(size),
+            };
+            groupFill = starts.slice(0, 33);
+            samplePhase = 2;
+            sampleCell = 0;
+            if (stop()) return false;
+        }
+        // the groups filled column by column, so each group is in column order
+        const into = groups as SampleGroups;
+        const at = groupFill as Int32Array;
         while (sampleCell < total) {
             const end = Math.min(total, sampleCell + 4096);
-            for (let cell = sampleCell; cell < end; cell++) {
-                tops[cell] = sortCell(
-                    out,
-                    cellStart[cell] as number,
-                    cellStart[cell + 1] as number,
-                );
+            for (let next = sampleCell; next < end; next++) {
+                const column = Math.floor(next / rows);
+                const cell = (next - column * rows) * columns + column;
+                if ((tops[cell] as number) < SAMPLE_GROUP_FLOOR) continue;
+                const last = cellStart[cell + 1] as number;
+                for (let k = cellStart[cell] as number; k < last; k++) {
+                    const i = out[k] as number;
+                    const level = sampleLevelOf(i);
+                    if (level < SAMPLE_GROUP_FLOOR) break;
+                    const slot = at[level] as number;
+                    into.column[slot] = column;
+                    into.x[slot] = x[i] as number;
+                    into.y[slot] = y[i] as number;
+                    at[level] = slot + 1;
+                }
             }
             sampleCell = end;
             if (sampleCell < total && stop()) return false;
         }
+        groupFill = undefined;
         sampled = true;
         return true;
     };
@@ -347,6 +436,7 @@ export function createScatterIndex(
                 cellStart: grid.cellStart,
                 entries: grid.entries,
                 topLevel: sampled ? topLevel : undefined,
+                sample: sampled ? groups : undefined,
             };
         },
         cellsIn(x0, x1, y0, y1) {

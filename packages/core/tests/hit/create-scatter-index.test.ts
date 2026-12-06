@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     createScatterIndex,
+    SAMPLE_GROUP_FLOOR,
     sampleLevelOf,
 } from "../../src/hit/create-scatter-index.ts";
 import { createLinearScale } from "../../src/scale/create-linear-scale.ts";
@@ -273,5 +274,46 @@ describe("createScatterIndex", () => {
                 plain.nearest(xScale, yScale, px, py, 24),
             );
         }
+    });
+
+    it("keeps the points of the higher levels in level groups, by column, with their values", () => {
+        const next = seeded(29);
+        const length = 150_000;
+        const x = new Float64Array(length).map(() => next() * 100);
+        const y = new Float64Array(length).map(() => next() * 50);
+        const index = createScatterIndex(x, y, length);
+        while (!index.prepareSample(() => true));
+        const groups = index.cells?.sample;
+        if (!groups) throw new Error("no groups");
+        // every point of level FLOOR or more, once, in its level's group
+        const expected = new Map<string, number>();
+        for (let i = 0; i < length; i++) {
+            const level = sampleLevelOf(i);
+            if (level < SAMPLE_GROUP_FLOOR) continue;
+            const key = `${level}:${x[i]}:${y[i]}`;
+            expected.set(key, (expected.get(key) ?? 0) + 1);
+        }
+        let seen = 0;
+        for (let j = SAMPLE_GROUP_FLOOR; j <= 31; j++) {
+            const from = groups.start[j] as number;
+            const to = groups.start[j + 1] as number;
+            for (let k = from; k < to; k++) {
+                if (k > from) {
+                    expect(groups.column[k]).toBeGreaterThanOrEqual(
+                        groups.column[k - 1] as number,
+                    );
+                }
+                const key = `${j}:${groups.x[k]}:${groups.y[k]}`;
+                expect(expected.get(key)).toBeGreaterThan(0);
+                expected.set(key, (expected.get(key) as number) - 1);
+                seen++;
+            }
+        }
+        expect(groups.start[SAMPLE_GROUP_FLOOR]).toBe(0);
+        expect(seen).toBe(groups.x.length);
+        expect([...expected.values()].every((left) => left === 0)).toBe(true);
+        // about one point in 2^FLOOR
+        expect(seen / (length / 2 ** SAMPLE_GROUP_FLOOR)).toBeGreaterThan(0.9);
+        expect(seen / (length / 2 ** SAMPLE_GROUP_FLOOR)).toBeLessThan(1.1);
     });
 });
