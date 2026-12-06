@@ -146,8 +146,9 @@ export interface CanvasPainterOptions {
     readonly levelOfDetail?: boolean;
     /**
      * The chart's data store. With it, token mode paints big scatter series progressively (Epic
-     * E): the exact frame a chunk of points at a time across frames, from the stored values, and
-     * gesture steps from a density pyramid built in idle time.
+     * E): the exact frame a chunk of points at a time across frames, from the stored values; a
+     * gesture step is the last picture transformed (as `preview`) while it stays close, and past
+     * that a frame from a density pyramid built in idle time, which then becomes the picture.
      */
     readonly data?: ChartData;
     /**
@@ -683,7 +684,10 @@ export function createCanvasPainter(
         pending: false,
         tokenReads: 0,
     };
-    /** the last exact frame, copied off the page, and the axes it was drawn with */
+    /**
+     * the last exact frame, copied off the page, and the axes it was drawn with (on the big
+     * scatter path, a pyramid frame during a gesture: the picture the next steps transform)
+     */
     let exact:
         | {
               surface: OffPageCanvas;
@@ -918,6 +922,13 @@ export function createCanvasPainter(
             canvas.width !== store.width || canvas.height !== store.height;
         if (gestureStep && !resized) {
             cancelJob();
+            // close to the last picture: that picture scaled and moved (a draw, whatever the
+            // volume); past it, a pyramid frame, which then becomes the picture to move
+            const close = previewOf(view);
+            if (close && exact) {
+                drawPreview(view, close, started);
+                return true;
+            }
             const pyramid = pyramids.get(plan);
             const grid =
                 pyramid &&
@@ -932,6 +943,7 @@ export function createCanvasPainter(
             if (grid) {
                 pyramidBuffer = grid;
                 putDensity(probe, plan, grid);
+                keepExact(view);
                 previewedSince = true;
                 scheduleRefine();
                 stats = {

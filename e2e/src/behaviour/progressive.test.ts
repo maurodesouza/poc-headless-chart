@@ -66,8 +66,9 @@ test.describe("scatter-1m: the canvas' progressive path", () => {
         const box = await plot.boundingBox();
         if (!box) throw new Error("no plot box");
         await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2);
-        for (let step = 0; step < 6; step++) {
-            await page.mouse.wheel(0, -60);
+        // the first steps transform the last picture; once it drifts too far, pyramid frames
+        for (let step = 0; step < 24; step++) {
+            await page.mouse.wheel(0, -120);
             await page.waitForTimeout(30);
         }
         await expect
