@@ -56,6 +56,9 @@ export interface ExposedPainter {
         readonly paints: number;
         readonly tokenReads: number;
         readonly rasterPoints: number;
+        readonly previews: number;
+        readonly previewing: boolean;
+        readonly densityCells: number;
     };
 }
 

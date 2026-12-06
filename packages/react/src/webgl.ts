@@ -1,0 +1,9 @@
+// @poc/chart-react/webgl: the WebGL renderer's part, an opt-in entry mirroring the core's
+// `@poc/chart/webgl` (decision 18). The main and canvas entries never import it
+// (tests/webgl-entry.test.ts).
+export * from "@poc/chart/webgl";
+export {
+    ChartWebgl,
+    type ChartWebglProps,
+    type ChartWebglState,
+} from "./webgl/chart-webgl.tsx";

@@ -6,9 +6,12 @@ import { chartFrame } from "../kit/chart-frame.ts";
 import { probe } from "../kit/probe.ts";
 import { walks } from "../kit/walks.ts";
 
-export function lineEcharts(root: HTMLElement): void {
-    const container = chartFrame(root, "ECharts: line-1m");
-    const data = walks.create();
+export function lineEcharts(root: HTMLElement, count = 3): void {
+    const container = chartFrame(
+        root,
+        `ECharts: ${count === 3 ? "line-1m" : `line-${count}m`}`,
+    );
+    const data = walks.create(count);
     const chart = echarts.init(container, undefined, { renderer: "canvas" });
     // before `setOption`, which may render and finish synchronously
     chart.on("finished", () => probe.firstRender());
@@ -26,13 +29,13 @@ export function lineEcharts(root: HTMLElement): void {
         dataZoom: [{ type: "inside", xAxisIndex: 0, filterMode: "none" }],
         series: data.map((_, index) => ({
             type: "line",
-            name: walks.names[index],
+            name: walks.nameOf(index),
             datasetIndex: index,
             encode: { x: "x", y: "y" },
             sampling: "lttb",
             showSymbol: false,
-            lineStyle: { width: 1.25, color: walks.colors[index] },
-            itemStyle: { color: walks.colors[index] },
+            lineStyle: { width: 1.25, color: walks.colorOf(index) },
+            itemStyle: { color: walks.colorOf(index) },
         })),
     });
 }

@@ -1,0 +1,54 @@
+// Q7 (docs/plan.md): `scatter-5m`, 5 M clustered points with the Fragiola WebGL painter (and,
+// for "which renderer when", the canvas and worker painters) beside ECharts GL (`scatterGL`) and
+// ECharts' canvas (large mode, progressive), each interaction unthrottled and at 4× CPU, plus the
+// hit-testing per pointer move. uPlot is left out: it drew 1 M points at under a frame a second.
+// WebGL runs on headless Chromium's software rasterizer (SwiftShader) for every library alike. A
+// report only: docs/reports/data/scatter-5m.json, never a gate (AGENTS.md rule 8).
+import { test } from "@playwright/test";
+import { BASELINE, PLAYGROUND } from "../ports.ts";
+import { chartOf, compare, plotOf } from "./compare.ts";
+import { hitTest, inPage } from "./in-page.ts";
+import { writeReport } from "./report.ts";
+
+test("perf: scatter-5m, Fragiola WebGL beside ECharts GL and ECharts", async ({
+    page,
+    browser,
+}) => {
+    test.setTimeout(120 * 60_000);
+    const hit: Record<string, unknown> = {};
+    const url = `${PLAYGROUND}/scatter-5m`;
+    const runs = await compare(browser, page, {
+        renderers: [
+            { renderer: "fragiola-webgl", url, target: plotOf },
+            {
+                renderer: "fragiola-canvas",
+                url: `${url}?renderer=canvas`,
+                target: plotOf,
+            },
+            {
+                renderer: "fragiola-worker",
+                url: `${url}?renderer=worker`,
+                target: plotOf,
+            },
+            {
+                renderer: "echarts-gl",
+                url: `${BASELINE}/echarts-gl/scatter-5m`,
+                target: chartOf,
+            },
+            {
+                renderer: "echarts",
+                url: `${BASELINE}/echarts/scatter-5m`,
+                target: chartOf,
+            },
+        ],
+        extra: async (current, cpuThrottling) => {
+            hit[`${cpuThrottling}x`] = await inPage(
+                current,
+                url,
+                cpuThrottling,
+                (p) => hitTest(p),
+            );
+        },
+    });
+    writeReport("scatter-5m", browser, runs, { hitTest: hit });
+});

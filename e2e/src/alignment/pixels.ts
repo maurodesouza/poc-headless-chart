@@ -28,15 +28,16 @@ export interface Alignment {
 
 /**
  * Compares two screenshots of one stroke drawn on white (ink = how far a pixel's darkest channel
- * is from white).
+ * is from white), leaving out `margin` device pixel columns at each side (default none).
  */
 export async function compareStrokes(
     page: Page,
     first: string,
     second: string,
+    margin = 0,
 ): Promise<Alignment> {
     return page.evaluate(
-        async ([a, b]) => {
+        async ([a, b, m]) => {
             const decode = async (base64: string) => {
                 const bytes = Uint8Array.from(atob(base64), (c) =>
                     c.charCodeAt(0),
@@ -87,6 +88,7 @@ export async function compareStrokes(
             const c2 = centres(two);
             const offsets: number[] = [];
             c1.forEach((centre, x) => {
+                if (x < m || x >= width - m) return;
                 const other = c2[x] as number;
                 if (!Number.isNaN(centre) && !Number.isNaN(other)) {
                     offsets.push(Math.abs(centre - other));
@@ -101,7 +103,7 @@ export async function compareStrokes(
             const farthest = (from: typeof one, to: typeof one) => {
                 let worst = 0;
                 for (let y = 0; y < height; y++) {
-                    for (let x = 0; x < width; x++) {
+                    for (let x = m; x < width - m; x++) {
                         if ((from.ink[y * width + x] as number) < 0.5) continue;
                         let found = 4;
                         for (let r = 0; r < 4 && found === 4; r++) {
@@ -141,6 +143,44 @@ export async function compareStrokes(
                 distance: Math.max(farthest(one, two), farthest(two, one)),
             };
         },
-        [first, second] as const,
+        [first, second, margin] as const,
     );
+}
+
+/**
+ * The hybrid-alignment scenario's two layers, each shown alone, screenshotted, then compared
+ * (`margin`: device pixel columns left out at each side).
+ */
+export async function alignment(page: Page, margin = 0): Promise<Alignment> {
+    const plot = page.getByTestId("chart").locator('[data-chart-part="plot"]');
+    await page.mouse.move(0, 0);
+    await page.getByTestId("show-canvas").click();
+    const canvas = await screenshotOf(plot);
+    await page.getByTestId("show-svg").click();
+    const svg = await screenshotOf(plot);
+    await page.getByTestId("show-both").click();
+    return compareStrokes(page, canvas, svg, margin);
+}
+
+/** The composited colour (`rgb(r, g, b)`) of the device pixel under a page position. */
+export async function screenPixel(
+    page: Page,
+    x: number,
+    y: number,
+): Promise<string> {
+    const png = await page.screenshot({
+        clip: { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 },
+        animations: "disabled",
+    });
+    return page.evaluate(async (base64) => {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes]));
+        const out = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = out.getContext(
+            "2d",
+        ) as OffscreenCanvasRenderingContext2D;
+        context.drawImage(bitmap, 0, 0);
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+        return `rgb(${r}, ${g}, ${b})`;
+    }, png.toString("base64"));
 }

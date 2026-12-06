@@ -1,36 +1,26 @@
 // Hit-testing the view at a pixel: the hover target, whatever renders the marks. Lines and areas
 // answer by x (binary search in the series' data at the pointer's value, then the series whose
-// point is nearest the pointer vertically); scatter by a lazily built grid over its projected
-// points; bars by containment.
-import type { ChartData } from "../data/create-chart-data.ts";
+// point is nearest the pointer vertically); scatter by a grid over its data values, built once per
+// stored series and queried through the scales, so a zoom never rebuilds it; bars by containment.
+import type { ChartData, StoredSeries } from "../data/create-chart-data.ts";
 import {
-    createSpatialIndex,
-    type SpatialIndex,
-} from "../hit/create-spatial-index.ts";
+    createScatterIndex,
+    type ScatterIndex,
+} from "../hit/create-scatter-index.ts";
 import { nearestByX } from "../hit/nearest-by-x.ts";
-import type {
-    ChartView,
-    Hover,
-    HoverTarget,
-    SeriesView,
-} from "./engine-types.ts";
+import type { ChartView, Hover, HoverTarget } from "./engine-types.ts";
 
 /** How near a scatter point must be, in pixels. */
 const SCATTER_RADIUS = 24;
 
-const indexes = new WeakMap<SeriesView, SpatialIndex>();
+/** By stored series (a new object on every `data.set`). */
+const indexes = new WeakMap<StoredSeries, ScatterIndex>();
 
-function indexOf(series: SeriesView): SpatialIndex {
-    let index = indexes.get(series);
+function indexOf(stored: StoredSeries): ScatterIndex {
+    let index = indexes.get(stored);
     if (!index) {
-        index = createSpatialIndex([
-            {
-                seriesId: series.seriesId,
-                points: series.points,
-                length: series.length,
-            },
-        ]);
-        indexes.set(series, index);
+        index = createScatterIndex(stored.x, stored.y, stored.length);
+        indexes.set(stored, index);
     }
     return index;
 }
@@ -85,16 +75,24 @@ export function hoverAt(
         if (xAxis.scale.kind === "band" || yAxis.scale.kind === "band")
             continue;
         if (series.kind === "scatter") {
-            const hit = indexOf(series).nearest(x, y, SCATTER_RADIUS);
+            const hit = indexOf(stored).nearest(
+                xAxis.scale,
+                yAxis.scale,
+                x,
+                y,
+                SCATTER_RADIUS,
+            );
             if (hit && hit.distance < bestDistance) {
+                const valueX = stored.x[hit.index] as number;
+                const valueY = stored.y[hit.index] as number;
                 bestDistance = hit.distance;
                 best = {
                     seriesId: series.seriesId,
                     index: hit.index,
-                    x: stored.x[hit.index] as number,
-                    y: stored.y[hit.index] as number,
-                    px: series.points[hit.index * 2] as number,
-                    py: series.points[hit.index * 2 + 1] as number,
+                    x: valueX,
+                    y: valueY,
+                    px: xAxis.scale.map(valueX),
+                    py: yAxis.scale.map(valueY),
                 };
             }
             continue;

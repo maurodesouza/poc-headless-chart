@@ -4,8 +4,10 @@
 
 export { type BackingStore, backingStore } from "./canvas/backing-store.ts";
 export {
+    type CanvasDrawingContext,
     type CanvasHost,
     canvasHostOf,
+    type OffPageCanvas,
     type TokenSource,
 } from "./canvas/canvas-host.ts";
 export {
@@ -23,9 +25,13 @@ export {
     paintMark,
 } from "./canvas/create-canvas-painter.ts";
 export {
+    circleMask,
+    type PointMask,
     parseCanvasColor,
     type RasterRegion,
     type Rgba,
+    rasterDensity,
+    rasterMask,
     rasterSquares,
 } from "./canvas/raster-points.ts";
 export {

@@ -31,7 +31,7 @@ export async function inPage<T>(
 }
 
 export interface HitTestReport {
-    /** the first query after a view change, which builds the spatial index */
+    /** the first query after a view change, which builds the index (the data-space scatter index once per series; the pixel grid per view for other marks) */
     readonly firstMs: number;
     /** each later `hover-at` (the hit test and the hover's commit to the engine), ms */
     readonly perMoveMs: Distribution;

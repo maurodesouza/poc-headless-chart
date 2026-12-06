@@ -7,17 +7,17 @@ A proof of concept for a future Fragiola library, `@fragiola/charts`. It answers
 > through the Fragiola model API**, all at once? That would be a paid-grade product (Highcharts,
 > AG Charts Enterprise) for free.
 
-The six sub-questions, the scenarios, the measurements and how each verdict is reached are in
+The seven sub-questions, the scenarios, the measurements and how each verdict is reached are in
 [`docs/plan.md`](docs/plan.md). The results go in `docs/reports/`; the decisions taken on the way
 in [`docs/decisions.md`](docs/decisions.md).
 
 | workspace | name | contains | depends on |
 | --- | --- | --- | --- |
-| `packages/core` | `@poc/chart` | the renderer-agnostic core: scales, ticks, downsampling, geometry, hit-testing, the data store, the model (model API), the engine (measure, gestures, keyboard, view); the opt-in canvas painter at `@poc/chart/canvas` | nothing at runtime |
-| `packages/react` | `@poc/chart-react` | the React adapter: the `Chart.*` primitives rendering SVG over the core's view (with the keyboard parts: focus indicator, live region, data table) and the part hooks; `ChartCanvas` at `@poc/chart-react/canvas` | `@poc/chart`; peers `react`, `react-dom` |
-| `packages/datasets` | `@poc/datasets` (private) | seeded synthetic data: random walks (1 M × 3), clustered scatter (300 k), small categorical sets | none |
+| `packages/core` | `@poc/chart` | the renderer-agnostic core: scales, ticks, downsampling, geometry, hit-testing, the data store, the model (model API), the engine (measure, gestures, keyboard, view); the opt-in painters at `@poc/chart/canvas`, `@poc/chart/webgl` and `@poc/chart/worker` | nothing at runtime |
+| `packages/react` | `@poc/chart-react` | the React adapter: the `Chart.*` primitives rendering SVG over the core's view (with the keyboard parts: focus indicator, live region, data table) and the part hooks; `ChartCanvas`, `ChartWebgl` and `ChartWorkerCanvas` at `@poc/chart-react/canvas`, `/webgl` and `/worker` | `@poc/chart`; peers `react`, `react-dom` |
+| `packages/datasets` | `@poc/datasets` (private) | seeded synthetic data: random walks (1 M per series), clustered scatter (300 k to 10 M), small categorical sets | none |
 | `playground` | private | the scenarios at `/<scenario>` (Vite, React, Tailwind with the palette roles, light and dark) | the three packages |
-| `baseline` | private | the same scenarios in ECharts and uPlot, for comparison only; Recharts as a size subject only | `echarts`, `uplot`, `recharts` (devDependencies) |
+| `baseline` | private | the same scenarios in ECharts, ECharts GL and uPlot, for comparison only; Recharts as a size subject only | `echarts`, `echarts-gl`, `uplot`, `recharts` (devDependencies) |
 | `e2e` | private | Playwright: behaviour, contract, alignment and accessibility tests (CI), and the performance harness (`pnpm perf`, local only) | |
 
 ## Non-negotiable rules
@@ -27,7 +27,9 @@ implementation detail.
 
 1. **The core is renderer-agnostic and framework-free.** It computes scales, ticks, downsampled
    series, geometry, hit-testing and keyboard targets, and holds the interaction state. It never
-   decides how a mark looks. SVG (Epic A) and canvas (Epic B) are two renderers of the same view.
+   decides how a mark looks. SVG (Epic A), canvas (Epic B) and WebGL (Epic C) are three renderers
+   of the same view (the worker painter is the canvas renderer run in a worker); none of them
+   changes what the core computes, and the library never switches renderer by itself.
 2. **The Fragiola core rules apply to `@poc/chart`**, enforced by
    `packages/core/tests/guard.test.ts`:
    - zero runtime dependencies;
@@ -59,7 +61,7 @@ implementation detail.
 6. **No code from references.** ECharts, uPlot, d3, visx and Recharts may be read to understand
    behaviour; nothing is copied, adapted or translated (Fragiola guidelines,
    `core-and-adapters.md#upstream-references`). ECharts and uPlot (and Recharts, for the
-   size report of Epic B) are installed only in `baseline/`, a private comparison app, and never imported by `packages/*`
+   size report of Epic B, and ECharts GL for Epic C) are installed only in `baseline/`, a private comparison app, and never imported by `packages/*`
    (`tests/dependencies.test.ts`). Code reused from a Fragiola project carries
    `// Adapted from <project> (fragiola/<repo>, <path>), same author and licence.`
 7. **Nothing is published.** Private workspaces only: no npm release, no docs site. The
@@ -80,16 +82,16 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
   suffixes stay (`.test.ts`, `.perf.ts`, `.config.ts`). The only exceptions are names a tool
   fixes (`README.md`, `AGENTS.md`, `LICENSE`, `index.html`, `package.json`).
 - **A package's `src/` is never flat.** Its root holds only its entries (`index.ts`, `parts.ts`,
-  `canvas.ts`).
+  `canvas.ts`, `webgl.ts`, `worker.ts`).
 
   | workspace | folders |
   | --- | --- |
-  | `core` | one per domain: `scale/`, `tick/`, `time-zone/`, `downsample/`, `geometry/`, `hit/`, `data/`, `model/`, `commands/`, `schema/`, `engine/`, `keyboard/`, `canvas/` (reached only from the `canvas.ts` entry) |
-  | `react` | `components/`, `hooks/`, `utils/`, `canvas/`; the namespace in `parts.ts` |
+  | `core` | one per domain: `scale/`, `tick/`, `time-zone/`, `downsample/`, `geometry/`, `hit/`, `data/`, `model/`, `commands/`, `schema/`, `engine/`, `keyboard/`, `density/`, `canvas/`, `webgl/`, `worker/` (the last three reached only from their entries) |
+  | `react` | `components/`, `hooks/`, `utils/`, `canvas/`, `webgl/`, `worker/`; the namespace in `parts.ts` |
   | `datasets` | `random/`, `series/`, `scatter/`, `categories/` |
   | `playground` | `app/` (shell), `scenarios/<scenario>/` (and the manifest `scenarios.ts`), `kit/` (router, theme, probes, and the app code scenarios share: undo, URL state, announcements), `theme/` |
-  | `baseline` | `echarts/`, `uplot/`, `kit/` |
-  | `e2e` | `behaviour/`, `contract/`, `alignment/` (canvas against SVG, pixel by pixel), `a11y/`, `perf/` |
+  | `baseline` | `echarts/` (ECharts GL's page too), `uplot/`, `kit/` |
+  | `e2e` | `behaviour/`, `contract/`, `alignment/` (canvas and WebGL against SVG, pixel by pixel), `a11y/`, `perf/` (the harness: presented frames read from a Chromium trace) |
 
 - **One public function, component or hook per file**, with its types beside it. Functions used
   only together may share a file.
@@ -113,7 +115,7 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
 | Vitest | 5 |
 | Playwright | 1.65 (Chromium), `@axe-core/playwright` |
 | Biome | 2.6 |
-| ECharts 6, uPlot 1.6, Recharts 3 | `baseline/` only (Recharts: the size report only) |
+| ECharts 6, ECharts GL 2.1, uPlot 1.6, Recharts 3 | `baseline/` only (Recharts: the size report only) |
 
 **Pin dependencies to exact versions published at least 7 days before install**
 (`npm view <pkg> time`), and check the current version on the registry when installing.
@@ -131,7 +133,7 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
 | `pnpm bench` | the core's bench (`scripts/bench.ts`) → `docs/reports/data/core-bench.json`; a report |
 | `pnpm size` | the size report (`scripts/size.ts`): the entries and the baselines bundled the same way → `docs/reports/data/size.json`; a report |
 | `pnpm e2e` | the Playwright suite (`e2e/`, project `e2e`: behaviour and contract), against production builds |
-| `pnpm perf` | the performance harness (`e2e/`, project `perf`) → `docs/reports/data/<scenario>.json`; local only, a report (`PERF_REPEATS`, default 3) |
+| `pnpm perf` | the performance harness (`e2e/`, project `perf`) → `docs/reports/data/<scenario>.json`; local only, a report (`PERF_REPEATS`, default 3; `PERF_THROTTLING`, `PERF_RENDERERS` and `PERF_INTERACTIONS` narrow a run, which then writes `<scenario>.partial.json`, untracked) |
 | `pnpm playground` | the playground's dev server on 5310 |
 
 ## CI

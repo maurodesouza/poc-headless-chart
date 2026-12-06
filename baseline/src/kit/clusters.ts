@@ -1,5 +1,5 @@
-// The Q2 data, the same as the playground's: 300 k clustered points, seed 3, six clusters, split
-// into one series per cluster.
+// The Q2 and Q7 data, the same as the playground's: clustered points (300 k or 1 M), seed 3, six
+// clusters, split into one series per cluster.
 import { clusteredScatter } from "@poc/datasets";
 
 export interface Cluster {
@@ -18,8 +18,8 @@ export const clusters = {
         "#db2777",
         "#0891b2",
     ] as const,
-    create: (): Cluster[] => {
-        const set = clusteredScatter({ points: 300_000, clusters: 6, seed: 3 });
+    create: (points = 300_000): Cluster[] => {
+        const set = clusteredScatter({ points, clusters: 6, seed: 3 });
         const counts = new Array<number>(6).fill(0);
         for (const category of set.category) {
             counts[category] = (counts[category] ?? 0) + 1;
