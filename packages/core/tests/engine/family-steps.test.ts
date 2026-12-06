@@ -1,0 +1,273 @@
+// Epic H: every family on the render pipeline. A layout hands buffers and a transform, never a
+// view, and a viewport or camera step within a level is a transform: no layout, no projection,
+// and the force simulation steps off the main thread when given a worker.
+import { describe, expect, it } from "vitest";
+import { createChartData } from "../../src/data/create-chart-data.ts";
+import type { SeriesData } from "../../src/data/series-data.ts";
+import { createChartEngine } from "../../src/engine/chart-engine.ts";
+import { createGeoLayout } from "../../src/geo/create-geo-layout.ts";
+import type { GeoFeature, GeoPosition } from "../../src/geo/geo-json.ts";
+import { createGraphLayout } from "../../src/layout/force/create-graph-layout.ts";
+import { graphData } from "../../src/layout/graph/graph-data.ts";
+import { createHierarchyLayout } from "../../src/layout/hierarchy/create-hierarchy-layout.ts";
+import { createSankeyLayout } from "../../src/layout/sankey/create-sankey-layout.ts";
+import type { ChartLayout } from "../../src/marks/chart-layout.ts";
+import type { ChartDocument } from "../../src/model/chart-types.ts";
+import { createChartModel } from "../../src/model/create-chart-model.ts";
+import { createPolarLayout } from "../../src/polar/create-polar-layout.ts";
+import { createStatsLayout } from "../../src/stats/create-stats-layout.ts";
+import { createSceneLayout } from "../../src/webgl/scene/create-scene-layout.ts";
+import { forceWorkerSimulation } from "../../src/worker/force-worker-simulation.ts";
+import { serveForceSimulation } from "../../src/worker/serve-force-simulation.ts";
+import type { WorkerPort } from "../../src/worker/worker-protocol.ts";
+import { createFakeHost, fakeElement, input } from "../fixtures/fake-host.ts";
+import { drag } from "../fixtures/shapes-chart.ts";
+
+function chart(
+    layout: ChartLayout,
+    document: ChartDocument,
+    series: Record<string, SeriesData & { sorted?: boolean }>,
+) {
+    const data = createChartData();
+    for (const [id, values] of Object.entries(series)) {
+        data.set(id, values, { sorted: values.sorted ?? true });
+    }
+    const model = createChartModel(document, {
+        commands: layout.commands,
+        extentOf: (axisId, state) => layout.extent?.(axisId, state, data),
+    });
+    const fake = createFakeHost();
+    const engine = createChartEngine({ model, data, host: fake.host, layout });
+    const element = fakeElement();
+    engine.adapter.attach(element);
+    const runs = () => engine.get("view-stats").layoutRuns;
+    return { engine, model, fake, element, runs };
+}
+
+const AXES: ChartDocument["axes"] = [
+    { id: "x", dimension: "x", scale: "linear" },
+    { id: "y", dimension: "y", scale: "linear" },
+];
+
+describe("every family on the render pipeline", () => {
+    it("every family's layout returns buffers and has no view", () => {
+        const layouts: ChartLayout[] = [
+            createStatsLayout(),
+            createPolarLayout(),
+            createHierarchyLayout(),
+            createSankeyLayout(),
+            createGraphLayout(),
+            createGeoLayout({ features: [], projection: "equirectangular" }),
+            createSceneLayout(),
+        ];
+        for (const layout of layouts) {
+            expect(typeof layout.buffers, layout.family).toBe("function");
+            expect("view" in layout, layout.family).toBe(false);
+        }
+    });
+
+    it("a candle chart pans and zooms within a level as a transform: no layout runs", () => {
+        const n = 10_000;
+        const x = Float64Array.from({ length: n }, (_, i) => i);
+        const open = Float64Array.from(x, (i) => 100 + Math.sin(i / 10) * 5);
+        const close = Float64Array.from(
+            x,
+            (i) => 100 + Math.sin((i + 1) / 10) * 5,
+        );
+        const high = Float64Array.from(open, (v, i) =>
+            Math.max(v, close[i] as number),
+        ).map((v) => v + 1);
+        const low = Float64Array.from(open, (v, i) =>
+            Math.min(v, close[i] as number),
+        ).map((v) => v - 1);
+        const volume = Float64Array.from(x, (i) => 10 + (i % 4));
+        const { engine, model, fake, element, runs } = chart(
+            createStatsLayout(),
+            {
+                version: 1,
+                axes: AXES,
+                series: [
+                    {
+                        id: "c",
+                        kind: "candlestick",
+                        xAxisId: "x",
+                        yAxisId: "y",
+                    },
+                ],
+            } as ChartDocument,
+            { c: { x, y: close, fields: { open, high, low, volume } } },
+        );
+        model.run("viewport.zoom", { axisId: "x", domain: [2000, 4000] });
+        const first = engine.get("view");
+        const before = runs();
+        // a zoom within the level, then a pan within the window
+        model.run("viewport.zoom", { axisId: "x", domain: [2100, 3800] });
+        drag(element, fake);
+        const last = engine.get("view");
+        expect(last.axisBy.x?.domain).not.toEqual(first.axisBy.x?.domain);
+        expect(runs()).toBe(before);
+        expect(last.layout?.marks.length).toBeGreaterThan(0);
+    });
+
+    it("a plane map pans and zooms as a transform: no layout, no projection", () => {
+        const square = (lon: number, lat: number): GeoPosition[] => [
+            [lon, lat],
+            [lon + 20, lat],
+            [lon + 20, lat + 20],
+            [lon, lat + 20],
+            [lon, lat],
+        ];
+        const features: GeoFeature[] = [0, 1, 2].map((i) => ({
+            type: "Feature",
+            id: `c${i}`,
+            geometry: {
+                type: "Polygon",
+                coordinates: [square(-30 + i * 20, 0)],
+            },
+        }));
+        const { engine, fake, element, runs } = chart(
+            createGeoLayout({ features, projection: "equirectangular" }),
+            {
+                version: 1,
+                axes: AXES,
+                series: [{ id: "regions", kind: "region" }],
+            } as ChartDocument,
+            {
+                regions: {
+                    x: Float64Array.of(0, 1, 2),
+                    y: Float64Array.of(10, 20, 30),
+                },
+            },
+        );
+        const before = runs();
+        const first = engine.get("view").layout;
+        element.dispatchEvent(
+            input("wheel", { deltaY: -40, clientX: 500, clientY: 200 }),
+        );
+        fake.frame();
+        fake.advance(400);
+        drag(element, fake);
+        const last = engine.get("view").layout;
+        expect(runs()).toBe(before);
+        expect(last).not.toBe(first);
+    });
+
+    it("a 3D camera step projects no point: the marks are projected only when read", () => {
+        const layout = createSceneLayout({
+            home: { yaw: 0, pitch: 0, distance: 5, target: [0, 0, 0] },
+        });
+        const { fake, element } = chart(
+            layout,
+            {
+                version: 1,
+                axes: [],
+                series: [{ id: "points", kind: "scatter-3d" }],
+            } as ChartDocument,
+            {
+                points: {
+                    x: Float64Array.of(0, 10, 0, 10),
+                    y: Float64Array.of(0, 0, 10, 10),
+                    fields: { z: Float64Array.of(0, 0, 0, 10) },
+                    sorted: false,
+                },
+            },
+        );
+        element.dispatchEvent(
+            input("pointerdown", { clientX: 500, clientY: 200, button: 0 }),
+        );
+        // the press hits at the camera it starts from; the steps that follow project nothing
+        const projected = layout.projected();
+        for (let x = 520; x <= 600; x += 20) {
+            element.dispatchEvent(
+                input("pointermove", { clientX: x, clientY: 200, buttons: 1 }),
+            );
+            fake.frame();
+        }
+        expect(layout.projected()).toBe(projected);
+        element.dispatchEvent(
+            input("pointerup", { clientX: 600, clientY: 200 }),
+        );
+    });
+
+    it("the force simulation steps in the worker, never on the main thread", () => {
+        // two ports joined by a queue: messages arrive when `deliver` runs, as a worker's would
+        type Listener = (event: { data?: unknown }) => void;
+        const queue: (() => void)[] = [];
+        const port = () => {
+            const listeners = new Set<Listener>();
+            return {
+                listeners,
+                addEventListener: (_type: "message", listener: Listener) =>
+                    listeners.add(listener),
+                removeEventListener: (_type: "message", listener: Listener) =>
+                    listeners.delete(listener),
+            };
+        };
+        const page = port();
+        const worker = port();
+        const sent: string[] = [];
+        const pagePort = {
+            ...page,
+            postMessage: (data: unknown) => {
+                sent.push((data as { type: string }).type);
+                queue.push(() => {
+                    for (const listener of worker.listeners) listener({ data });
+                });
+            },
+        } as unknown as WorkerPort;
+        const workerPort = {
+            ...worker,
+            postMessage: (data: unknown) =>
+                queue.push(() => {
+                    for (const listener of page.listeners) listener({ data });
+                }),
+        } as unknown as WorkerPort;
+        const deliver = () => {
+            for (const job of queue.splice(0)) job();
+        };
+        serveForceSimulation(workerPort);
+
+        const nodes = Array.from({ length: 6 }, (_, i) => ({ id: `n${i}` }));
+        const links = [1, 2, 3, 4, 5].map((i) => ({
+            source: "n0",
+            target: `n${i}`,
+        }));
+        const result = graphData(nodes, links);
+        if (!result.ok) throw new Error(result.error.message);
+        const layout = createGraphLayout({
+            simulation: forceWorkerSimulation(pagePort),
+        });
+        const { engine, fake } = chart(
+            layout,
+            {
+                version: 1,
+                axes: [],
+                series: [
+                    { id: "nodes", kind: "node" },
+                    { id: "links", kind: "link" },
+                ],
+            } as ChartDocument,
+            { nodes: result.value.nodes, links: result.value.links },
+        );
+        const node = () =>
+            engine
+                .get("view")
+                .layout?.marks.find(
+                    (mark) => mark.part === "node" && mark.index === 1,
+                );
+        const start = node();
+        // frames without the worker's answers move nothing
+        fake.frame();
+        fake.frame();
+        expect(node()?.x).toBe(start?.x);
+        expect(sent[0]).toBe("force-start");
+        for (let i = 0; i < 20; i++) {
+            deliver();
+            fake.frame();
+        }
+        expect(
+            sent.filter((type) => type === "force-next").length,
+        ).toBeGreaterThan(5);
+        expect(node()?.x).not.toBe(start?.x);
+    });
+});
