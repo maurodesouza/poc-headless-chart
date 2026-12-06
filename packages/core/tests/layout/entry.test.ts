@@ -1,4 +1,4 @@
-// The layout entry is opt-in (decision 41): the main entry reaches none of its modules.
+// The layout entry is opt-in (decisions 41, 43): the main entry reaches none of its modules.
 import { describe, expect, it } from "vitest";
 import { LAYOUT_COMMANDS } from "../../src/layout.ts";
 import { reachedFrom } from "../fixtures/import-graph.ts";

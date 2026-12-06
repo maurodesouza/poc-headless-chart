@@ -15,8 +15,10 @@ import {
     graphData,
     hierarchyData,
 } from "@poc/chart-react/layout";
+import { createGeoLayout, type GeoFeature } from "@poc/chart-react/geo";
 import { createPolarLayout } from "@poc/chart-react/polar";
 import { createStatsLayout } from "@poc/chart-react/stats";
+import { createSceneLayout } from "@poc/chart-react/webgl";
 import { useMemo } from "react";
 
 const silent = () => "";
@@ -59,6 +61,23 @@ function graph(): ChartData {
     }
     return data;
 }
+
+/** two square countries side by side, the app's geometry */
+const SQUARES: GeoFeature[] = [0, 1].map((column) => ({
+    type: "Feature",
+    geometry: {
+        type: "Polygon",
+        coordinates: [
+            [
+                [column * 20, 0],
+                [column * 20 + 20, 0],
+                [column * 20 + 20, 20],
+                [column * 20, 20],
+                [column * 20, 0],
+            ],
+        ],
+    },
+}));
 
 const GRAPH_DOCUMENT: ChartDocument = {
     version: 1,
@@ -157,6 +176,55 @@ export default function ContractFamilies() {
                 document: GRAPH_DOCUMENT,
                 data: graph(),
                 layout: createGraphLayout(),
+            },
+            {
+                id: "geo",
+                document: {
+                    version: 1,
+                    axes: [
+                        { id: "x", dimension: "x", scale: "linear" },
+                        { id: "y", dimension: "y", scale: "linear" },
+                    ],
+                    series: [
+                        { id: "r", kind: "region" },
+                        { id: "p", kind: "geo-point" },
+                    ],
+                } satisfies ChartDocument,
+                data: (() => {
+                    const data = values({ r: [1, 2] });
+                    data.set(
+                        "p",
+                        { x: Float64Array.of(5, 30), y: Float64Array.of(5, 12) },
+                        { sorted: false },
+                    );
+                    return data;
+                })(),
+                layout: createGeoLayout({
+                    features: SQUARES,
+                    projection: "equirectangular",
+                }),
+            },
+            {
+                id: "3d",
+                document: {
+                    version: 1,
+                    axes: [],
+                    series: [{ id: "s", kind: "scatter-3d" }],
+                } satisfies ChartDocument,
+                data: (() => {
+                    const data = createChartData();
+                    data.set(
+                        "s",
+                        {
+                            x: Float64Array.of(0, 1, 2),
+                            y: Float64Array.of(2, 0, 1),
+                            fields: { z: Float64Array.of(1, 2, 0) },
+                        },
+                        { sorted: false },
+                    );
+                    return data;
+                })(),
+                layout: createSceneLayout(),
             },
         ],
         [],

@@ -1,5 +1,5 @@
 // The GeoJSON the geographic family reads (RFC 7946, the subset a map draws): the app gives it,
-// the library never ships geometry (docs/decisions.md 45). Positions are [longitude, latitude] in
+// the library never ships geometry (docs/decisions.md 47). Positions are [longitude, latitude] in
 // degrees; a polygon's first ring is its outline and the next ones are its holes.
 
 export type GeoPosition = readonly [number, number, ...number[]];

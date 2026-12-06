@@ -1,4 +1,4 @@
-// The stats entry is opt-in (decisions 41, 43): the main entry reaches none of its modules.
+// The stats entry is opt-in (decisions 41, 44): the main entry reaches none of its modules.
 import { describe, expect, it } from "vitest";
 import { reachedFrom } from "../fixtures/import-graph.ts";
 

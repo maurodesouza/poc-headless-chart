@@ -1,5 +1,5 @@
 // @poc/chart/layout: the hierarchy, flow and network families (Q8), an opt-in entry like
-// `@poc/chart/polar` (decision 41): treemap, sunburst and icicle with drilling; the sankey; a
+// `@poc/chart/polar` (decisions 41, 43): treemap, sunburst and icicle with drilling; the sankey; a
 // force-directed network with pinned nodes. The main entry never imports it
 // (tests/layout/entry.test.ts).
 export {

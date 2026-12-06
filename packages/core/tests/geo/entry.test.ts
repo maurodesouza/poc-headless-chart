@@ -1,4 +1,4 @@
-// The geographic entry is opt-in (decisions 41, 45): the main entry reaches none of its modules,
+// The geographic entry is opt-in (decisions 41, 47): the main entry reaches none of its modules,
 // nor the camera's commands (the globe's and the 3D scene's).
 import { describe, expect, it } from "vitest";
 import * as geo from "../../src/geo.ts";

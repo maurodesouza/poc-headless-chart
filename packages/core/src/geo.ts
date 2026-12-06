@@ -1,5 +1,5 @@
-// @poc/chart/geo: the geographic family (Q8), an opt-in entry like `@poc/chart/polar` (decision
-// 41): projections, GeoJSON to plane rings (holes, antimeridian and hemisphere cuts), ring
+// @poc/chart/geo: the geographic family (Q8), an opt-in entry like `@poc/chart/polar` (decisions
+// 41, 47): projections, GeoJSON to plane rings (holes, antimeridian and hemisphere cuts), ring
 // simplification, point-in-polygon on a spatial index, and the map layout (choropleth, points
 // and bubbles, flat maps and a globe). The app gives the geometry: the library ships none. The
 // main entry never imports it (tests/geo/entry.test.ts).

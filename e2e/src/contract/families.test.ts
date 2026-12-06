@@ -78,7 +78,14 @@ test.describe("the families' contract", () => {
         await expectBare(root);
     });
 
-    for (const family of ["hierarchy", "sankey", "network", "stats"]) {
+    for (const family of [
+        "hierarchy",
+        "sankey",
+        "network",
+        "stats",
+        "geo",
+        "3d",
+    ]) {
         test(`${family}: marks, the selection, focus and live region, bare`, async ({
             page,
         }) => {
@@ -102,7 +109,15 @@ test.describe("the families' contract", () => {
         });
     }
 
-    for (const scenario of ["polar-gallery", "hierarchy-gallery", "sankey"]) {
+    for (const scenario of [
+        "polar-gallery",
+        "hierarchy-gallery",
+        "sankey",
+        "world-choropleth",
+        "globe",
+        "scatter-3d",
+        "surface-3d",
+    ]) {
         test(`${scenario}: styled through className and data-* only`, async ({
             page,
         }) => {

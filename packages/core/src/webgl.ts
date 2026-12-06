@@ -2,7 +2,7 @@
 // The main entry never imports it (tests/webgl/entry.test.ts), so an app that draws SVG or canvas
 // never ships it.
 
-// The 3D family (Q8, decision 46): the orbit camera, the scene layout and its WebGL painter.
+// The 3D family (Q8, decisions 48, 49): the orbit camera, the scene layout and its WebGL painter.
 export {
     type CameraLimits,
     cameraOf,
