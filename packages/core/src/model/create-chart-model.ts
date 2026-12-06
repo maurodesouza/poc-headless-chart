@@ -13,6 +13,7 @@ import type {
 } from "../commands/command-types.ts";
 import {
     type Applied,
+    type CommandDefinition,
     type Failure,
     fail,
     type ReduceContext,
@@ -26,7 +27,13 @@ import type {
     ChartIsMap,
     CommandInfo,
 } from "./chart-queries.ts";
-import type { ChartState, SeriesDescriptor } from "./chart-types.ts";
+import type {
+    ChartDocument,
+    ChartState,
+    PinnedNode,
+    PointRef,
+    SeriesDescriptor,
+} from "./chart-types.ts";
 import { loadDocument } from "./load-document.ts";
 
 export interface RunOptions {
@@ -84,6 +91,11 @@ export interface ChartModelOptions {
         axisId: string,
         state: ChartState,
     ) => Range | undefined;
+    /**
+     * The commands a family adds (its entry exports them: `POLAR_COMMANDS`, ...). A command no
+     * installed family adds answers `unknown_command`.
+     */
+    readonly commands?: readonly CommandDefinition[];
 }
 
 export interface ChartModel {
@@ -124,6 +136,21 @@ const envelopeSchema = {
     additionalProperties: false,
 } as const;
 
+const EMPTY_POINTS: readonly PointRef[] = Object.freeze([]);
+const EMPTY_PINNED: readonly PinnedNode[] = Object.freeze([]);
+
+/** The state as a document: a copy, without the empty axis ids of a layout's series. */
+function documentOf(state: ChartState): ChartDocument {
+    const copy = structuredClone(state) as unknown as {
+        series: Record<string, unknown>[];
+    };
+    for (const entry of copy.series) {
+        if (entry.xAxisId === "") delete entry.xAxisId;
+        if (entry.yAxisId === "") delete entry.yAxisId;
+    }
+    return copy as unknown as ChartDocument;
+}
+
 /** A counter-based id source: `axis-1`, `series-1`, ... */
 function counterIds(): (kind: "axis" | "series") => string {
     const counts = { axis: 0, series: 0 };
@@ -136,6 +163,15 @@ export function createChartModel(
     options: ChartModelOptions = {},
 ): ChartModel {
     let state = loadDocument(json, options.createId ?? counterIds());
+    const commands: ReadonlyMap<string, CommandDefinition> = options.commands
+        ?.length
+        ? new Map([
+              ...COMMANDS,
+              ...options.commands.map(
+                  (definition) => [definition.name, definition] as const,
+              ),
+          ])
+        : COMMANDS;
     const middlewares: Middleware[] = [];
     const listeners = new Set<(event: CommandEvent) => void>();
     const extentOf = (axisId: string, current: ChartState): Range | undefined =>
@@ -152,12 +188,12 @@ export function createChartModel(
         const input = (payload ?? {}) as Record<string, unknown>;
         switch (key) {
             case "chart-json":
-                return structuredClone(current);
+                return documentOf(current);
             case "chart-state":
                 return current;
             case "commands":
                 commandList ??= Object.freeze(
-                    [...COMMANDS.values()].map((definition) =>
+                    [...commands.values()].map((definition) =>
                         Object.freeze({
                             name: definition.name,
                             description: definition.description,
@@ -189,6 +225,14 @@ export function createChartModel(
                 return current.selection;
             case "focused-point":
                 return current.focusedPoint;
+            case "exploded":
+                return current.exploded ?? EMPTY_POINTS;
+            case "drill":
+                return current.drill ?? null;
+            case "pinned":
+                return current.pinned ?? EMPTY_PINNED;
+            case "camera":
+                return current.camera ?? null;
             default:
                 return undefined;
         }
@@ -203,6 +247,18 @@ export function createChartModel(
                 );
             case "point-selected":
                 return current.selection.some(
+                    (point) =>
+                        point.seriesId === input.seriesId &&
+                        point.index === input.index,
+                );
+            case "slice-exploded":
+                return (current.exploded ?? EMPTY_POINTS).some(
+                    (point) =>
+                        point.seriesId === input.seriesId &&
+                        point.index === input.index,
+                );
+            case "node-pinned":
+                return (current.pinned ?? EMPTY_PINNED).some(
                     (point) =>
                         point.seriesId === input.seriesId &&
                         point.index === input.index,
@@ -231,7 +287,7 @@ export function createChartModel(
             | { command: string; payload: unknown; result: unknown }[]
             | undefined,
     ): Applied<unknown> | Failure {
-        const definition = COMMANDS.get(command);
+        const definition = commands.get(command);
         if (!definition) {
             return fail("unknown_command", `No command "${command}"`);
         }

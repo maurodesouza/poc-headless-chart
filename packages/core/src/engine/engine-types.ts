@@ -1,5 +1,6 @@
 import type { BarRect } from "../geometry/bar-rects.ts";
 import type { Direction } from "../geometry/inline-range.ts";
+import type { LayoutView } from "../marks/create-layout-view.ts";
 import type { SeriesKind } from "../model/chart-types.ts";
 import type { BandScale } from "../scale/create-band-scale.ts";
 import type { LinearScale } from "../scale/create-linear-scale.ts";
@@ -74,6 +75,8 @@ export interface ChartView {
     readonly axes: readonly AxisView[];
     readonly axisBy: { readonly [axisId: string]: AxisView };
     readonly series: readonly SeriesView[];
+    /** the marks of the engine's layout (polar, hierarchy, ...), when it has one */
+    readonly layout?: LayoutView;
 }
 
 /** The point under the pointer. */

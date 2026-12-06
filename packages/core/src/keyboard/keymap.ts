@@ -20,7 +20,23 @@ export type KeyAction =
     | "pan-back"
     | "select"
     | "add-to-selection"
-    | "clear";
+    | "clear"
+    /** a tree or a flow: into the focused item's children (or its outgoing links) */
+    | "child"
+    /** a tree or a flow: up to the parent (or a link's source) */
+    | "parent"
+    /** a graph: on to a neighbour of the focused node */
+    | "next-neighbour"
+    /** a graph: back to the node focused before */
+    | "back"
+    /** a map or a 3D scene: pan up or down */
+    | "pan-up"
+    | "pan-down"
+    /** a 3D scene: turn the camera */
+    | "orbit-left"
+    | "orbit-right"
+    | "orbit-up"
+    | "orbit-down";
 
 /** One key of the keymap: `KeyboardEvent.key`, with or without Shift (absent: either). */
 export interface KeymapEntry {
@@ -74,4 +90,29 @@ export function actionFor(
             entry.key === key &&
             (entry.shift === undefined || entry.shift === shift),
     )?.action;
+}
+
+/**
+ * A family's keymap: the cartesian one for a direction without the `drop`ped actions, with
+ * `extra` entries first (an extra entry wins over a base entry for the same key).
+ */
+export function keymapOf(
+    direction: Direction,
+    extra: readonly KeymapEntry[] = [],
+    drop: readonly KeyAction[] = [],
+): readonly KeymapEntry[] {
+    return Object.freeze([
+        ...extra.map((entry) => Object.freeze({ ...entry })),
+        ...keymapFor(direction).filter(
+            (entry) =>
+                !drop.includes(entry.action) &&
+                !extra.some(
+                    (own) =>
+                        own.key === entry.key &&
+                        (own.shift === undefined ||
+                            entry.shift === undefined ||
+                            own.shift === entry.shift),
+                ),
+        ),
+    ]);
 }

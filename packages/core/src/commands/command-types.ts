@@ -1,4 +1,9 @@
-import type { Brush, PointRef } from "../model/chart-types.ts";
+import type {
+    Brush,
+    Camera,
+    PinnedNode,
+    PointRef,
+} from "../model/chart-types.ts";
 import type { Range } from "../scale/range.ts";
 import type { ValidationIssue } from "../schema/json-schema.ts";
 
@@ -68,6 +73,36 @@ export interface CommandMap {
         payload: { readonly commands: readonly CommandEnvelope[] };
         result: { readonly results: readonly unknown[] };
     };
+    // The families' commands: typed here (types cost nothing), shipped by each family's entry and
+    // installed through `createChartModel(document, { commands })` (decision 41).
+    /** polar (`@poc/chart/polar`) */
+    "slice.explode": {
+        payload: PointRef & { readonly exploded?: boolean };
+        result: { readonly points: readonly PointRef[] };
+    };
+    /** hierarchy (`@poc/chart/layout`): the node to show as the root, or null for the whole tree */
+    "hierarchy.drill": {
+        payload: { readonly point: PointRef | null };
+        result: { readonly point: PointRef | null };
+    };
+    /** network (`@poc/chart/layout`) */
+    "node.pin": { payload: PinnedNode; result: PinnedNode };
+    "node.unpin": {
+        payload: Partial<PointRef>;
+        result: { readonly pinned: readonly PinnedNode[] };
+    };
+    /** 3D (`@poc/chart/webgl`) */
+    "camera.set": { payload: Camera; result: Camera };
+    "camera.orbit": {
+        payload: { readonly yaw?: number; readonly pitch?: number };
+        result: Camera;
+    };
+    "camera.zoom": { payload: { readonly factor: number }; result: Camera };
+    "camera.pan": {
+        payload: { readonly by: readonly [number, number, number] };
+        result: Camera;
+    };
+    "camera.reset": { payload: Empty; result: Camera | null };
 }
 
 export type CommandName = keyof CommandMap;

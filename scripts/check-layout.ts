@@ -26,6 +26,10 @@ export const SRC_ENTRIES: ReadonlySet<string> = new Set([
     "canvas.ts",
     "webgl.ts",
     "worker.ts",
+    // the chart families' opt-in entries (Epic D, decision 41)
+    "polar.ts",
+    "layout.ts",
+    "geo.ts",
 ]);
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

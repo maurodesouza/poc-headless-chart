@@ -84,6 +84,28 @@ export function createChartData(): ChartData {
                     },
                 };
             }
+            for (const [name, field] of Object.entries(values.fields ?? {})) {
+                if (!(field instanceof Float64Array)) {
+                    return {
+                        ok: false,
+                        error: {
+                            code: "invalid_payload",
+                            message: `field "${name}" must be a Float64Array`,
+                            path: `/fields/${name}`,
+                        },
+                    };
+                }
+                if (field.length !== x.length) {
+                    return {
+                        ok: false,
+                        error: {
+                            code: "invalid_payload",
+                            message: `field "${name}" has ${field.length} values and x ${x.length}`,
+                            path: `/fields/${name}`,
+                        },
+                    };
+                }
+            }
             const sorted = options.sorted ?? true;
             if (sorted) {
                 for (let i = 0; i < x.length; i++) {
@@ -107,6 +129,9 @@ export function createChartData(): ChartData {
             series.set(seriesId, {
                 x,
                 y,
+                ...(values.fields
+                    ? { fields: Object.freeze({ ...values.fields }) }
+                    : {}),
                 length: x.length,
                 revision,
                 sorted,
