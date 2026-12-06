@@ -18,6 +18,7 @@ import {
     type TraceFrames,
 } from "./trace-reader.ts";
 import { startTracing } from "./tracing.ts";
+import "./page-globals.ts";
 
 export { type Distribution, distribution } from "./trace-reader.ts";
 
@@ -92,6 +93,12 @@ export interface PerfRun {
     readonly domNodes: number;
     readonly svgNodes: number;
     /**
+     * The canvas painter's gesture steps during the interaction (a big scatter, Epic F): drawn
+     * from every point in view, from a sample, from the pyramid, or Epic E's before the index was
+     * ready; the points a step went through on average; the last step's budget.
+     */
+    readonly steps?: PaintSteps;
+    /**
      * Per chart frame (Fragiola only): the core's view time, the canvas paint (frames that
      * painted, on a canvas chart), and the whole frame from the command to React's commit.
      */
@@ -104,6 +111,56 @@ export interface PerfRun {
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
+
+/** The painter's step counts (Epic F), as `PerfRun.steps` reports their change. */
+export interface PaintSteps {
+    readonly exact: number;
+    readonly sampled: number;
+    readonly pyramid: number;
+    readonly fallback: number;
+    /** points per exact or sampled step, on average */
+    readonly pointsPerStep: number;
+    readonly budget: number;
+    readonly ready: boolean;
+}
+
+/** The canvas painter's step counters now, or undefined on a page without them. */
+async function readSteps(page: Page) {
+    return page.evaluate(() => {
+        const stats = window.__pocChart?.painter?.get("paint-stats");
+        if (stats?.exactSteps === undefined) return undefined;
+        return {
+            exact: stats.exactSteps ?? 0,
+            sampled: stats.sampledSteps ?? 0,
+            pyramid: stats.pyramidFrames ?? 0,
+            fallback: stats.fallbackSteps ?? 0,
+            points: stats.stepPointsTotal ?? 0,
+            budget: stats.stepBudget ?? 0,
+            ready: stats.stepsReady ?? false,
+        };
+    });
+}
+
+/** What changed between two reads of the step counters. */
+function stepsBetween(
+    before: Awaited<ReturnType<typeof readSteps>>,
+    after: Awaited<ReturnType<typeof readSteps>>,
+): PaintSteps | undefined {
+    if (!before || !after) return undefined;
+    const exact = after.exact - before.exact;
+    const sampled = after.sampled - before.sampled;
+    const drawn = exact + sampled;
+    return {
+        exact,
+        sampled,
+        pyramid: after.pyramid - before.pyramid,
+        fallback: after.fallback - before.fallback,
+        pointsPerStep:
+            drawn > 0 ? Math.round((after.points - before.points) / drawn) : 0,
+        budget: after.budget,
+        ready: after.ready,
+    };
+}
 
 const START_MARK = "poc:interaction:start";
 const END_MARK = "poc:interaction:end";
@@ -184,6 +241,7 @@ export async function measure(
         // let the page settle after the load and the preparation
         await page.waitForTimeout(500);
 
+        const stepsBefore = await readSteps(page);
         const stopTracing = await startTracing(browser);
         await startRecording(page);
         await page.evaluate((name) => performance.mark(name), START_MARK);
@@ -197,6 +255,7 @@ export async function measure(
         await page.waitForTimeout(100);
         await page.evaluate((name) => performance.mark(name), END_MARK);
         const recorded = await stopRecording(page);
+        const steps = stepsBetween(stepsBefore, await readSteps(page));
         const presented = readTrace(await stopTracing(), {
             startMark: START_MARK,
             endMark: END_MARK,
@@ -219,6 +278,7 @@ export async function measure(
             heapMb: round(heap / 1024 / 1024),
             domNodes: recorded.domNodes,
             svgNodes: recorded.svgNodes,
+            ...(steps ? { steps } : {}),
             ...(recorded.chartFrames.length > 0
                 ? {
                       chartFrames: {
