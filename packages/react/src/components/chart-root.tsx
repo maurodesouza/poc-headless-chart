@@ -3,6 +3,7 @@ import {
     type ChartDocument,
     type ChartEngine,
     type ChartHost,
+    type ChartLayout,
     type ChartModel,
     type ChartState,
     type CommandEvent,
@@ -41,7 +42,7 @@ interface ChartRootOwnProps {
     document?: ChartDocument;
     /** a model the app created (to share it, add middleware, or keep it across remounts) */
     model?: ChartModel;
-    // `document`, `model`, `data`, `host` and `zoomAxisId` are read on mount only (remount with
+    // `document`, `model`, `data`, `host`, `zoomAxisId` and `layout` are read on mount only (remount with
     // a `key` to swap them); the data store's own `set` is how data changes.
     /** the series values, keyed by series id */
     data: ChartData;
@@ -49,6 +50,11 @@ interface ChartRootOwnProps {
     host?: ChartHost;
     /** the axis wheel, drag and brush act on */
     zoomAxisId?: string;
+    /**
+     * The family's layout (`createPolarLayout()`, `createTreemapLayout()`, ...), read on mount:
+     * it places the marks (`Chart.Marks`) and its commands join the model.
+     */
+    layout?: ChartLayout;
     /** the space kept around the plot for the axes, in pixels (logical sides) */
     insets?: Partial<Insets>;
     /** the reading direction (default `ltr`): mirrors the x axes */
@@ -142,6 +148,7 @@ export function ChartRoot(props: ChartRootProps): React.ReactElement {
         data,
         host,
         zoomAxisId,
+        layout,
         insets,
         dir,
         viewport,
@@ -160,12 +167,14 @@ export function ChartRoot(props: ChartRootProps): React.ReactElement {
             givenModel ??
             createChartModel(input ?? { version: 1, axes: [], series: [] }, {
                 extentOf: dataExtentOf(data),
+                ...(layout?.commands ? { commands: layout.commands } : {}),
             });
         const engine: ChartEngine = createChartEngine({
             model,
             data,
             host,
             zoomAxisId,
+            ...(layout ? { layout } : {}),
         });
         return { model, engine, data };
     });

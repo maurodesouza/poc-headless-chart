@@ -6,7 +6,7 @@ export interface Scenario {
     /** the folder and the route: `/<id>` */
     readonly id: string;
     readonly title: string;
-    /** the question of docs/plan.md it answers (Q1–Q7), or none for a harness page */
+    /** the question of docs/plan.md it answers (Q1–Q8), or none for a harness page */
     readonly question?: string;
     /** a harness page: served, never listed in the sidebar */
     readonly hidden?: boolean;
@@ -135,10 +135,22 @@ export const SCENARIOS: readonly Scenario[] = [
         load: () => import("./live-feed/live-feed.tsx"),
     },
     {
+        id: "polar-gallery",
+        title: "Polar: pie, donut, radar, gauge, polar bars, rose",
+        question: "Q8",
+        load: () => import("./polar-gallery/polar-gallery.tsx"),
+    },
+    {
         id: "contract-bare",
         title: "Contract: bare parts",
         hidden: true,
         load: () => import("./contract-bare/contract-bare.tsx"),
+    },
+    {
+        id: "contract-families",
+        title: "Contract: the Q8 families, bare",
+        hidden: true,
+        load: () => import("./contract-families/contract-families.tsx"),
     },
     {
         id: "perf-placeholder",

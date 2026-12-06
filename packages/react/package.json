@@ -9,7 +9,10 @@
         ".": "./src/index.ts",
         "./canvas": "./src/canvas.ts",
         "./webgl": "./src/webgl.ts",
-        "./worker": "./src/worker.ts"
+        "./worker": "./src/worker.ts",
+        "./polar": "./src/polar.ts",
+        "./layout": "./src/layout.ts",
+        "./geo": "./src/geo.ts"
     },
     "scripts": {
         "typecheck": "tsc -p tsconfig.json"
