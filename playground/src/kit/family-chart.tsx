@@ -109,7 +109,13 @@ export function FamilyChart(props: {
                     <summary className="cursor-pointer text-muted">
                         Data table
                     </summary>
-                    <div className="max-h-48 overflow-auto">
+                    {/* a long table scrolls: its box is a named, focusable region (keyboard scrolling) */}
+                    <section
+                        aria-label={props.table.caption}
+                        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard
+                        tabIndex={0}
+                        className="max-h-48 overflow-auto"
+                    >
                         <table
                             aria-describedby={tableId}
                             className="w-full tabular-nums [&_td]:px-2 [&_th]:px-2 [&_th]:text-start"
@@ -141,7 +147,7 @@ export function FamilyChart(props: {
                                 ))}
                             </tbody>
                         </table>
-                    </div>
+                    </section>
                 </details>
             </Chart.Root>
         </section>

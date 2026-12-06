@@ -75,7 +75,10 @@ function Bare(props: {
     layout: ChartLayout;
 }) {
     return (
-        <div data-testid={`contract-${props.id}`} className="h-64 w-96">
+        <div
+            data-testid={`contract-${props.id}`}
+            className="grid h-64 w-96 grid-rows-1"
+        >
             <Chart.Root
                 document={props.document}
                 data={props.data}

@@ -76,15 +76,17 @@ const tooltip = (target: HoverTarget) => (
     </>
 );
 
-/** A mark coloured by its top-level folder (its ancestor at depth 1, or 2 under the root). */
+/** A mark coloured by its top-level folder: the rank of its ancestor under the root. */
+const INDEX_OF = new Map(ROWS.map((row, index) => [row.id, index]));
+const TOP_LEVEL = ROWS.filter((row) => row.parentId === "root").map(
+    (row) => row.id,
+);
 function topOf(index: number): number {
-    let at = index;
-    let parent = ROWS.findIndex((row) => row.id === ROWS[at]?.parentId);
-    while (parent > 0) {
-        at = parent;
-        parent = ROWS.findIndex((row) => row.id === ROWS[at]?.parentId);
+    let row = ROWS[index];
+    while (row && row.parentId !== null && row.parentId !== "root") {
+        row = ROWS[INDEX_OF.get(row.parentId) ?? -1];
     }
-    return at;
+    return row ? Math.max(0, TOP_LEVEL.indexOf(row.id)) : 0;
 }
 const TOP = ROWS.map((_, index) => topOf(index));
 
