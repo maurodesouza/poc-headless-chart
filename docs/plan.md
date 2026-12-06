@@ -1,6 +1,7 @@
 # POC plan
 
-Decided on 2026-12-05 (Epics #5 and #10; Q7 added by Epic C, #17). Status at the end of this page.
+Decided on 2026-12-05 (Epics #5 and #10; Q7 added by Epic C, #17; Q8 by Epic D, #23). Status at
+the end of this page.
 
 ## The question
 
@@ -21,6 +22,7 @@ of every other Fragiola library: a framework-free core, thin adapters, styling b
 | Q5 | Is **interaction state through the model API** worth it (synced charts, URL state, undo, untrusted JSON driving the chart, data kept outside the model)? | B (#10) |
 | Q6 | Is the **headless API pleasant** (the same chart built with Tailwind classes and `data-*`, composed from parts)? | A (#5) |
 | Q7 | Does the Fragiola architecture **match or beat ECharts (canvas and GL) and uPlot** on first render, zoom, pan and hover, unthrottled and at 4× CPU, from 300 k to 10 M points? | C (#17) |
+| Q8 | Can one framework-free core (coordinate systems, layouts, transforms, geo, 3D) with renderer-agnostic views, the headless primitive contract, the model API and the accessibility pattern cover **the whole competitor catalogue** (ECharts, Highcharts, AG Charts, Recharts, Nivo, Vega-Lite, Plotly, amCharts, ApexCharts), maps and 3D included? | D (#23) |
 
 ## Hypotheses
 
@@ -115,6 +117,14 @@ The references below are used only for the reports' verdicts.
   (5 dropped frames for hover); a baseline that presents no hover frame is left out of the hover
   comparison; the worker painter counts by its points' refresh rate and only unthrottled
   (decision 40).
+- **Q8 yes** when every family of the inventory (`docs/reports/catalogue.md`) is either
+  **proven** by a built representative that keeps the non-negotiable rules (AGENTS.md: core
+  framework-free with zero dependencies, the primitive contract with no library text, the model
+  API for interaction state with data outside it, keyboard and axe on every renderer) or
+  **covered** by a proven family (it shares its core needs); **partly** when a family is
+  **open** (a need no proof covers), with what it needs; **no** when a family breaks a
+  non-negotiable rule. A family whose keyboard model does not hold counts as proven only with the
+  data table as its stated accessible path.
 - **Q5 yes** when the synced, URL, undo, AI-driven, cross-filter and live-feed scenarios are each
   built through `run`/`subscribe`/`dispatch` and middleware only, with no reach into the engine
   and no extra state store, and the model's cost per gesture step stays a small share of a frame.
@@ -129,6 +139,7 @@ Epic B's report weighs it.
 | A (#5) | foundation; the core's math, model and engine; the React adapter with the SVG renderer; Q1 and Q6 (`docs/reports/svg.md`) | done: Q1 yes, Q6 yes |
 | B (#10) | canvas, hybrid layers, accessibility, synced charts and URL state; Q2–Q5; the final report (`docs/reports/final.md`) | done: Q2 yes (one gap), Q3 yes, Q4 yes (provisional: screen reader pass pending), Q5 yes; recommendation: go, with changes |
 | C (#17) | trace-based harness, stress scenarios, the canvas frame pipeline, WebGL and worker painters, Q7 (`docs/reports/performance.md`) | done: Q7 partly (better or equal on zoom and pan up to 1 M points and on every line case but two small ones; worse at 5 M and 10 M, where the CPU canvas loses zoom and pan to ECharts' progressive canvas and the hit test drops hover frames, and on hover at 300 k and 1 M unthrottled; each case with a named cause; WebGL unmeasured on a real GPU) |
+| D (#23) | the competitor catalogue (`docs/reports/catalogue.md`); coordinate systems and layouts in the core; one representative per family (polar, hierarchy, flow, network, statistical, financial, matrix, geographic, 3D); Q8 and the full catalogue plan (`docs/reports/production-scope.md`) | in progress |
 
 ## Status
 
