@@ -96,8 +96,9 @@ Where the gaps are:
   (squarified treemap, Kahn layering, Barnes-Hut, Douglas-Peucker, the Equal Earth formulas,
   Tukey's quartiles, Gaussian KDE), with no library code (rule 6) and still with zero
   dependencies.
-- Still missing against d3's scope: log / pow / symlog / ordinal / sequential scales, curves,
-  stack offsets, week ticks, tick formatting helpers, binning. None blocked a scenario.
+- Still missing against d3's scope: pow, symlog and ordinal scales, curves, stack offsets, week
+  ticks and tick formatting helpers. Log and sequential scales, binning, quartiles, density,
+  projections and hierarchy layouts came with Epic D. None blocked a scenario.
 - Effort to production scope: weeks for one person, concentrated in scales and ticks (already
   paid for time) and in hardening (touch devices, append path) ([production-scope.md](production-scope.md)).
 
