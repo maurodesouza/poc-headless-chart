@@ -14,7 +14,7 @@ import {
     createBufferIndex,
 } from "../hit/create-buffer-index.ts";
 import type { PointRef } from "../model/chart-types.ts";
-import type { LayoutView } from "./create-layout-view.ts";
+import type { LayoutView } from "./layout-view.ts";
 import type { Guide, LayoutFrame, Mark } from "./mark.ts";
 import {
     columnAt,
@@ -22,7 +22,7 @@ import {
     type MarkBuffers,
     type MarkRun,
 } from "./mark-buffers.ts";
-import { materializeMark } from "./materialize-mark.ts";
+import { mapShape, materializeMark } from "./materialize-mark.ts";
 
 /** A layout view whose marks are buffers. */
 export interface BufferView extends LayoutView {
@@ -49,6 +49,15 @@ export interface BufferViewOptions {
     readonly slop?: number;
     /** whether a mark answers a hit (default: every mark) */
     readonly hittable?: (run: MarkRun, i: number) => boolean;
+    /**
+     * the point under a pixel when no mark of the index is: a family's own hit for the marks the
+     * index leaves out (a map's regions, on their true geometry rather than their outlines)
+     */
+    readonly hitFallback?: (
+        x: number,
+        y: number,
+        transform: ViewTransform,
+    ) => PointRef | null;
 }
 
 interface Shared {
@@ -58,6 +67,25 @@ interface Shared {
 }
 
 const keyOf = (seriesId: string, index: number) => `${seriesId}\u0000${index}`;
+const EMPTY_GUIDES: readonly Guide[] = Object.freeze([]);
+
+/** A layout's guides in the element's pixels: mapped through the transform unless it is the identity. */
+function mapGuides(
+    guides: readonly Guide[],
+    transform: ViewTransform,
+): readonly Guide[] {
+    if (transform === identityTransform() || guides.length === 0) return guides;
+    return Object.freeze(
+        guides.map((guide) =>
+            Object.freeze({
+                ...guide,
+                shape: mapShape(guide.shape, transform),
+                x: transform.x.map(guide.x),
+                y: transform.y.map(guide.y),
+            }),
+        ),
+    );
+}
 
 function view(
     options: BufferViewOptions,
@@ -67,6 +95,7 @@ function view(
     const { buffers } = options;
     const slop = options.slop ?? 4;
     let all: readonly Mark[] | undefined;
+    let guides: readonly Guide[] | undefined;
     const materialize = (ref: BufferMarkRef) => {
         shared.materialized += 1;
         return materializeMark(buffers, ref.run, ref.i, transform);
@@ -93,7 +122,11 @@ function view(
         buffers,
         transform,
         index: shared.index,
-        guides: options.guides ?? [],
+        // the guides are in the layout's space too: they follow the transform (a map's graticule)
+        get guides() {
+            guides ??= mapGuides(options.guides ?? EMPTY_GUIDES, transform);
+            return guides;
+        },
         frame: options.frame,
         get marks() {
             if (!all) {
@@ -114,7 +147,11 @@ function view(
         },
         hit(x, y) {
             const ref = shared.index.hit(x, y, transform, slop);
-            return ref ? materialize(ref) : null;
+            if (ref) return materialize(ref);
+            const point = options.hitFallback?.(x, y, transform);
+            if (!point) return null;
+            const found = refOf(point);
+            return found ? materialize(found) : null;
         },
         materialize,
         marksIn(left, top, right, bottom) {

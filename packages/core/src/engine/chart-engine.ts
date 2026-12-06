@@ -257,6 +257,9 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     const warmIndexes = () => {
         if (stopWarming || !host || users === 0 || hitReady()) return;
         stopWarming = runWhenIdle(host, (stop) => {
+            // not during a gesture: a buffer layout's steps may make new buffers (a 3D camera's),
+            // and their index is wanted at rest (Epic H)
+            if (chartLayout && (drag || zooming)) return false;
             // a buffer layout's index is built in one go (a query builds it too, when asked first)
             bufferIndexOf()?.build();
             for (const index of chartLayout

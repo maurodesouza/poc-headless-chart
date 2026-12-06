@@ -17,21 +17,31 @@
 // + and - zoom, 0 resets the view. A region focused off the view brings the view to it.
 import { cameraOf, createCameraCommands } from "../camera/camera-commands.ts";
 import type { CommandResult } from "../commands/command-types.ts";
+import {
+    affineTransform,
+    type ViewTransform,
+} from "../coord/view-transform.ts";
 import type { ChartData } from "../data/create-chart-data.ts";
 import type { AnnouncedChange } from "../keyboard/announcement.ts";
 import { KEYBOARD_META } from "../keyboard/announcement.ts";
 import type { KeyAction, KeymapEntry } from "../keyboard/keymap.ts";
 import { navigateGroups } from "../keyboard/navigate-groups.ts";
 import type {
+    BufferLayout,
     ChartLayout,
     LayoutGestureContext,
     LayoutInput,
 } from "../marks/chart-layout.ts";
+import { isBufferView } from "../marks/create-buffer-view.ts";
+import { createMarkBuffersBuilder } from "../marks/create-mark-buffers-builder.ts";
+import type { LayoutView } from "../marks/layout-view.ts";
+import type { Guide, LayoutFrame } from "../marks/mark.ts";
 import {
-    createLayoutView,
-    type LayoutView,
-} from "../marks/create-layout-view.ts";
-import type { Guide, LayoutFrame, Mark } from "../marks/mark.ts";
+    type CircleRun,
+    columnAt,
+    indexAt,
+    type MarkRun,
+} from "../marks/mark-buffers.ts";
 import type { Camera, ChartState, PointRef } from "../model/chart-types.ts";
 import type { RunOptions } from "../model/create-chart-model.ts";
 import {
@@ -145,16 +155,6 @@ interface Fit {
     readonly groups: readonly (readonly PointRef[])[];
 }
 
-const transformRing = (ring: Float64Array, fit: Fit): Float64Array => {
-    const out = new Float64Array(ring.length);
-    const { scale, mx, my, cx, cy } = fit;
-    for (let i = 0; i < ring.length; i += 2) {
-        out[i] = cx + ((ring[i] as number) - mx) * scale;
-        out[i + 1] = cy - ((ring[i + 1] as number) - my) * scale;
-    }
-    return out;
-};
-
 /** Creates the geographic family's layout. */
 export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
     const { features } = options;
@@ -257,28 +257,21 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
         });
     };
 
-    function view(input: LayoutInput): LayoutView {
-        const { state, data, plot } = input;
+    /**
+     * How the plane fits in the plot now: a flat map's axes, a globe's camera distance. A zoom or
+     * a pan changes only this fit, the view transform of the plane (Epic H, #43: the ECharts roam
+     * idea); the projection ran once per data (a flat map) or per turn (a globe).
+     */
+    function fitOf(input: LayoutInput): Fit {
+        const { state, plot } = input;
         const camera = globe ? cameraOf(state, home) : undefined;
         const plane = planeOf(camera);
-        const { projection } = plane;
-        // the plane's box to show: a flat map's axes, a globe's camera distance
         let box: readonly [number, number, number, number];
         if (camera) {
             const d = camera.distance;
             box = [-d, -d, d, d];
         } else {
-            const xAxis = input.axisBy[xAxisId];
-            const yAxis = input.axisBy[yAxisId];
-            box =
-                xAxis && yAxis
-                    ? [
-                          xAxis.domain[0],
-                          yAxis.domain[0],
-                          xAxis.domain[1],
-                          yAxis.domain[1],
-                      ]
-                    : plane.extent;
+            box = boxOf(input) ?? plane.extent;
         }
         const width = Math.max(1, plot.width - 2 * margin);
         const height = Math.max(1, plot.height - 2 * margin);
@@ -286,13 +279,11 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
             width / Math.max(1e-12, box[2] - box[0]),
             height / Math.max(1e-12, box[3] - box[1]),
         );
-        const visible = state.series.filter((entry) => !entry.hidden);
-        const regionSeries = visible.find((entry) => entry.kind === "region");
-        const pointSeries = visible.filter(
-            (entry) => entry.kind === "geo-point",
+        const regionSeries = state.series.find(
+            (entry) => !entry.hidden && entry.kind === "region",
         );
-        const current: Fit = {
-            projection,
+        return {
+            projection: plane.projection,
             scale,
             mx: (box[0] + box[2]) / 2,
             my: (box[1] + box[3]) / 2,
@@ -300,16 +291,111 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
             cy: plot.y + plot.height / 2,
             plot,
             regionId: regionSeries?.id,
-            groups: [],
+            groups: fit?.groups ?? [],
         };
-        const left = plot.x;
-        const right = plot.x + plot.width;
-        const top = plot.y;
-        const bottom = plot.y + plot.height;
-        const toX = (x: number) => current.cx + (x - current.mx) * scale;
-        const toY = (y: number) => current.cy - (y - current.my) * scale;
+    }
 
-        const marks: Mark[] = [];
+    /** the simplification level of a fit: one per power of two of its scale */
+    const levelOf = (at: Fit) => Math.round(Math.log2(at.scale));
+
+    /** a point series' run on the plane, kept while its data and the projection hold */
+    const pointRuns = new Map<
+        string,
+        {
+            revision: number;
+            projection: Projection;
+            run: CircleRun;
+            refs: PointRef[];
+        }
+    >();
+    const pointRunOf = (
+        seriesId: string,
+        series: number,
+        data: ChartData,
+        projection: Projection,
+    ) => {
+        const points = data.get(seriesId);
+        if (!points) return undefined;
+        const cached = pointRuns.get(seriesId);
+        if (
+            cached &&
+            cached.revision === points.revision &&
+            cached.projection === projection &&
+            columnAt(cached.run.series, 0) === series
+        )
+            return cached;
+        const xy = planePoints(seriesId, data, projection);
+        if (!xy) return undefined;
+        const sizes = points.fields?.size;
+        const values = points.fields?.value;
+        let largest = 0;
+        if (sizes) for (const size of sizes) if (size > largest) largest = size;
+        let valid = 0;
+        for (let i = 0; i < points.length; i++)
+            if (!Number.isNaN(xy[2 * i] as number)) valid += 1;
+        const cx = new Float64Array(valid);
+        const cy = new Float64Array(valid);
+        const index = new Float64Array(valid);
+        const value = new Float64Array(valid);
+        const radius = sizes ? new Float64Array(valid) : undefined;
+        const refs: PointRef[] = [];
+        let at = 0;
+        for (let i = 0; i < points.length; i++) {
+            const px = xy[2 * i] as number;
+            if (Number.isNaN(px)) continue;
+            cx[at] = px;
+            cy[at] = xy[2 * i + 1] as number;
+            index[at] = i;
+            const size = sizes?.[i];
+            value[at] = values?.[i] ?? size ?? Number.NaN;
+            if (radius)
+                radius[at] =
+                    size !== undefined && largest > 0
+                        ? Math.max(
+                              1,
+                              maxRadius *
+                                  Math.sqrt(Math.max(0, size) / largest),
+                          )
+                        : pointRadius;
+            refs.push({ seriesId, index: i });
+            at += 1;
+        }
+        const run: CircleRun = Object.freeze({
+            kind: "circle",
+            length: valid,
+            series,
+            index: valid === points.length ? 0 : index,
+            anchorX: cx,
+            anchorY: cy,
+            value,
+            part: 0,
+            cx,
+            cy,
+            r: radius ?? pointRadius,
+        });
+        const entry = { revision: points.revision, projection, run, refs };
+        pointRuns.set(seriesId, entry);
+        return entry;
+    };
+
+    /**
+     * The map's marks as buffers on the projection's plane (Epic H, #43): the regions simplified
+     * to the fit's level (laid out again only when the level changes, or a globe turns), the
+     * points as one circle run per series (projected once per data), the sphere, graticule and
+     * land as guides on the plane too. The plane's y grows north: the transform flips it.
+     */
+    function buffers(input: LayoutInput): BufferLayout {
+        const { state, data, plot } = input;
+        const current = fitOf(input);
+        const camera = globe ? cameraOf(state, home) : undefined;
+        const plane = planeOf(camera);
+        const { projection } = plane;
+        const visible = state.series.filter((entry) => !entry.hidden);
+        const regionSeries = visible.find((entry) => entry.kind === "region");
+        const pointSeries = visible.filter(
+            (entry) => entry.kind === "geo-point",
+        );
+        const builder = createMarkBuffersBuilder();
         const guides: Guide[] = [];
         guides.push(
             Object.freeze({
@@ -317,10 +403,10 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
                 index: 0,
                 shape: Object.freeze({
                     type: "polygon" as const,
-                    rings: [transformRing(plane.outline, current)],
+                    rings: [plane.outline],
                 }),
-                x: current.cx,
-                y: current.cy,
+                x: current.mx,
+                y: current.my,
                 value: 0,
             }),
         );
@@ -331,7 +417,7 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
                     index: lineIndex,
                     shape: Object.freeze({
                         type: "polyline" as const,
-                        points: transformRing(line, current),
+                        points: line,
                         width: 1,
                     }),
                     x: Number.NaN,
@@ -341,54 +427,44 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
             );
         });
 
-        // regions: simplified to the level's tolerance, the ones outside the plot left out
-        const level = Math.round(Math.log2(scale));
+        // regions: simplified to the level's tolerance (every one: the painters cull)
+        const level = levelOf(current);
         const rings = plane.simplified(level, tolerance / 2 ** level);
         const stored = regionSeries ? data.get(regionSeries.id) : undefined;
         const tones = toneScale(regionSeries?.id, data);
         features.forEach((_feature, featureIndex) => {
-            const x0 = toX(plane.bounds[4 * featureIndex] as number);
-            const x1 = toX(plane.bounds[4 * featureIndex + 2] as number);
-            const y0 = toY(plane.bounds[4 * featureIndex + 3] as number);
-            const y1 = toY(plane.bounds[4 * featureIndex + 1] as number);
-            if (!(x1 >= left && x0 <= right && y1 >= top && y0 <= bottom))
-                return;
-            const screen = (rings[featureIndex] ?? []).map((ring) =>
-                transformRing(ring, current),
-            );
-            if (screen.length === 0) return;
-            const shape = Object.freeze({
-                type: "polygon" as const,
-                rings: screen,
-            });
+            const featureRings = rings[featureIndex] ?? [];
+            if (featureRings.length === 0) return;
             const anchor = projection.project(
                 anchors[2 * featureIndex] as number,
                 anchors[2 * featureIndex + 1] as number,
             );
-            const ax = anchor ? toX(anchor[0]) : (screen[0]?.[0] as number);
-            const ay = anchor ? toY(anchor[1]) : (screen[0]?.[1] as number);
+            const ax = anchor ? anchor[0] : (featureRings[0]?.[0] as number);
+            const ay = anchor ? anchor[1] : (featureRings[0]?.[1] as number);
             if (stored && regionSeries && featureIndex < stored.length) {
                 const value = stored.y[featureIndex] as number;
                 const tone = tones?.tone(value);
-                marks.push(
-                    Object.freeze({
-                        seriesId: regionSeries.id,
-                        index: featureIndex,
-                        shape,
-                        x: ax,
-                        y: ay,
+                builder
+                    .mark(
+                        regionSeries.id,
+                        featureIndex,
+                        ax,
+                        ay,
                         value,
-                        ...(tone !== undefined && !Number.isNaN(tone)
+                        tone !== undefined && !Number.isNaN(tone)
                             ? { tone }
-                            : {}),
-                    }),
-                );
+                            : undefined,
+                    )
+                    .polygon(featureRings);
             } else {
                 guides.push(
                     Object.freeze({
                         kind: "land",
                         index: featureIndex,
-                        shape,
+                        shape: Object.freeze({
+                            type: "polygon" as const,
+                            rings: featureRings,
+                        }),
                         x: ax,
                         y: ay,
                         value: featureIndex,
@@ -396,12 +472,13 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
                 );
             }
         });
+        const regionBuffers = builder.finish();
 
-        // points and bubbles over the regions
+        // points and bubbles over the regions, one run per series
         const groups: PointRef[][] = [];
         if (regionSeries) {
             groups.push(
-                // every region with a value, drawn or not: the order reaches the ones off the view
+                // every region with a value: the order reaches the ones off the view
                 order
                     .filter(
                         (featureIndex) => featureIndex < (stored?.length ?? 0),
@@ -412,49 +489,21 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
                     })),
             );
         }
+        const seriesIds = [...regionBuffers.seriesIds];
+        const runs: MarkRun[] = [...regionBuffers.runs];
+        let count = regionBuffers.count;
         for (const series of pointSeries) {
-            const points = data.get(series.id);
-            const xy = planePoints(series.id, data, projection);
-            if (!points || !xy) continue;
-            const sizes = points.fields?.size;
-            const values = points.fields?.value;
-            let largest = 0;
-            if (sizes)
-                for (const size of sizes) if (size > largest) largest = size;
-            const group: PointRef[] = [];
-            for (let i = 0; i < points.length; i++) {
-                const px = xy[2 * i] as number;
-                if (Number.isNaN(px)) continue;
-                const x = toX(px);
-                const y = toY(xy[2 * i + 1] as number);
-                const size = sizes?.[i];
-                const r =
-                    size !== undefined && largest > 0
-                        ? Math.max(
-                              1,
-                              maxRadius *
-                                  Math.sqrt(Math.max(0, size) / largest),
-                          )
-                        : pointRadius;
-                if (
-                    x + r < left ||
-                    x - r > right ||
-                    y + r < top ||
-                    y - r > bottom
-                )
-                    continue;
-                // not frozen: a hundred thousand points are made on every view
-                marks.push({
-                    seriesId: series.id,
-                    index: i,
-                    shape: { type: "circle", cx: x, cy: y, r },
-                    x,
-                    y,
-                    value: values?.[i] ?? size ?? Number.NaN,
-                });
-                group.push({ seriesId: series.id, index: i });
-            }
-            groups.push(group);
+            const entry = pointRunOf(
+                series.id,
+                seriesIds.length,
+                data,
+                projection,
+            );
+            if (!entry) continue;
+            seriesIds.push(series.id);
+            runs.push(entry.run);
+            count += entry.run.length;
+            groups.push(entry.refs);
         }
         fit = { ...current, groups };
 
@@ -462,33 +511,47 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
             ...plot,
             cx: current.cx,
             cy: current.cy,
-            radius: globe ? scale : Math.min(plot.width, plot.height) / 2,
+            radius: globe
+                ? current.scale
+                : Math.min(plot.width, plot.height) / 2,
             innerRadius: 0,
         });
         const regionId = regionSeries?.id;
-        const base = createLayoutView({
-            marks,
+        return {
+            buffers: Object.freeze({
+                runs: Object.freeze(runs),
+                seriesIds: Object.freeze(seriesIds),
+                parts: regionBuffers.parts,
+                count,
+            }),
             guides,
             frame,
             slop: 2,
-            hittable: (mark) => mark.seriesId !== regionId,
-        });
-        return Object.freeze({
-            ...base,
-            hit(x: number, y: number) {
-                const point = base.hit(x, y);
-                if (point || !regionId) return point;
-                const position = invertWith(current, x, y);
-                if (!position) return null;
-                const featureIndex = index.find(position[0], position[1]);
-                return featureIndex >= 0
-                    ? (base.markOf({
-                          seriesId: regionId,
-                          index: featureIndex,
-                      }) ?? null)
-                    : null;
-            },
-        });
+            // regions answer through the point-in-polygon index on the true geometry
+            hittable: (run) => run.kind === "circle",
+            ...(regionId
+                ? {
+                      hitFallback: (
+                          x: number,
+                          y: number,
+                          transform: ViewTransform,
+                      ) => {
+                          const position = projection.invert(
+                              transform.x.invert(x),
+                              transform.y.invert(y),
+                          );
+                          if (!position) return null;
+                          const featureIndex = index.find(
+                              position[0],
+                              position[1],
+                          );
+                          return featureIndex >= 0
+                              ? { seriesId: regionId, index: featureIndex }
+                              : null;
+                      },
+                  }
+                : {}),
+        };
     }
 
     const invertWith = (at: Fit, x: number, y: number) =>
@@ -604,6 +667,7 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
         );
     };
 
+    /** the nearest mark of the focused series in a compass direction, read from the buffers */
     const nearest = (
         view: LayoutView,
         focused: PointRef,
@@ -611,28 +675,43 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
     ): PointRef | null => {
         const from = view.markOf(focused);
         if (!from) return null;
-        let best: Mark | null = null;
+        let best: PointRef | null = null;
         let bestScore = Number.POSITIVE_INFINITY;
-        for (const mark of view.marks) {
-            if (
-                mark.seriesId !== focused.seriesId ||
-                mark.index === focused.index
-            )
-                continue;
-            const dx = mark.x - from.x;
-            const dy = mark.y - from.y;
+        const consider = (index: number, x: number, y: number) => {
+            if (index === focused.index) return;
+            const dx = x - from.x;
+            const dy = y - from.y;
             const along = dx * direction[0] + dy * direction[1];
-            if (along <= 0) continue;
+            if (along <= 0) return;
             const across = Math.abs(dx * direction[1] - dy * direction[0]);
             // within the direction's quarter, the closest, the ones off its line weigh more
-            if (across > along * 1.5) continue;
+            if (across > along * 1.5) return;
             const score = along + 2 * across;
             if (score < bestScore) {
                 bestScore = score;
-                best = mark;
+                best = { seriesId: focused.seriesId, index };
             }
+        };
+        if (isBufferView(view)) {
+            const { buffers, transform } = view;
+            const series = buffers.seriesIds.indexOf(focused.seriesId);
+            for (const run of buffers.runs) {
+                for (let i = 0; i < run.length; i++) {
+                    if (columnAt(run.series, i) !== series) continue;
+                    consider(
+                        indexAt(run, i),
+                        transform.x.map(columnAt(run.anchorX, i)),
+                        transform.y.map(columnAt(run.anchorY, i)),
+                    );
+                }
+            }
+            return best;
         }
-        return best ? { seriesId: best.seriesId, index: best.index } : null;
+        for (const mark of view.marks) {
+            if (mark.seriesId === focused.seriesId)
+                consider(mark.index, mark.x, mark.y);
+        }
+        return best;
     };
 
     const layout: GeoChartLayout = {
@@ -641,7 +720,26 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
         index,
         projection: () => fit?.projection ?? planeOf(undefined).projection,
         invert: (x, y) => (fit ? invertWith(fit, x, y) : null),
-        view,
+        buffers,
+        // the simplification level, and a globe's turn (its projection)
+        layoutKey(input) {
+            const current = fitOf(input);
+            const camera = globe ? cameraOf(input.state, home) : undefined;
+            return camera
+                ? [levelOf(current), camera.yaw, camera.pitch]
+                : [levelOf(current)];
+        },
+        transform(input) {
+            const current = fitOf(input);
+            // the latest fit for the gestures and the keyboard (its groups from the last layout)
+            fit = current;
+            return affineTransform(
+                current.scale,
+                current.cx - current.mx * current.scale,
+                -current.scale,
+                current.cy + current.my * current.scale,
+            );
+        },
         keymap: () => GEO_KEYMAP,
         extent: (axisId) => extentAxis(axisId),
         key(context) {

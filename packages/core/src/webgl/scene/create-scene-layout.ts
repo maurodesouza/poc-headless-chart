@@ -15,19 +15,25 @@ import {
     cameraOf,
     createCameraCommands,
 } from "../../camera/camera-commands.ts";
-import type { ChartData } from "../../data/create-chart-data.ts";
+import { identityTransform } from "../../coord/view-transform.ts";
+import type { ChartData, StoredSeries } from "../../data/create-chart-data.ts";
 import type { AnnouncedChange } from "../../keyboard/announcement.ts";
 import { KEYBOARD_META } from "../../keyboard/announcement.ts";
 import type { KeymapEntry } from "../../keyboard/keymap.ts";
 import { keymapOf } from "../../keyboard/keymap.ts";
 import { navigateGroups } from "../../keyboard/navigate-groups.ts";
-import type { ChartLayout, LayoutInput } from "../../marks/chart-layout.ts";
-import {
-    createLayoutView,
-    type LayoutView,
-} from "../../marks/create-layout-view.ts";
-import type { Guide, Mark } from "../../marks/mark.ts";
-import type { Camera, PointRef } from "../../model/chart-types.ts";
+import type {
+    BufferLayout,
+    ChartLayout,
+    LayoutInput,
+} from "../../marks/chart-layout.ts";
+import type { Guide } from "../../marks/mark.ts";
+import type { CircleRun, MarkRun } from "../../marks/mark-buffers.ts";
+import type {
+    Camera,
+    PointRef,
+    SeriesDescriptor,
+} from "../../model/chart-types.ts";
 import { createSequentialScale } from "../../scale/create-sequential-scale.ts";
 import type { Range } from "../../scale/range.ts";
 import { linearTicks } from "../../tick/linear-ticks.ts";
@@ -71,6 +77,8 @@ export interface Scene {
 export interface SceneChartLayout extends ChartLayout {
     /** the last view's scene (the painter's input), or null before the first view */
     scene(): Scene | null;
+    /** points projected on the CPU so far: only when the marks are read, never on a camera step */
+    projected(): number;
 }
 
 const KEY_ZOOM = 0.8;
@@ -279,7 +287,15 @@ export function createSceneLayout(
         return scene;
     };
 
-    function view(input: LayoutInput): LayoutView {
+    /** points projected on the CPU so far (a report and a test: a camera step projects none) */
+    let projectedPoints = 0;
+
+    /** the scene the painter draws, for the state now: no projection, the camera as uniforms */
+    function sceneOf(input: LayoutInput): {
+        camera: SceneCamera;
+        visible: SeriesDescriptor[];
+        series: SceneSeries[];
+    } {
         const { state, data, plot } = input;
         const camera = createCamera(cameraOf(state, home), plot);
         const domains = domainsOf(input);
@@ -289,8 +305,6 @@ export function createSceneLayout(
                 (entry.kind === "scatter-3d" || entry.kind === "surface"),
         );
         const series: SceneSeries[] = [];
-        const marks: { mark: Mark; depth: number }[] = [];
-        const nextGroups: PointRef[][] = [];
         for (const entry of visible) {
             const scene = sceneSeriesOf(
                 entry.id,
@@ -298,64 +312,194 @@ export function createSceneLayout(
                 data,
                 domains,
             );
-            const stored = data.get(entry.id);
-            if (!scene || !stored) continue;
-            series.push(scene);
-            const zs = stored.fields?.z;
-            const n = stored.length;
-            const columns =
-                entry.kind === "surface"
-                    ? columnsOf(zs ?? new Float64Array(n), n)
-                    : n;
-            const radius = entry.kind === "surface" ? 3 : pointRadius;
-            let row: PointRef[] = [];
-            for (let i = 0; i < n; i++) {
-                const px = scene.positions[3 * i] as number;
-                const py = scene.positions[3 * i + 1] as number;
-                const pz = scene.positions[3 * i + 2] as number;
-                const at = camera.project(px, py, pz);
-                if (at && Number.isFinite(px + py + pz)) {
-                    const fields: { readonly [name: string]: number } =
-                        entry.kind === "surface"
-                            ? {
-                                  z: zs?.[i] as number,
-                                  row: Math.floor(i / columns),
-                                  column: i % columns,
-                              }
-                            : { z: zs?.[i] as number };
-                    marks.push({
-                        depth: camera.depthOf(px, py, pz),
-                        mark: {
-                            seriesId: entry.id,
-                            index: i,
-                            shape: {
-                                type: "circle",
-                                cx: at[0],
-                                cy: at[1],
-                                r: radius,
-                            },
-                            x: at[0],
-                            y: at[1],
-                            value: stored.y[i] as number,
-                            ...(scene.tones
-                                ? { tone: scene.tones[i] as number }
-                                : {}),
-                            fields,
-                        },
-                    });
-                    row.push({ seriesId: entry.id, index: i });
-                }
+            if (scene) series.push(scene);
+        }
+        last = { camera, plot, series, selected: state.selection };
+        return { camera, visible, series };
+    }
+
+    /**
+     * The scene's points as buffers (Epic H, #43): one circle run per kind, its columns projected
+     * on the CPU only when first read (a hover, the focus, the data table, `Chart.Marks`), far
+     * points first. A camera step makes new buffers and projects nothing: the WebGL painter draws
+     * the scene with the camera as uniforms, and the engine builds the index at rest (decision 49
+     * revisited). The guides (the cube's edges, the axes' ticks) are a few dozen points,
+     * projected at once.
+     */
+    function buffers(input: LayoutInput): BufferLayout {
+        const { data, plot } = input;
+        const { camera, visible, series } = sceneOf(input);
+        const domains = domainsOf(input);
+        const seriesIds: string[] = [];
+        const nextGroups: PointRef[][] = [];
+        const runs: MarkRun[] = [];
+        for (const kind of ["scatter-3d", "surface"] as const) {
+            const members: {
+                series: number;
+                scene: SceneSeries;
+                stored: StoredSeries;
+                columns: number;
+            }[] = [];
+            let length = 0;
+            for (const entry of visible) {
+                if (entry.kind !== kind) continue;
+                const scene = series.find((item) => item.seriesId === entry.id);
+                const stored = data.get(entry.id);
+                if (!scene || !stored) continue;
+                const n = stored.length;
+                const zs = stored.fields?.z;
+                const columns =
+                    kind === "surface"
+                        ? columnsOf(zs ?? new Float64Array(n), n)
+                        : n;
+                members.push({
+                    series: seriesIds.length,
+                    scene,
+                    stored,
+                    columns,
+                });
+                seriesIds.push(entry.id);
                 // a scatter is one group; a surface's rows are groups (Up and Down change row)
-                if (entry.kind === "surface" && (i + 1) % columns === 0) {
-                    nextGroups.push(row);
-                    row = [];
+                let row: PointRef[] = [];
+                for (let i = 0; i < n; i++) {
+                    const p = scene.positions;
+                    const finite = Number.isFinite(
+                        (p[3 * i] as number) +
+                            (p[3 * i + 1] as number) +
+                            (p[3 * i + 2] as number),
+                    );
+                    if (finite) {
+                        row.push({ seriesId: entry.id, index: i });
+                        length += 1;
+                    }
+                    if (kind === "surface" && (i + 1) % columns === 0) {
+                        nextGroups.push(row);
+                        row = [];
+                    }
                 }
+                if (row.length > 0) nextGroups.push(row);
             }
-            if (row.length > 0) nextGroups.push(row);
+            if (length === 0) continue;
+            const radius = kind === "surface" ? 3 : pointRadius;
+            let columns:
+                | {
+                      series: Float64Array;
+                      index: Float64Array;
+                      cx: Float64Array;
+                      cy: Float64Array;
+                      value: Float64Array;
+                      tone: Float64Array;
+                      fields: { [name: string]: Float64Array };
+                  }
+                | undefined;
+            // projected, depth sorted, on the first read of any column
+            const project = () => {
+                if (columns) return columns;
+                const entries: { s: number; i: number; depth: number }[] = [];
+                for (const member of members) {
+                    const p = member.scene.positions;
+                    for (let i = 0; i < member.stored.length; i++) {
+                        const px = p[3 * i] as number;
+                        const py = p[3 * i + 1] as number;
+                        const pz = p[3 * i + 2] as number;
+                        if (!Number.isFinite(px + py + pz)) continue;
+                        entries.push({
+                            s: member.series,
+                            i,
+                            depth: camera.depthOf(px, py, pz),
+                        });
+                    }
+                }
+                // far marks first: a hit (the later on a tie) and the overlay pick the nearest
+                entries.sort((a, b) => b.depth - a.depth);
+                const n = entries.length;
+                const out = {
+                    series: new Float64Array(n),
+                    index: new Float64Array(n),
+                    cx: new Float64Array(n),
+                    cy: new Float64Array(n),
+                    value: new Float64Array(n),
+                    tone: new Float64Array(n),
+                    fields: (kind === "surface"
+                        ? {
+                              z: new Float64Array(n),
+                              row: new Float64Array(n),
+                              column: new Float64Array(n),
+                          }
+                        : { z: new Float64Array(n) }) as {
+                        [name: string]: Float64Array;
+                    },
+                };
+                entries.forEach((entry, k) => {
+                    const member = members.find(
+                        (item) => item.series === entry.s,
+                    ) as (typeof members)[number];
+                    const p = member.scene.positions;
+                    const i = entry.i;
+                    const at = camera.project(
+                        p[3 * i] as number,
+                        p[3 * i + 1] as number,
+                        p[3 * i + 2] as number,
+                    );
+                    out.series[k] = entry.s;
+                    out.index[k] = i;
+                    out.cx[k] = at ? at[0] : Number.NaN;
+                    out.cy[k] = at ? at[1] : Number.NaN;
+                    out.value[k] = member.stored.y[i] as number;
+                    out.tone[k] = (member.scene.tones?.[i] ?? 0) as number;
+                    const z = member.stored.fields?.z?.[i] as number;
+                    (out.fields.z as Float64Array)[k] = z;
+                    if (kind === "surface") {
+                        (out.fields.row as Float64Array)[k] = Math.floor(
+                            i / member.columns,
+                        );
+                        (out.fields.column as Float64Array)[k] =
+                            i % member.columns;
+                    }
+                });
+                projectedPoints += n;
+                columns = out;
+                return out;
+            };
+            const run = {
+                kind: "circle" as const,
+                length,
+                part: 0,
+                r: radius,
+                get series() {
+                    return project().series;
+                },
+                get index() {
+                    return project().index;
+                },
+                get anchorX() {
+                    return project().cx;
+                },
+                get anchorY() {
+                    return project().cy;
+                },
+                get cx() {
+                    return project().cx;
+                },
+                get cy() {
+                    return project().cy;
+                },
+                get value() {
+                    return project().value;
+                },
+                get fields() {
+                    return project().fields;
+                },
+            };
+            if (kind === "surface") {
+                Object.defineProperty(run, "tone", {
+                    get: () => project().tone,
+                    enumerable: true,
+                });
+            }
+            runs.push(run as CircleRun);
         }
         groups = nextGroups;
-        // far marks first: a hit (the later on a tie) and the overlay pick the nearest
-        marks.sort((a, b) => b.depth - a.depth);
 
         const guides: Guide[] = [];
         const corner = (x: number, y: number, z: number) =>
@@ -416,9 +560,15 @@ export function createSceneLayout(
         axisTicks("tick-z", domains.z, (t) => [nearX, -1, t]);
         axisTicks("tick-y", domains.y, (t) => [-nearX, t, nearZ]);
 
-        last = { camera, plot, series, selected: state.selection };
-        return createLayoutView({
-            marks: marks.map((entry) => entry.mark),
+        let count = 0;
+        for (const run of runs) count += run.length;
+        return {
+            buffers: Object.freeze({
+                runs: Object.freeze(runs),
+                seriesIds: Object.freeze(seriesIds),
+                parts: Object.freeze([]),
+                count,
+            }),
             guides,
             frame: {
                 ...plot,
@@ -428,14 +578,22 @@ export function createSceneLayout(
                 innerRadius: 0,
             },
             slop: 3,
-        });
+        };
     }
 
     const layout: SceneChartLayout = {
         family: "3d",
         commands,
         scene: () => last,
-        view,
+        projected: () => projectedPoints,
+        buffers,
+        // a camera step places the points again (lazily: projected only when read)
+        layoutKey: (input) => [input.state.camera],
+        transform(input) {
+            // the painter's scene follows every step; the marks' buffers do not project
+            sceneOf(input);
+            return identityTransform();
+        },
         keymap: sceneKeymap,
         key(context) {
             const { action, focused } = context;
