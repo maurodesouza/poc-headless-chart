@@ -224,6 +224,16 @@ describe("the marks painter on the pipeline", () => {
         }
     });
 
+    it("makes no mark as an object to paint a step: it reads only the buffers", () => {
+        const chart = painted();
+        const view = chart.engine.get("view").layout;
+        if (!view || !isBufferView(view)) throw new Error("not a buffer view");
+        const before = view.materialized();
+        wheel(chart.engine, chart.element, chart.fake);
+        drag(chart.element, chart.fake);
+        expect(view.materialized()).toBe(before);
+    });
+
     it("samples past the step's budget, then blends the exact frame in at rest", () => {
         const chart = painted({ stepMarks: 2 });
         wheel(chart.engine, chart.element, chart.fake);

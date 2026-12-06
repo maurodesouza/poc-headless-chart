@@ -281,7 +281,12 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
         if (!surface || !surfaceContext) {
             prepare(context, store);
             const result = draw(context, source, {});
-            shown = { ...source, size, exact: true };
+            shown = {
+                buffers: source.buffers,
+                transform: source.transform,
+                size,
+                exact: true,
+            };
             stats = {
                 ...stats,
                 paints: stats.paints + 1,
@@ -334,7 +339,12 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
                 later(chunk);
                 return;
             }
-            shown = { ...source, size, exact: true };
+            shown = {
+                buffers: source.buffers,
+                transform: source.transform,
+                size,
+                exact: true,
+            };
             stats = {
                 ...stats,
                 paints: stats.paints + 1,
@@ -377,7 +387,12 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
             const rate = result.marks / spent;
             measuredRate = measuredRate > 0 ? (measuredRate + rate) / 2 : rate;
         }
-        shown = { ...source, size, exact: level === 0 };
+        shown = {
+            buffers: source.buffers,
+            transform: source.transform,
+            size,
+            exact: level === 0,
+        };
         stats = {
             ...stats,
             paints: stats.paints + 1,
