@@ -44,7 +44,14 @@ export interface MarksPainter {
     destroy(): void;
 }
 
-/** Paints marks on a context in CSS pixels; consecutive marks of the same look share a path. */
+/** marks per path at most: a path of tens of thousands of subpaths fills far slower than many */
+const PATH_CHUNK = 256;
+
+/**
+ * Paints marks on a context in CSS pixels; consecutive marks of the same look share a path, in
+ * chunks. A polygon (rings with holes) is filled alone, even-odd; the other shapes share a path
+ * filled non-zero, so overlapping marks of one look never cancel out.
+ */
 export function paintMarks(
     context: CanvasRenderingContext2D,
     marks: readonly Mark[],
@@ -53,12 +60,14 @@ export function paintMarks(
     let batches = 0;
     let current: MarkStyle | null = null;
     let open = false;
+    let traced = 0;
+    let rule: CanvasFillRule = "nonzero";
     const flush = () => {
         if (!open || !current) return;
         context.globalAlpha = current.opacity ?? 1;
         if (current.fill) {
             context.fillStyle = current.fill;
-            context.fill("evenodd");
+            context.fill(rule);
         }
         if (current.stroke) {
             context.strokeStyle = current.stroke;
@@ -67,19 +76,28 @@ export function paintMarks(
         }
         batches += 1;
         open = false;
+        traced = 0;
     };
     for (const mark of marks) {
         const look = style(mark);
         if (!look) continue;
-        if (look !== current) {
+        const polygon = mark.shape.type === "polygon";
+        if (
+            look !== current ||
+            polygon ||
+            rule === "evenodd" ||
+            traced >= PATH_CHUNK
+        ) {
             flush();
             current = look;
         }
         if (!open) {
             context.beginPath();
             open = true;
+            rule = polygon ? "evenodd" : "nonzero";
         }
         traceMark(context, mark.shape);
+        traced += 1;
     }
     flush();
     context.globalAlpha = 1;

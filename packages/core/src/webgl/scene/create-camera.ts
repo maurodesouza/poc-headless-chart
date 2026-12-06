@@ -83,7 +83,9 @@ export function createCamera(
         forward[0] * eye[0] + forward[1] * eye[1] + forward[2] * eye[2],
         1,
     ];
-    const aspect = frame.height > 0 ? frame.width / frame.height : 1;
+    // an empty frame (before the first measure) draws nothing, but never NaN
+    const aspect =
+        frame.width > 0 && frame.height > 0 ? frame.width / frame.height : 1;
     const f = 1 / Math.tan(fov / 2);
     // biome-ignore format: a matrix reads as its four columns
     const perspective = [

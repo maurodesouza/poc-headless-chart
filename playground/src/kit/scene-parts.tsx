@@ -6,7 +6,8 @@ import { Chart, type Guide, type Mark } from "@poc/chart-react";
 const NUMBER = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const DEGREES = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
 
-export const formatNumber = (value: number) => NUMBER.format(value);
+// `+ 0` turns -0 into 0: no "-0" label
+export const formatNumber = (value: number) => NUMBER.format(value + 0);
 
 /** The camera's announcement, in the app's words. */
 export const cameraSentence = (yaw: number, pitch: number, distance: number) =>
@@ -27,7 +28,7 @@ function TickLabels(props: { kind: string; title: string }) {
                     className="fill-muted text-[10px]"
                 >
                     {guide.index === 0 ? `${props.title} ` : ""}
-                    {NUMBER.format(guide.value)}
+                    {formatNumber(guide.value)}
                 </text>
             )}
         </Chart.Guides>
