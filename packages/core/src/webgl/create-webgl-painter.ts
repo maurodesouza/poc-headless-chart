@@ -17,7 +17,7 @@ import {
     readChartTokens,
 } from "../canvas/read-chart-tokens.ts";
 import type { CommandResult } from "../commands/command-types.ts";
-import type { ChartData, StoredSeries } from "../data/create-chart-data.ts";
+import type { ChartData } from "../data/create-chart-data.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
 import type { ChartView, SeriesView } from "../engine/engine-types.ts";
 import type { SeriesKind } from "../model/chart-types.ts";
@@ -37,7 +37,10 @@ import {
 export interface WebglPainterOptions {
     readonly engine: ChartEngine;
     readonly model: ChartModel;
-    /** the chart's data store: values are uploaded from it, once per stored series */
+    /**
+     * the chart's data store; the values uploaded are each series' mark buffers, the store's own
+     * arrays (Epic G), once per stored series
+     */
     readonly data: ChartData;
     readonly canvas: WebglCanvas;
     /** default: the canvas' window */
@@ -84,9 +87,36 @@ export interface WebglPainter {
     destroy(): void;
 }
 
+/** A series' points: its buffers' columns (the data store's arrays, Epic G). */
+interface PointColumns {
+    readonly x: Float64Array;
+    readonly y: Float64Array;
+    readonly length: number;
+}
+
+/** The columns of a scatter's circles or a line's vertices, or undefined (bars, nothing). */
+function columnsOf(series: SeriesView): PointColumns | undefined {
+    const run = series.buffers.runs[0];
+    if (run?.kind === "circle" && run.cx instanceof Float64Array) {
+        const y = run.cy;
+        return y instanceof Float64Array
+            ? { x: run.cx, y, length: run.length }
+            : undefined;
+    }
+    if (
+        run?.kind === "polyline" &&
+        run.xs instanceof Float64Array &&
+        run.ys instanceof Float64Array
+    ) {
+        return { x: run.xs, y: run.ys, length: run.xs.length };
+    }
+    return undefined;
+}
+
 /** One series' values on the GPU. */
 interface Upload {
-    readonly stored: StoredSeries;
+    /** what was uploaded: the series' columns */
+    readonly stored: PointColumns;
     readonly buffer: WebGLBuffer;
     readonly length: number;
     readonly originX: number;
@@ -120,7 +150,7 @@ const sameKey = (a: readonly unknown[], b: readonly unknown[]) =>
 
 /** Creates the WebGL painter of one canvas, over a chart's engine and data. */
 export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
-    const { engine, model, data, canvas } = options;
+    const { engine, model, canvas } = options;
     const host = options.host ?? webglHostOf(canvas);
     const kinds: readonly SeriesKind[] =
         options.kind === undefined
@@ -135,15 +165,21 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
     /** the series the last paint drew: only their chunks are worth uploading (and waiting for) */
     let drawnIds = new Set<string>();
     /** the drawn series' uploads still arriving */
-    const arriving = (): Upload[] =>
-        [...uploads.entries()]
+    const arriving = (): Upload[] => {
+        const columns = new Map(
+            engine
+                .get("view")
+                .series.map((series) => [series.seriesId, columnsOf(series)]),
+        );
+        return [...uploads.entries()]
             .filter(
                 ([seriesId, upload]) =>
                     drawnIds.has(seriesId) &&
-                    data.get(seriesId) === upload.stored &&
+                    columns.get(seriesId)?.x === upload.stored.x &&
                     upload.uploaded < upload.length,
             )
             .map(([, upload]) => upload);
+    };
     let tokens: ChartTokens | undefined;
     let tokenIds = "";
     const colors = new Map<string, Rgba | null>();
@@ -246,12 +282,13 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
      */
     const uploadOf = (
         context: WebGL2RenderingContext,
-        seriesId: string,
+        series: SeriesView,
     ): Upload | undefined => {
-        const stored = data.get(seriesId);
+        const { seriesId } = series;
+        const stored = columnsOf(series);
         if (!stored) return undefined;
         const known = uploads.get(seriesId);
-        if (known?.stored === stored) {
+        if (known?.stored.x === stored.x && known.stored.y === stored.y) {
             // drawn again after a pause (hidden meanwhile): the rest of it follows
             if (known.uploaded < known.length) scheduleUploads();
             return known;
@@ -392,7 +429,7 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
             const xLine = x && axisLine(x);
             const yLine = y && axisLine(y);
             if (!own || !color || !xLine || !yLine) continue;
-            const upload = uploadOf(context, series.seriesId);
+            const upload = uploadOf(context, series);
             if (!upload || upload.uploaded === 0) continue;
             const count = upload.uploaded;
             const alpha = color[3] * opacityOf(series.seriesId);
@@ -473,7 +510,7 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
                 entry.seriesId,
                 all.axisBy[entry.xAxisId],
                 all.axisBy[entry.yAxisId],
-                data.get(entry.seriesId),
+                entry.buffers,
             ]),
             all.plot,
             all.width,
