@@ -1,5 +1,5 @@
 {
-    "date": "2026-12-05T15:25:01.562Z",
+    "date": "2026-12-06T03:01:48.588Z",
     "machine": {
         "cpu": "Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz",
         "os": "linux 7.0.0-44-generic",
@@ -8,6 +8,7 @@
     "bundler": "vite 8.3.8 (library build, ES module, minified; react and react-dom external), gzip level 9",
     "versions": {
         "echarts": "6.1.0",
+        "echarts-gl": "2.1.0",
         "uplot": "1.6.32",
         "recharts": "3.11.2"
     },
@@ -15,32 +16,62 @@
         {
             "name": "@poc/chart",
             "what": "the core's main entry, everything it exports",
-            "minifiedBytes": 69814,
-            "gzippedBytes": 20963
+            "minifiedBytes": 73555,
+            "gzippedBytes": 22233
         },
         {
             "name": "@poc/chart (a line chart's use)",
             "what": "the core as a line chart uses it: model, data store, engine",
-            "minifiedBytes": 67022,
-            "gzippedBytes": 20036
+            "minifiedBytes": 67178,
+            "gzippedBytes": 20134
         },
         {
             "name": "@poc/chart/canvas",
             "what": "the canvas entry alone (opt-in)",
-            "minifiedBytes": 11590,
-            "gzippedBytes": 4320
+            "minifiedBytes": 20753,
+            "gzippedBytes": 7161
+        },
+        {
+            "name": "@poc/chart/webgl",
+            "what": "the WebGL entry alone (opt-in)",
+            "minifiedBytes": 15014,
+            "gzippedBytes": 5397
+        },
+        {
+            "name": "@poc/chart/worker",
+            "what": "the worker entry alone (opt-in): the page side and the worker side",
+            "minifiedBytes": 27377,
+            "gzippedBytes": 8885
+        },
+        {
+            "name": "@poc/chart/worker (worker side)",
+            "what": "what the worker script ships: `serveWorkerPainter`",
+            "minifiedBytes": 6932,
+            "gzippedBytes": 2627
         },
         {
             "name": "@poc/chart-react",
             "what": "the React adapter with the core it re-exports",
-            "minifiedBytes": 96054,
-            "gzippedBytes": 27468
+            "minifiedBytes": 99793,
+            "gzippedBytes": 28759
         },
         {
             "name": "@poc/chart-react + canvas",
             "what": "the React adapter and its canvas entry",
-            "minifiedBytes": 107854,
-            "gzippedBytes": 31255
+            "minifiedBytes": 119875,
+            "gzippedBytes": 35102
+        },
+        {
+            "name": "@poc/chart-react + webgl",
+            "what": "the React adapter and its WebGL entry",
+            "minifiedBytes": 114782,
+            "gzippedBytes": 33586
+        },
+        {
+            "name": "@poc/chart-react + worker",
+            "what": "the React adapter and its worker entry (page side)",
+            "minifiedBytes": 126625,
+            "gzippedBytes": 36896
         },
         {
             "name": "echarts (full)",
@@ -53,6 +84,18 @@
             "what": "echarts/core with the line and scatter charts, grid, tooltip, data zoom, canvas renderer",
             "minifiedBytes": 756006,
             "gzippedBytes": 213723
+        },
+        {
+            "name": "echarts + echarts-gl (scatterGL)",
+            "what": "echarts/core with scatterGL from echarts-gl/charts, grid, tooltip, data zoom, canvas renderer",
+            "minifiedBytes": 1194380,
+            "gzippedBytes": 317108
+        },
+        {
+            "name": "echarts-gl (full)",
+            "what": "`import \"echarts-gl\"` on top of `import * as echarts from \"echarts\"`",
+            "minifiedBytes": 2289775,
+            "gzippedBytes": 613847
         },
         {
             "name": "uplot",

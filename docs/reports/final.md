@@ -5,7 +5,11 @@ million points per series in SVG, 300 k points on a canvas styled from CSS custo
 keyboard and screen reader layer with no text of its own, and six model API integrations, all
 from the same view. No question came back "no". Two came back with a named gap: the canvas'
 wheel zoom misses the frame rule at its 95th percentile by one frame, and the screen reader pass
-still needs a person.
+still needs a person. Epic C (#17) then asked Q7, whether the architecture matches or beats
+ECharts (canvas and GL) and uPlot from 300 k to 10 M points: **partly**. It is better or equal
+up to 1 M points on zoom and pan, unthrottled and at 4× CPU, and on every line case but two small
+ones; it is worse at 5 M and 10 M on this machine's software GPU, each case with a named cause
+([performance.md](performance.md)).
 
 This page is evidence for the maintainer's decision, not the decision. Nothing in the Fragiola
 guidelines was edited; the proposals are at the end.
@@ -13,7 +17,8 @@ guidelines was edited; the proposals are at the end.
 - Plan and verdict rules: [`docs/plan.md`](../plan.md). Decisions: [`docs/decisions.md`](../decisions.md).
 - Reports: [svg.md](svg.md) (Q1, Q6), [canvas.md](canvas.md) (Q2, Q3),
   [accessibility.md](accessibility.md) (Q4), [model-api.md](model-api.md) (Q5),
-  [zero-deps.md](zero-deps.md), [production-scope.md](production-scope.md).
+  [performance.md](performance.md) (Q7), [zero-deps.md](zero-deps.md),
+  [production-scope.md](production-scope.md).
 - Still open: [screen-readers.md](screen-readers.md) (pending, needs a person).
 - Data: [`data/`](data/). All numbers are reports from one machine (Intel i7-10700F, Chromium
   159 headless); they compare only with each other.
@@ -28,11 +33,16 @@ guidelines was edited; the proposals are at the end.
 | Q4 | Accessibility (keyboard, screen readers, canvas too) | **yes, provisional** | every key on SVG and canvas in e2e (a million-point line and 300 k unsorted points included); axe: 0 violations; the library writes no announcement text (contract test); **the screen reader pass is pending a person** | [accessibility.md](accessibility.md), [screen-readers.md](screen-readers.md) |
 | Q5 | Interaction state through the model API | **yes** | six app scenarios over `run` / `subscribe` / `dispatch` / middleware; ~0.02 ms per gesture step (0.1 ms at 4×) against a 16.7 ms frame | [model-api.md](model-api.md) |
 | Q6 | A pleasant headless API | **yes** | every scenario styled by `className`, `data-*`, children functions and `render` only (contract test on all 15 scenarios); 7 awkward points, all API changes | [svg.md](svg.md#q6-the-headless-api) |
+| Q7 | Match or beat ECharts, ECharts GL and uPlot from 300 k to 10 M points | **partly** | better or equal in 33 of 48 cases: `scatter-1m` zoom 4× 36.8 fps (ECharts 26.4), `line-10m` zoom 1× 53.6 (uPlot 25.8); worse at 5 M and 10 M zoom and pan (canvas 23–37 fps unthrottled against ECharts' progressive 47–55), hover at 5 M and 10 M (the hit test), and three small cases; WebGL unmeasured on a real GPU | [performance.md](performance.md#q7) |
 
 ## Comparison with ECharts and uPlot
 
 Same seeded data, same 992 × 420 px box, same scripted input, same machine and run. This is not
-a claim of being faster: it shows where each gap is, and why.
+a claim of being faster: it shows where each gap is, and why. The table is Epic B's (frame times
+from `requestAnimationFrame`, input awaited); Epic C replaced the harness with presented frames
+from a Chromium trace and 60 Hz input that does not wait (decision 28), changed the canvas
+painter, and re-measured everything up to 10 M points: [performance.md](performance.md) holds the
+current numbers.
 
 | scenario | Fragiola | ECharts 6.1 | uPlot 1.6 |
 | --- | --- | --- | --- |
@@ -46,16 +56,18 @@ a claim of being faster: it shows where each gap is, and why.
 
 Where the gaps are:
 
-- **ECharts is ahead unthrottled on the scatter zoom** (16.8 vs 33 ms p95). Its large mode is
-  progressive and canvas-native; the Fragiola frame carries the paint (5 ms p50, 27 ms p95
-  spikes) *and* React's commit of the SVG overlays in the same frame. A profile of the spikes is
-  the first task of a canvas v1.
+- **ECharts was ahead unthrottled on the scatter zoom** (16.8 vs 33 ms p95). Epic C's trace
+  named the cause (the hover index rebuilt on every step, and every point repainted per step)
+  and fixed it: `scatter-300k` zoom now presents 58.2 fps unthrottled against ECharts' 55.2, and
+  47.1 at 4× against 26.6 ([performance.md](performance.md#causes)).
 - **Under CPU pressure the core's design wins**: precomputed views (`Float32Array` pixels,
   min-max downsampling with a block index, a uniform grid for hits) keep the per-update work
   bounded, where ECharts and uPlot redo more per frame.
-- **Downsampled lines do not need a canvas.** The SVG `line-1m` beats `line-1m-canvas` at 4×
-  (the canvas' stroke rasterization runs outside the measured frame), so lines stay SVG by
-  default and the canvas is for marks that cannot downsample.
+- **Downsampled lines do not need a canvas up to ~1 M points.** In Epic B the SVG `line-1m`
+  beat `line-1m-canvas` at 4× (Skia rasterizing the wide stroke, outside the measured frame).
+  Epic C fills the stroke's ink instead (decision 33), and the canvas now leads past 1 M points
+  (`line-10m` pan 4× 35.8 fps against SVG's 17.8), so lines stay SVG by default and the canvas is
+  the choice for the biggest ones ([which renderer when](performance.md#which-renderer-when)).
 
 ## Costs
 
@@ -76,19 +88,26 @@ library build (ES module, minified, React and React DOM external), gzip level 9.
 
 | subject | minified | gzipped |
 | --- | --- | --- |
-| `@poc/chart` (everything) | 68.2 KB | **20.5 KB** |
-| `@poc/chart`, as a line chart uses it | 65.5 KB | 19.6 KB |
-| `@poc/chart/canvas` (opt-in) | 11.3 KB | **4.2 KB** |
-| `@poc/chart-react` (with the core) | 93.8 KB | **26.8 KB** |
-| `@poc/chart-react` + canvas | 105.3 KB | 30.5 KB |
+| `@poc/chart` (everything) | 71.8 KB | **21.7 KB** |
+| `@poc/chart`, as a line chart uses it | 65.6 KB | 19.7 KB |
+| `@poc/chart/canvas` (opt-in) | 20.3 KB | **7.0 KB** |
+| `@poc/chart/webgl` (opt-in) | 14.7 KB | **5.3 KB** |
+| `@poc/chart/worker` (opt-in, page side) | 26.7 KB | 8.7 KB |
+| `@poc/chart/worker`, worker side | 6.8 KB | 2.6 KB |
+| `@poc/chart-react` (with the core) | 97.5 KB | **28.1 KB** |
+| `@poc/chart-react` + canvas | 117.1 KB | 34.3 KB |
+| `@poc/chart-react` + WebGL | 112.1 KB | 32.8 KB |
+| `@poc/chart-react` + worker | 123.7 KB | 36.0 KB |
 | ECharts, full | 1 497.9 KB | 420.5 KB |
 | ECharts, tree-shaken line + scatter | 738.3 KB | 208.7 KB |
+| ECharts + ECharts GL (`scatterGL`) | 1 166.4 KB | 309.7 KB |
+| ECharts GL, full | 2 236.1 KB | 599.5 KB |
 | uPlot | 70.4 KB | 24.2 KB |
 | Recharts 3.11, a line chart | 604.8 KB | 144.9 KB |
 
-The whole React stack with the canvas is about uPlot's size and a seventh of a tree-shaken
+The whole React stack with the canvas is about one and a half uPlots and a sixth of a tree-shaken
 ECharts; the POC has fewer chart types than either, so this is a size class, not a win. The core
-barely shakes (a line chart keeps 96 % of it), because the engine reaches every domain: v1
+barely shakes (a line chart keeps 91 % of it), because the engine reaches every domain: v1
 should split the engine's optional parts (brush, keyboard, announcements) behind subpaths if size
 starts to matter.
 
@@ -97,7 +116,10 @@ starts to matter.
 ### v1: `@fragiola/charts` core + React
 
 - **Renderers:** SVG by default; the canvas as the opt-in subpath (`/canvas`) for scatter,
-  dense bars and heatmaps. Both draw the core's view; the layer order is the DOM order
+  dense bars, heatmaps and the biggest lines; the worker (`/worker`) for scatter at a million
+  points and more when the main thread is busy; WebGL (`/webgl`) once measured on real GPUs. The
+  app picks one per chart from the [table](performance.md#which-renderer-when); the library never
+  switches by itself. All draw the core's view; the layer order is the DOM order
   (`Chart.Layer`, canvas, `Chart.Plot`).
 - **Chart types:** line, area, bar (grouped, stacked), scatter; time, linear and band axes, then
   log.
@@ -127,8 +149,12 @@ the canvas, sonification.
 
 ### Risks left
 
-- The canvas wheel zoom's p95 spikes (one frame over) are unexplained beyond "paint spikes".
-- The canvas lines' frames lost outside the measured chart frame at 4×.
+- WebGL has only been measured on a software GPU (SwiftShader): its value on users' machines is
+  a hypothesis.
+- At 5 M and 10 M points the CPU paths lose to ECharts' progressive canvas on zoom and pan, and
+  hover's hit test passes a frame at 10 M (fixes named in [performance.md](performance.md#q7)).
+- (Closed by Epic C: the canvas zoom's p95 spikes and the canvas lines' lost frames were named
+  by the trace and fixed, decisions 29–33.)
 - NVDA's handling of a focusable `group` (manual pass).
 - Touch: pinch zoom is implemented and unit-tested, but never run on a real device.
 - Every number comes from one desktop machine with CPU throttling as the low-end proxy.

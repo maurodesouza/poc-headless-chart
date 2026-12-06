@@ -1,6 +1,6 @@
 # POC plan
 
-Decided on 2026-12-05 (Epics #5 and #10). Status at the end of this page.
+Decided on 2026-12-05 (Epics #5 and #10; Q7 added by Epic C, #17). Status at the end of this page.
 
 ## The question
 
@@ -20,6 +20,7 @@ of every other Fragiola library: a framework-free core, thin adapters, styling b
 | Q4 | Does **accessibility** really work (keyboard across series and points, screen reader announcements, also on the canvas chart)? | B (#10) |
 | Q5 | Is **interaction state through the model API** worth it (synced charts, URL state, undo, untrusted JSON driving the chart, data kept outside the model)? | B (#10) |
 | Q6 | Is the **headless API pleasant** (the same chart built with Tailwind classes and `data-*`, composed from parts)? | A (#5) |
+| Q7 | Does the Fragiola architecture **match or beat ECharts (canvas and GL) and uPlot** on first render, zoom, pan and hover, unthrottled and at 4× CPU, from 300 k to 10 M points? | C (#17) |
 
 ## Hypotheses
 
@@ -48,6 +49,9 @@ of every other Fragiola library: a framework-free core, thin adapters, styling b
 | `hybrid-alignment` | playground | Q3: one series on a canvas and in SVG over it, pixel-compared |
 | `a11y-line`, `a11y-scatter` | playground | Q4: keyboard, live region, focus indicator and data table on SVG and canvas |
 | `synced-charts`, `url-state`, `undo`, `ai-driven`, `cross-filter`, `live-feed` | playground | Q5: interaction state through the model API |
+| `scatter-1m`, `scatter-1m-worker` | playground; ECharts, ECharts GL and uPlot in `baseline/` | Q7: 1 M clustered points on the canvas, in a worker and with WebGL (`?renderer=`) |
+| `scatter-5m`, `scatter-10m` | playground; ECharts GL and ECharts (canvas) in `baseline/` | Q7: 5 M and 10 M points with WebGL (and the canvas and worker painters for "which renderer when") |
+| `line-10m` | playground; ECharts and uPlot in `baseline/` | Q7: 10 walks × 1 M points in SVG and on the canvas (`?renderer=`) |
 
 ## Measurements
 
@@ -56,8 +60,12 @@ maintainer's machine, each case **unthrottled** and with **4× CPU throttling** 
 `Emulation.setCPUThrottlingRate`, a mid-range laptop proxy), repeated (`PERF_REPEATS`, default 3):
 
 - time to first render (navigation start to the chart's first paint);
-- frame time p50, p95 and max, and dropped frames at 60 Hz, during a 5 s continuous wheel zoom
-  and a 5 s drag pan (and a pointer sweep for hover);
+- **presented frames** during a 5 s continuous wheel zoom, a 5 s drag pan and a pointer sweep
+  (input sent at 60 Hz, never waiting for the page): read from a Chromium trace (`DrawFrame` on
+  the page's compositor, `PipelineReporter` for dropped frames, Epic C), as fps, the time
+  between presented frames (p50, p95, p99, max), dropped frames and missed vsyncs, with each
+  frame's split (script, GC, style and layout, paint and commit, raster, display compositor);
+  the trace reader is unit-tested on a recorded trace;
 - long tasks (count and total);
 - JS heap (CDP `Performance.getMetrics`);
 - DOM and SVG node counts;
@@ -95,6 +103,18 @@ The references below are used only for the reports' verdicts.
   every announcement is the app's text (contract test), and the manual screen reader pass
   (`docs/reports/screen-readers.md`) hears what the checklist expects. Until that pass is done the
   verdict is **provisional**.
+- **Q7** compares, for each scenario, interaction and throttling, **the best Fragiola renderer
+  with the best baseline**, by presented fps for zoom and pan, and by dropped frames for hover
+  (a pointer sweep: a chart whose crosshair snaps to data points has nothing new to show for many
+  moves and presents no frame for them, so its fps undercounts; a dropped frame is an update the
+  browser could not present in time). **Yes** when no case is
+  worse beyond measurement noise (the spread of the `PERF_REPEATS` runs: worse means the
+  Fragiola runs' best is worse than the baseline runs' worst); **partly** when the cases that remain
+  worse each have a named cause and a known fix; **no** otherwise. First render is compared the
+  same way, by its median. A scenario measured once counts as worse only past 10 % of the fps
+  (5 dropped frames for hover); a baseline that presents no hover frame is left out of the hover
+  comparison; the worker painter counts by its points' refresh rate and only unthrottled
+  (decision 40).
 - **Q5 yes** when the synced, URL, undo, AI-driven, cross-filter and live-feed scenarios are each
   built through `run`/`subscribe`/`dispatch` and middleware only, with no reach into the engine
   and no extra state store, and the model's cost per gesture step stays a small share of a frame.
@@ -108,6 +128,7 @@ Epic B's report weighs it.
 | --- | --- | --- |
 | A (#5) | foundation; the core's math, model and engine; the React adapter with the SVG renderer; Q1 and Q6 (`docs/reports/svg.md`) | done: Q1 yes, Q6 yes |
 | B (#10) | canvas, hybrid layers, accessibility, synced charts and URL state; Q2–Q5; the final report (`docs/reports/final.md`) | done: Q2 yes (one gap), Q3 yes, Q4 yes (provisional: screen reader pass pending), Q5 yes; recommendation: go, with changes |
+| C (#17) | trace-based harness, stress scenarios, the canvas frame pipeline, WebGL and worker painters, Q7 (`docs/reports/performance.md`) | done: Q7 partly (better or equal up to 1 M points and on every line case but two small ones; worse at 5 M and 10 M on this software GPU, each with a named cause) |
 
 ## Status
 
@@ -121,3 +142,7 @@ Epic B's report weighs it.
 | #7 | keyboard, announcements, live region, focus indicator, data table, Q4, `docs/reports/accessibility.md`, `docs/reports/screen-readers.md` | done (manual screen reader pass pending a person) |
 | #8 | model API scenarios, overhead, data outside the model, Q5, `docs/reports/model-api.md` | done |
 | #9 | `pnpm size`, `docs/reports/final.md`, `docs/reports/production-scope.md`, close-out | done |
+| #13 | harness on presented frames from a Chromium trace, the causes of the canvas' lost frames, `scatter-1m` and `line-10m` | done |
+| #14 | the canvas frame pipeline: data-space hit index, lazy view geometry, zoom preview, level of detail, circle stamps, lines filled as their ink | done |
+| #15 | WebGL painter (`/webgl`), worker painter (`/worker`), `scatter-5m`, `scatter-10m`, `scatter-1m-worker`, ECharts GL baseline | done |
+| #16 | Q7 verdict, size, final report, production scope, close-out | done |
