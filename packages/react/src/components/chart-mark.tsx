@@ -65,6 +65,10 @@ export function ChartMark(props: ChartMarkProps): React.ReactElement {
                 exploded,
             }),
             d: markPath(mark.shape),
+            // a polygon's holes, as the canvas and WebGL fill them (a class can still override it)
+            ...(mark.shape.type === "polygon"
+                ? { fillRule: "evenodd" as const }
+                : {}),
         },
     });
 }
