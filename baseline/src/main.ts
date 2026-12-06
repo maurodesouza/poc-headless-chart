@@ -1,11 +1,13 @@
 // The baseline app (private): the Q1, Q2, Q7 and Q8 scenarios in ECharts, ECharts GL and uPlot, for
 // comparison only (AGENTS.md rule 6), at `/<library>/<scenario>`. uPlot has no 5 M and 10 M pages:
 // it drew 1 M points at under one frame a second (docs/reports/performance.md).
+import { candlesEcharts, heatmapEcharts } from "./echarts/candles.ts";
 import { graphEcharts, sankeyEcharts } from "./echarts/flow.ts";
 import { hierarchyEcharts } from "./echarts/hierarchy.ts";
 import { lineEcharts } from "./echarts/line-1m.ts";
 import { scatterEcharts } from "./echarts/scatter-300k.ts";
 import { scatterEchartsGl } from "./echarts/scatter-gl.ts";
+import { candlesUplot } from "./uplot/candles.ts";
 import { lineUplot } from "./uplot/line-1m.ts";
 import { scatterUplot } from "./uplot/scatter-300k.ts";
 
@@ -27,6 +29,9 @@ const PAGES: Record<string, (root: HTMLElement) => void> = {
     "/echarts/sunburst": (root) => hierarchyEcharts(root, "sunburst"),
     "/echarts/sankey": sankeyEcharts,
     "/echarts/graph-5k": (root) => graphEcharts(root, 5000),
+    "/echarts/candles-1m": (root) => candlesEcharts(root),
+    "/uplot/candles-1m": (root) => candlesUplot(root),
+    "/echarts/heatmap": heatmapEcharts,
 };
 
 const root = document.getElementById("root");

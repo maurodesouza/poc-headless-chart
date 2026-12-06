@@ -78,7 +78,7 @@ test.describe("the families' contract", () => {
         await expectBare(root);
     });
 
-    for (const family of ["hierarchy", "sankey", "network"]) {
+    for (const family of ["hierarchy", "sankey", "network", "stats"]) {
         test(`${family}: marks, the selection, focus and live region, bare`, async ({
             page,
         }) => {

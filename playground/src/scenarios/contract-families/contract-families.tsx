@@ -16,6 +16,7 @@ import {
     hierarchyData,
 } from "@poc/chart-react/layout";
 import { createPolarLayout } from "@poc/chart-react/polar";
+import { createStatsLayout } from "@poc/chart-react/stats";
 import { useMemo } from "react";
 
 const silent = () => "";
@@ -128,6 +129,28 @@ export default function ContractFamilies() {
                 document: GRAPH_DOCUMENT,
                 data: graph(),
                 layout: createSankeyLayout(),
+            },
+            {
+                id: "stats",
+                document: {
+                    version: 1,
+                    axes: [
+                        { id: "x", dimension: "x", scale: "linear" },
+                        { id: "y", dimension: "y", scale: "linear" },
+                    ],
+                    series: [
+                        { id: "b", kind: "box", xAxisId: "x", yAxisId: "y" },
+                    ],
+                } satisfies ChartDocument,
+                data: (() => {
+                    const data = createChartData();
+                    data.set("b", {
+                        x: new Float64Array(8),
+                        y: Float64Array.of(1, 2, 3, 4, 5, 6, 7, 40),
+                    });
+                    return data;
+                })(),
+                layout: createStatsLayout(),
             },
             {
                 id: "network",

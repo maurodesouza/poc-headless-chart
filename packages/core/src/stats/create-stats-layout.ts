@@ -672,12 +672,18 @@ export function createStatsLayout(
                 ? input.data.get(focused.seriesId)
                 : undefined;
             if (!focused || !series || !stored) {
-                // nothing focused: a box chart starts on its first box, a calendar on its first day
-                if (
-                    boxes.length > 0 &&
-                    (action === "next-point" || action === "first-point")
-                )
-                    return boxes[0] ?? null;
+                // nothing focused: a box chart starts on its first box (End: its last)
+                if (boxes.length > 0) {
+                    if (action === "last-point" || action === "previous-point")
+                        return boxes[boxes.length - 1] ?? null;
+                    if (
+                        action === "next-point" ||
+                        action === "first-point" ||
+                        action === "next-series" ||
+                        action === "previous-series"
+                    )
+                        return boxes[0] ?? null;
+                }
                 return undefined;
             }
             if (series.kind === "box" || series.kind === "violin") {

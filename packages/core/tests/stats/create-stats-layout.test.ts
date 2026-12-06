@@ -343,3 +343,24 @@ describe("a log axis", () => {
         expect(axis.scale.map(10)).toBeCloseTo(400 - 400 / 3);
     });
 });
+
+describe("box keyboard from no focus", () => {
+    it("End goes to the last box, Home to the first", () => {
+        const doc: ChartDocument = {
+            version: 1,
+            axes: AXES,
+            series: [
+                { id: "a", kind: "box", xAxisId: "x", yAxisId: "y" },
+                { id: "b", kind: "box", xAxisId: "x", yAxisId: "y" },
+            ],
+        };
+        const { engine } = chart(doc, {
+            a: { x: new Float64Array(3), y: Float64Array.of(1, 2, 3) },
+            b: { x: new Float64Array(3).fill(1), y: Float64Array.of(1, 2, 3) },
+        });
+        engine.run("key", { key: "End" });
+        expect(engine.get("focused-point")?.seriesId).toBe("b");
+        engine.run("key", { key: "Home" });
+        expect(engine.get("focused-point")?.seriesId).toBe("a");
+    });
+});
