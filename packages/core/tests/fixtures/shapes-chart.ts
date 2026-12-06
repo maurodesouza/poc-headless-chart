@@ -15,7 +15,10 @@ import { everyShapeMarks } from "./family-views.ts";
 const INSETS = { top: 10, bottom: 30, start: 50, end: 10 };
 
 /** A layout of one mark of every shape kind, in data space (0..600 × 0..340), on two axes. */
-export function shapesLayout(calls: { buffers: number }): ChartLayout {
+export function shapesLayout(
+    calls: { buffers: number },
+    yFrom = 0,
+): ChartLayout {
     return {
         family: "test",
         buffers: ({ plot }) => {
@@ -26,13 +29,15 @@ export function shapesLayout(calls: { buffers: number }): ChartLayout {
             };
         },
         transform: ({ axisBy }) => cartesianTransform(axisBy, "x", "y"),
-        extent: (axisId) => (axisId === "x" ? [0, 600] : [0, 340]),
+        extent: (axisId) => (axisId === "x" ? [0, 600] : [yFrom, 340]),
     };
 }
 
-export function shapesChart() {
+/** The chart; `yScale: "log"` makes the y axis curved (from 1). */
+export function shapesChart(options: { yScale?: "linear" | "log" } = {}) {
+    const yScale = options.yScale ?? "linear";
     const calls = { buffers: 0 };
-    const layout = shapesLayout(calls);
+    const layout = shapesLayout(calls, yScale === "log" ? 1 : 0);
     const data = createChartData();
     data.set("s", { x: Float64Array.of(0), y: Float64Array.of(0) });
     const model = createChartModel(
@@ -40,7 +45,7 @@ export function shapesChart() {
             version: 1,
             axes: [
                 { id: "x", dimension: "x", scale: "linear" },
-                { id: "y", dimension: "y", scale: "linear" },
+                { id: "y", dimension: "y", scale: yScale },
             ],
             series: [{ id: "s", kind: "box", xAxisId: "x", yAxisId: "y" }],
         },

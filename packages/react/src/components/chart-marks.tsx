@@ -47,21 +47,21 @@ export function ChartMarks(props: ChartMarksProps): React.ReactElement {
     // a layout on the render pipeline (Epic G): during a zoom or a pan the marks drawn at rest stay,
     // and one transform on the layer follows the viewport; the marks are drawn again at rest
     const rest$ = React.useRef<LayoutView | undefined>(undefined);
-    const following =
+    const atRest = rest$.current;
+    // one straight transform from the rest to the step (a curved axis has none: drawn again)
+    const step =
         (gesture.zooming || gesture.panning) &&
         hovered === undefined &&
         selected === undefined &&
         current !== undefined &&
         isBufferView(current) &&
-        rest$.current !== undefined &&
-        isBufferView(rest$.current) &&
-        rest$.current.buffers === current.buffers;
-    if (!following) rest$.current = current;
-    const layout = following ? rest$.current : current;
-    const step =
-        following && layout && isBufferView(layout) && isBufferView(current)
-            ? relativeTransform(layout.transform, current.transform)
+        atRest !== undefined &&
+        isBufferView(atRest) &&
+        atRest.buffers === current.buffers
+            ? relativeTransform(atRest.transform, current.transform)
             : undefined;
+    if (!step) rest$.current = current;
+    const layout = step ? atRest : current;
     const hover = useEngineValue(["hover"], (engine) =>
         hovered ? (engine.get("hover")?.target ?? null) : undefined,
     );

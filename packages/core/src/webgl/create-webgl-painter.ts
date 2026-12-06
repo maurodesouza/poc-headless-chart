@@ -20,6 +20,7 @@ import type { CommandResult } from "../commands/command-types.ts";
 import type { ChartData } from "../data/create-chart-data.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
 import type { ChartView, SeriesView } from "../engine/engine-types.ts";
+import type { MarkBuffers } from "../marks/mark-buffers.ts";
 import type { SeriesKind } from "../model/chart-types.ts";
 import type { ChartModel } from "../model/create-chart-model.ts";
 import { type WebglCanvas, type WebglHost, webglHostOf } from "./webgl-host.ts";
@@ -115,7 +116,9 @@ function columnsOf(series: SeriesView): PointColumns | undefined {
 
 /** One series' values on the GPU. */
 interface Upload {
-    /** what was uploaded: the series' columns */
+    /** what was uploaded: the series' buffers (one per stored series: a new `data.set`, new
+     * buffers, even over the same arrays) and their columns */
+    readonly source: MarkBuffers;
     readonly stored: PointColumns;
     readonly buffer: WebGLBuffer;
     readonly length: number;
@@ -166,16 +169,16 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
     let drawnIds = new Set<string>();
     /** the drawn series' uploads still arriving */
     const arriving = (): Upload[] => {
-        const columns = new Map(
+        const sources = new Map(
             engine
                 .get("view")
-                .series.map((series) => [series.seriesId, columnsOf(series)]),
+                .series.map((series) => [series.seriesId, series.buffers]),
         );
         return [...uploads.entries()]
             .filter(
                 ([seriesId, upload]) =>
                     drawnIds.has(seriesId) &&
-                    columns.get(seriesId)?.x === upload.stored.x &&
+                    sources.get(seriesId) === upload.source &&
                     upload.uploaded < upload.length,
             )
             .map(([, upload]) => upload);
@@ -288,7 +291,7 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
         const stored = columnsOf(series);
         if (!stored) return undefined;
         const known = uploads.get(seriesId);
-        if (known?.stored.x === stored.x && known.stored.y === stored.y) {
+        if (known?.source === series.buffers) {
             // drawn again after a pause (hidden meanwhile): the rest of it follows
             if (known.uploaded < known.length) scheduleUploads();
             return known;
@@ -301,6 +304,7 @@ export function createWebglPainter(options: WebglPainterOptions): WebglPainter {
         const originY = originOf(stored.y, stored.length);
         context.bindBuffer(context.ARRAY_BUFFER, buffer);
         const upload: Upload = {
+            source: series.buffers,
             stored,
             buffer,
             length: stored.length,

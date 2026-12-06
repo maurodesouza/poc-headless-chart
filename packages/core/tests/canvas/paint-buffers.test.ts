@@ -181,6 +181,27 @@ describe("the marks painter on the pipeline", () => {
         return { ...chart, canvas, overlay, surfaces, painter, canvasHost };
     }
 
+    it("reads the app's style again on a repaint, through an adapter's stable wrapper", () => {
+        const chart = shapesChart();
+        const canvas = fakeCanvas();
+        let style = (_mark: Mark): MarkStyle | null => ({ fill: "red" });
+        const red: MarkStyle = { fill: "red" };
+        const blue: MarkStyle = { fill: "blue" };
+        style = () => red;
+        const painter = createMarksPainter({
+            engine: chart.engine,
+            canvas: canvas.canvas,
+            host: fakeCanvasHost().host,
+            style: (mark) => style(mark),
+        });
+        const fills = () => canvas.named("fill").map((call) => call.fillStyle);
+        expect(new Set(fills())).toEqual(new Set(["red"]));
+        canvas.clear();
+        style = () => blue;
+        painter.repaint();
+        expect(new Set(fills())).toEqual(new Set(["blue"]));
+    });
+
     it("paints gesture steps from the buffers, never a stretched picture", () => {
         const chart = painted();
         const first = chart.painter.stats();

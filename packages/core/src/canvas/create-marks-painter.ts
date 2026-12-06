@@ -54,7 +54,12 @@ export type OverlayReason = "hovered" | "focused" | "selected";
 export interface MarksPainterOptions {
     readonly engine: ChartEngine;
     readonly canvas: PainterCanvas;
-    /** a mark's look, or null to skip it; keep the returned objects few (they key the batches) */
+    /**
+     * a mark's look, or null to skip it; keep the returned objects few (they key the batches).
+     * Called once per mark when the buffers or the style change (Epic G), with one cursor moved
+     * from mark to mark: read its fields (series, index, part, value, depth, tone, fields), never
+     * keep it or compare it by identity; its places are the layout's own units, not pixels.
+     */
     readonly style: (mark: Mark) => MarkStyle | null;
     readonly host?: CanvasHost;
     /**
@@ -363,10 +368,14 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
             // the step stays drawn and the exact frame fades in over it
             const from = host.now();
             stats = { ...stats, blends: stats.blends + 1 };
+            // each frame draws over the last one: the alpha that brings the coverage up to `t`
+            let reached = 0;
             const fade = () => {
                 pending = undefined;
                 const t = Math.min(1, (host.now() - from) / BLEND_MS);
-                put(context, surface, t, t >= 1);
+                const alpha = t >= 1 ? 1 : (t - reached) / (1 - reached);
+                reached = t;
+                put(context, surface, alpha, t >= 1);
                 if (t < 1) later(fade);
             };
             later(fade);
@@ -452,7 +461,12 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
         const layout = view.layout;
         const store = backingStore(view.width, view.height, host.pixelRatio());
         const size = `${store.width}x${store.height}`;
-        const atRest = !gesturing() && shown !== undefined && !shown.exact;
+        // a sampled step left on the canvas at rest, its exact frame not under way yet
+        const atRest =
+            !gesturing() &&
+            shown !== undefined &&
+            !shown.exact &&
+            pending === undefined;
         if (!force && !atRest && layout === lastLayout && size === lastSize) {
             return;
         }
@@ -550,6 +564,8 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
 
     return {
         repaint: () => {
+            // the app's style read again (an adapter's stable wrapper over a new function)
+            looks = undefined;
             paint(true);
             paintOverlay();
         },
@@ -564,6 +580,12 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
             stopRatio();
             stopPending();
             if (frame !== undefined) host.cancelFrame(frame);
+            offPage = undefined;
+            const context = overlay?.getContext("2d");
+            if (overlay && context) {
+                context.setTransform(1, 0, 0, 1, 0, 0);
+                context.clearRect(0, 0, overlay.width, overlay.height);
+            }
         },
     };
 }

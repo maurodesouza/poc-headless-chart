@@ -117,6 +117,16 @@ describe("the WebGL painter", () => {
         expect(gl.named("deleteBuffer")).toHaveLength(1);
     });
 
+    it("uploads again a series set again over the same arrays (changed in place)", () => {
+        const { gl, data } = setup();
+        const stored = data.get("l");
+        if (!stored) throw new Error("no series");
+        gl.clear();
+        stored.y[0] = 5;
+        data.set("l", { x: stored.x, y: stored.y });
+        expect(gl.named("bufferData")).toHaveLength(1);
+    });
+
     it("releases its buffers, programs and shaders on destroy", () => {
         const { gl, painter } = setup();
         // the shaders go with their program once linked

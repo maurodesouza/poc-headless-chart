@@ -13,10 +13,18 @@ import {
 } from "../canvas/create-marks-painter.ts";
 import { type BufferLooks, resolveLooks } from "../canvas/paint-buffers.ts";
 import type { Rgba } from "../canvas/raster-points.ts";
-import { sizeFactor, type ViewTransform } from "../coord/view-transform.ts";
+import {
+    identityTransform,
+    isStraight,
+    sameTransform,
+    sizeFactor,
+    type ViewTransform,
+} from "../coord/view-transform.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
+import { marksToBuffers } from "../marks/create-mark-buffers-builder.ts";
 import type { Mark } from "../marks/mark.ts";
 import type { MarkBuffers } from "../marks/mark-buffers.ts";
+import { materializeMark } from "../marks/materialize-mark.ts";
 import {
     CIRCLE_FRAGMENT,
     CIRCLE_VERTEX,
@@ -32,7 +40,12 @@ import { createProgram, type Program } from "./webgl-programs.ts";
 export interface MarksWebglPainterOptions {
     readonly engine: ChartEngine;
     readonly canvas: WebglCanvas;
-    /** a mark's look, or null to skip it; keep the returned objects few (they key the batches) */
+    /**
+     * a mark's look, or null to skip it; keep the returned objects few (they key the batches).
+     * Called once per mark when the buffers or the style change (Epic G), with one cursor moved
+     * from mark to mark: read its fields (series, index, part, value, depth, tone, fields), never
+     * keep it or compare it by identity; its places are the layout's own units, not pixels.
+     */
     readonly style: (mark: Mark) => MarkStyle | null;
     /** default: the canvas' window */
     readonly host?: WebglHost;
@@ -79,6 +92,9 @@ const segmentAttributes = (at: number) =>
     ] as const;
 
 interface Uploaded {
+    /** what it was tessellated from: new buffers or new looks tessellate again */
+    readonly buffers: MarkBuffers;
+    readonly looks: BufferLooks;
     readonly tessellation: Tessellation;
     readonly fills: WebGLBuffer;
     readonly circles: WebGLBuffer;
@@ -199,12 +215,7 @@ export function createMarksWebglPainter(
         buffers: MarkBuffers,
         current: BufferLooks,
     ): Uploaded | undefined => {
-        if (
-            uploaded &&
-            looks?.buffers === buffers &&
-            looks.looks === current &&
-            last?.buffers === buffers
-        ) {
+        if (uploaded?.buffers === buffers && uploaded.looks === current) {
             return uploaded;
         }
         const started = host.now();
@@ -231,6 +242,8 @@ export function createMarksWebglPainter(
             return buffer as WebGLBuffer;
         };
         uploaded = {
+            buffers,
+            looks: current,
             tessellation,
             fills: make(tessellation.fills),
             circles: make(tessellation.circles),
@@ -294,11 +307,53 @@ export function createMarksWebglPainter(
         }
     };
 
+    /**
+     * A curved transform (a log axis) is no pair of uniforms: its marks are placed in pixels on
+     * the CPU, and every step tessellates again (the canvas maps them per vertex as it draws).
+     */
+    let placed:
+        | {
+              from: MarkBuffers;
+              transform: ViewTransform;
+              buffers: MarkBuffers;
+          }
+        | undefined;
+    const straightOf = (source: {
+        buffers: MarkBuffers;
+        transform: ViewTransform;
+    }) => {
+        if (isStraight(source.transform)) return source;
+        if (
+            placed?.from !== source.buffers ||
+            !sameTransform(placed.transform, source.transform)
+        ) {
+            const marks: Mark[] = [];
+            for (const run of source.buffers.runs) {
+                for (let i = 0; i < run.length; i++) {
+                    marks.push(
+                        materializeMark(
+                            source.buffers,
+                            run,
+                            i,
+                            source.transform,
+                        ),
+                    );
+                }
+            }
+            placed = {
+                from: source.buffers,
+                transform: source.transform,
+                buffers: marksToBuffers(marks),
+            };
+        }
+        return { buffers: placed.buffers, transform: identityTransform() };
+    };
+
     const paint = (force: boolean) => {
         const view = engine.get("view");
         const layout = view.layout;
         const pixelRatio = host.pixelRatio();
-        const source = layout ? buffersOfView(layout) : undefined;
+        const source = layout ? straightOf(buffersOfView(layout)) : undefined;
         const key = [
             view.width,
             view.height,
@@ -334,9 +389,7 @@ export function createMarksWebglPainter(
         }
         const current = looksOf(source.buffers);
         const sameGeometry =
-            uploaded !== undefined &&
-            last?.buffers === source.buffers &&
-            looks?.looks === current;
+            uploaded?.buffers === source.buffers && uploaded.looks === current;
         const geometry = geometryOf(context, source.buffers, current);
         if (!geometry) return;
         last = { buffers: source.buffers, key };
@@ -598,7 +651,11 @@ export function createMarksWebglPainter(
     paint(true);
 
     return {
-        repaint: () => paint(true),
+        repaint: () => {
+            // the app's style read again (an adapter's stable wrapper over a new function)
+            looks = undefined;
+            paint(true);
+        },
         setStyle(next) {
             style = next;
             paint(true);

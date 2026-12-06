@@ -99,6 +99,61 @@ describe("the spatial index over buffers", () => {
         }
     });
 
+    it("hits arcs as drawn under axes of unequal scales (a radius by the size factor)", () => {
+        for (const { name, view, slop } of familyViews()) {
+            const buffers = marksToBuffers(view.marks);
+            const transform = affineTransform(3, -400, 0.5, 60);
+            const moved = buffers.runs.flatMap((run) =>
+                Array.from({ length: run.length }, (_, i) =>
+                    materializeMark(buffers, run, i, transform),
+                ),
+            );
+            const reference = createLayoutView({
+                marks: moved,
+                frame: view.frame,
+                slop,
+            });
+            const buffered = createBufferView({
+                buffers,
+                frame: view.frame,
+                slop,
+            }).withTransform(transform);
+            const frame = {
+                ...view.frame,
+                x: transform.x.map(view.frame.x),
+                y: transform.y.map(view.frame.y),
+                width: view.frame.width * 3,
+                height: view.frame.height * 0.5,
+            };
+            for (const [px, py] of probes({ frame, marks: moved }, 9)) {
+                expect(id(buffered.hit(px, py)), `${name} at ${px},${py}`).toBe(
+                    id(reference.hit(px, py)),
+                );
+            }
+            // a box: every arc whose drawn bounds meet it
+            const index = createBufferIndex(buffers);
+            const box = [
+                frame.x + frame.width * 0.2,
+                frame.y + frame.height * 0.3,
+                frame.x + frame.width * 0.6,
+                frame.y + frame.height * 0.7,
+            ] as const;
+            const found = new Set(
+                index.inBox(...box, transform).map((ref) => ref.order),
+            );
+            moved.forEach((mark, order) => {
+                if (mark.shape.type !== "arc") return;
+                const { cx, cy, outerRadius: r } = mark.shape;
+                const meets =
+                    cx + r >= box[0] &&
+                    cx - r <= box[2] &&
+                    cy + r >= box[1] &&
+                    cy - r <= box[3];
+                expect(found.has(order), `${name} arc ${order}`).toBe(meets);
+            });
+        }
+    });
+
     it("leaves out the marks that answer no hit, as the family's own view", () => {
         const stats = familyViews().find(
             (entry) => entry.name === "candlestick",

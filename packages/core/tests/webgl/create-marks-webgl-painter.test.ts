@@ -88,6 +88,49 @@ describe("the WebGL marks painter", () => {
         expect(gl.named("uniform2f").length).toBeGreaterThan(0);
     });
 
+    it("tessellates again for a new style, and for a repaint over a stable wrapper", () => {
+        const chart = shapesChart();
+        const gl = fakeGl();
+        const host = fakeWebglHost({}, gl.gl);
+        let style = (_mark: unknown): MarkStyle | null => FILLED;
+        const painter = createMarksWebglPainter({
+            engine: chart.engine,
+            canvas: fakeWebglCanvas(),
+            host: host.host,
+            style: (mark) => style(mark),
+        });
+        expect(painter.stats()).toMatchObject({ tessellations: 1, batches: 4 });
+        // an adapter's wrapper reads a new function: only a rect keeps a look
+        style = (mark) =>
+            (mark as { shape: { type: string } }).shape.type === "rect"
+                ? { fill: "red" }
+                : null;
+        painter.repaint();
+        expect(painter.stats()).toMatchObject({ tessellations: 2, batches: 1 });
+        painter.setStyle(() => FILLED);
+        expect(painter.stats()).toMatchObject({ tessellations: 3, batches: 4 });
+        // a repaint always reads the app's style again
+        painter.repaint();
+        expect(painter.stats().tessellations).toBe(4);
+    });
+
+    it("places marks on the CPU under a curved transform, every step", () => {
+        const chart = shapesChart({ yScale: "log" });
+        const gl = fakeGl();
+        const host = fakeWebglHost({}, gl.gl);
+        const painter = createMarksWebglPainter({
+            engine: chart.engine,
+            canvas: fakeWebglCanvas(),
+            host: host.host,
+            style: () => FILLED,
+        });
+        expect(painter.stats().tessellations).toBe(1);
+        wheel(chart.engine, chart.element, chart.fake);
+        const stats = painter.stats();
+        expect(stats.uniformSteps).toBe(0);
+        expect(stats.tessellations).toBe(stats.paints);
+    });
+
     it("uploads big geometry in chunks over frames", () => {
         const chart = shapesChart();
         const gl = fakeGl();

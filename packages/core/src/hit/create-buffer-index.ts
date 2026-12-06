@@ -5,7 +5,7 @@
 // the marks' pixel sizes (a point's radius, a line's width), and measures each candidate's
 // distance in pixels with the shapes' own hit test (`marks/mark-hit.ts`), so it answers exactly as
 // a hit over the marks themselves: the nearest within the slop, a tie to the mark drawn last.
-import type { ViewTransform } from "../coord/view-transform.ts";
+import { sizeFactor, type ViewTransform } from "../coord/view-transform.ts";
 import {
     columnAt,
     type MarkBuffers,
@@ -67,6 +67,13 @@ interface Grid {
     readonly bounds: Float64Array;
     readonly pad: Float32Array;
     readonly maxPad: number;
+    /**
+     * each arc's outer radius in layout units (0: not an arc), and the largest: an arc's radius
+     * is drawn by the transform's size factor (`sizeFactor`), so under unequal axes it reaches
+     * past its bounds along the axis with fewer pixels per unit, and a query widens by that much
+     */
+    readonly arc: Float64Array;
+    readonly maxArc: number;
     /** marks with bounds that are not finite are never hit */
     readonly hittable: Uint8Array;
 }
@@ -188,6 +195,8 @@ export function createBufferIndex(
         const bounds = new Float64Array(total * 4);
         const pad = new Float32Array(total);
         const hittable = new Uint8Array(total);
+        const arc = new Float64Array(total);
+        let maxArc = 0;
         let minX = Number.POSITIVE_INFINITY;
         let minY = Number.POSITIVE_INFINITY;
         let maxX = Number.NEGATIVE_INFINITY;
@@ -210,6 +219,11 @@ export function createBufferIndex(
                 }
                 hittable[order] = 1;
                 if (p > maxPad) maxPad = p;
+                if (run.kind === "arc") {
+                    const radius = Math.abs(columnAt(run.outerRadius, i));
+                    arc[order] = radius;
+                    if (radius > maxArc) maxArc = radius;
+                }
                 if (l < minX) minX = l;
                 if (t < minY) minY = t;
                 if (r > maxX) maxX = r;
@@ -281,6 +295,8 @@ export function createBufferIndex(
             bounds,
             pad,
             maxPad,
+            arc,
+            maxArc,
             hittable,
         };
     };
@@ -351,6 +367,21 @@ export function createBufferIndex(
         ];
     };
 
+    /** a layout box widened by how far the arcs reach past their bounds under the transform */
+    const widen = (
+        g: Grid,
+        transform: ViewTransform,
+        box: readonly [number, number, number, number],
+    ): readonly [number, number, number, number] => {
+        if (g.maxArc === 0) return box;
+        const size = sizeFactor(transform);
+        const kx = Math.abs(transform.x.k);
+        const ky = Math.abs(transform.y.k);
+        const dx = kx > 0 ? g.maxArc * Math.max(0, size / kx - 1) : 0;
+        const dy = ky > 0 ? g.maxArc * Math.max(0, size / ky - 1) : 0;
+        return [box[0] - dx, box[1] - dy, box[2] + dx, box[3] + dy];
+    };
+
     return {
         get built() {
             return grid !== undefined;
@@ -362,13 +393,19 @@ export function createBufferIndex(
         hit(x, y, transform, slop) {
             if (total === 0) return null;
             const g = ensure();
-            const reach = slop + g.maxPad;
-            const [l, t, r, b] = layoutBox(
+            // a pixel more: a mark exactly at the slop stays a candidate through the float error
+            // of mapping the box back to layout units (the distance below decides)
+            const reach = slop + g.maxPad + 1;
+            const [l, t, r, b] = widen(
+                g,
                 transform,
-                x - reach,
-                y - reach,
-                x + reach,
-                y + reach,
+                layoutBox(
+                    transform,
+                    x - reach,
+                    y - reach,
+                    x + reach,
+                    y + reach,
+                ),
             );
             let best = -1;
             let bestDistance = Number.POSITIVE_INFINITY;
@@ -393,14 +430,20 @@ export function createBufferIndex(
         inBox(left, top, right, bottom, transform) {
             if (total === 0) return [];
             const g = ensure();
-            const reach = g.maxPad;
-            const [l, t, r, b] = layoutBox(
+            // a pixel more for the float error of the box mapped back (the check below decides)
+            const reach = g.maxPad + 1;
+            const [l, t, r, b] = widen(
+                g,
                 transform,
-                left - reach,
-                top - reach,
-                right + reach,
-                bottom + reach,
+                layoutBox(
+                    transform,
+                    left - reach,
+                    top - reach,
+                    right + reach,
+                    bottom + reach,
+                ),
             );
+            const size = sizeFactor(transform);
             const found: number[] = [];
             candidates(g, l, t, r, b, (mark) => {
                 const p = g.pad[mark] as number;
@@ -412,10 +455,14 @@ export function createBufferIndex(
                     k[mark * 4 + 2] as number,
                     k[mark * 4 + 3] as number,
                 ];
-                const xa = transform.x.map(ml);
-                const xb = transform.x.map(mr);
-                const ya = transform.y.map(mt);
-                const yb = transform.y.map(mb);
+                const radius = (g.arc[mark] as number) * size;
+                // an arc: its centre in pixels, its radius by the size factor (as drawn)
+                const cx = transform.x.map((ml + mr) / 2);
+                const cy = transform.y.map((mt + mb) / 2);
+                const xa = radius > 0 ? cx - radius : transform.x.map(ml);
+                const xb = radius > 0 ? cx + radius : transform.x.map(mr);
+                const ya = radius > 0 ? cy - radius : transform.y.map(mt);
+                const yb = radius > 0 ? cy + radius : transform.y.map(mb);
                 if (
                     Math.max(xa, xb) + p >= left &&
                     Math.min(xa, xb) - p <= right &&
