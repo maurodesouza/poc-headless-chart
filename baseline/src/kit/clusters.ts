@@ -1,6 +1,6 @@
-// The Q2 and Q7 data, the same as the playground's: clustered points (300 k or 1 M), seed 3, six
-// clusters, split into one series per cluster.
-import { clusteredScatter } from "@poc/datasets";
+// The Q2 and Q7 data, the same as the playground's: clustered points (300 k to 10 M), seed 3, six
+// clusters, split into one series per cluster; the 5 M and 10 M sets are made in a worker.
+import { clusteredScatter, requestScatter, scatterSeries } from "@poc/datasets";
 
 export interface Cluster {
     readonly x: Float64Array;
@@ -18,25 +18,21 @@ export const clusters = {
         "#db2777",
         "#0891b2",
     ] as const,
-    create: (points = 300_000): Cluster[] => {
-        const set = clusteredScatter({ points, clusters: 6, seed: 3 });
-        const counts = new Array<number>(6).fill(0);
-        for (const category of set.category) {
-            counts[category] = (counts[category] ?? 0) + 1;
-        }
-        const result = counts.map((count) => ({
-            x: new Float64Array(count),
-            y: new Float64Array(count),
-        }));
-        const filled = new Array<number>(6).fill(0);
-        for (let i = 0; i < set.x.length; i++) {
-            const category = set.category[i] as number;
-            const at = filled[category] as number;
-            const target = result[category] as Cluster;
-            target.x[at] = set.x[i] as number;
-            target.y[at] = set.y[i] as number;
-            filled[category] = at + 1;
-        }
-        return result;
+    create: (points = 300_000): Cluster[] =>
+        scatterSeries(clusteredScatter({ points, clusters: 6, seed: 3 }), 6),
+    /**
+     * The same clusters made in a worker (the 5 M and 10 M pages, as the playground's): the
+     * round trip is measured as `poc:dataset`.
+     */
+    load: async (points: number): Promise<Cluster[]> => {
+        performance.mark("poc:dataset:start");
+        const reply = await requestScatter(
+            new Worker(new URL("./scatter-worker.ts", import.meta.url), {
+                type: "module",
+            }),
+            { points, clusters: 6, seed: 3 },
+        );
+        performance.measure("poc:dataset", "poc:dataset:start");
+        return [...reply.series];
     },
 };

@@ -45,7 +45,8 @@ import type {
     PlotRect,
     ViewStats,
 } from "./engine-types.ts";
-import { hoverAt } from "./hover-at.ts";
+import { hoverAt, pendingIndexes } from "./hover-at.ts";
+import { runWhenIdle } from "./run-when-idle.ts";
 import { clearTouchAction, writeTouchAction } from "./structural-style.ts";
 import { createViewComputer, type ViewLayout } from "./view.ts";
 
@@ -82,7 +83,9 @@ export interface EngineGetMap {
 
 /**
  * Every `engine.is` key: `focused` is the plot having the DOM focus, `focus-visible` the same
- * from the keyboard (the browser's `:focus-visible`).
+ * from the keyboard (the browser's `:focus-visible`); `hit-ready` is the hit test able to answer
+ * (a big scatter series' index is built after the first frame; until then hover, click and the
+ * crosshair have no target, and the engine emits `hover` when it becomes ready).
  */
 export type EngineIsKey =
     | "hovering"
@@ -90,7 +93,8 @@ export type EngineIsKey =
     | "brushing"
     | "zooming"
     | "focused"
-    | "focus-visible";
+    | "focus-visible"
+    | "hit-ready";
 
 /** Every `engine.run` action (screen actions: no dot) and its payload. */
 export interface EngineActionMap {
@@ -237,10 +241,35 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         px: mark.x,
         py: mark.y,
     });
+    // ---- the hit test's deferred indexes (Epic E): built in idle time after the first frame ----
+    let stopWarming: (() => void) | undefined;
+    const hitReady = (): boolean =>
+        chartLayout !== undefined || pendingIndexes(view(), data).length === 0;
+    /** Builds the visible series' deferred indexes in the page's idle time, then says so. */
+    const warmIndexes = () => {
+        if (stopWarming || !host || users === 0 || hitReady()) return;
+        stopWarming = runWhenIdle(host, (stop) => {
+            for (const index of pendingIndexes(view(), data)) {
+                if (!index.prepare(stop)) return false;
+            }
+            stopWarming = undefined;
+            // the pointer may be resting on the plot: it gets its target now
+            if (pointer && !drag && !zooming) {
+                hover = hoverOf(pointer.x, pointer.y);
+            }
+            emit("hover");
+            return true;
+        });
+    };
+
     /** The hover at a pixel: the layout's mark under it, or the cartesian series' point. */
     const hoverOf = (x: number, y: number): Hover | null => {
         const current = view();
-        if (!current.layout) return hoverAt(current, data, x, y);
+        if (!current.layout) {
+            const ready = hitReady();
+            if (!ready) warmIndexes();
+            return hoverAt(current, data, x, y, ready);
+        }
         const { plot } = current;
         if (
             x < plot.x ||
@@ -335,7 +364,10 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 );
             }
         }
-        if (pointer && !drag) {
+        // no hit test during a zoom: a step would query the points under the pointer for a
+        // crosshair nobody reads mid-gesture (at 10 M points, tens of ms a step); it comes back
+        // when the gesture ends (Epic E, decision 58)
+        if (pointer && !drag && !zooming) {
             setHover(hoverOf(pointer.x, pointer.y));
         }
     };
@@ -378,6 +410,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         setGesture(() => {
             zooming = false;
         });
+        if (pointer) schedule();
     };
 
     // The model and the data are listened to only while someone listens to the engine or an
@@ -408,6 +441,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         emit("view");
         if (pointer) schedule();
         startStepping();
+        warmIndexes();
     };
     /** bumped by `destroy`: releases handed out before it are spent */
     let epoch = 0;
@@ -448,6 +482,9 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             if (users === 0) {
                 stopSources?.();
                 stopSources = undefined;
+                // nobody reads the hover any more: no idle work for it
+                stopWarming?.();
+                stopWarming = undefined;
             }
         };
     };
@@ -667,6 +704,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         });
         writeTouchAction(element);
         startStepping();
+        warmIndexes();
 
         const onWheel = (event: WheelEvent) => {
             event.preventDefault();
@@ -675,6 +713,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             wheelY = at.y;
             wheelDelta +=
                 event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+            if (!zooming) setHover(null);
             setGesture(() => {
                 zooming = true;
             });
@@ -693,6 +732,8 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                     ];
                     pinchDistance = Math.hypot(a.x - b.x, a.y - b.y);
                     drag = null;
+                    // no hit test while the zoom runs (decision 58), as for the wheel
+                    setHover(null);
                     setGesture(() => {
                         zooming = true;
                     });
@@ -802,7 +843,8 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                         range: [current.startValue, valueAt(axis, current.x)],
                     });
                 }
-            } else if (!current.moved) {
+            } else if (!current.moved && hitReady()) {
+                // a click before the hit test is ready selects nothing and keeps the selection
                 const target =
                     hoverOf(current.x, local(element, event).y)?.target ?? null;
                 if (target) {
@@ -896,7 +938,11 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 emit("focus");
             }
             release();
-            if (users === 0) stopStepping();
+            if (users === 0) {
+                stopStepping();
+                stopWarming?.();
+                stopWarming = undefined;
+            }
             stopObserving();
             clearTouchAction(element);
             element.removeEventListener("wheel", onWheel as EventListener);
@@ -943,6 +989,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                             height: size.height,
                         };
                         emit("view");
+                        warmIndexes();
                     }
                     return { ok: true, value: null };
                 }
@@ -1020,6 +1067,8 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                     return focused;
                 case "focus-visible":
                     return focusVisible;
+                case "hit-ready":
+                    return hitReady();
                 default:
                     return false;
             }
@@ -1054,6 +1103,8 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             },
             destroy: () => {
                 stopStepping();
+                stopWarming?.();
+                stopWarming = undefined;
                 stopSources?.();
                 stopSources = undefined;
                 users = 0;

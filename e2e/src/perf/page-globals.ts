@@ -33,6 +33,7 @@ export interface ExposedEngine {
     };
     run(action: "hover-at", payload: { x: number; y: number }): unknown;
     run(action: "clear-hover"): unknown;
+    is(key: "hit-ready" | "zooming"): boolean;
 }
 
 /** The model, as the tests read it. */
@@ -78,6 +79,9 @@ export interface ExposedPainter {
         readonly previews: number;
         readonly previewing: boolean;
         readonly densityCells: number;
+        /** big scatter (Epic E): an exact frame under way, and the pyramid's gesture frames */
+        readonly pending?: boolean;
+        readonly pyramidFrames?: number;
         /** the marks painter's (Q8): marks drawn */
         readonly marks?: number;
         /** the 3D scene painter's (Q8): WebGL2 present, uploads */

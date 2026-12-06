@@ -16,5 +16,5 @@ test("perf: line-1m-area", async ({ page, browser }) => {
         ],
         interactions: ["wheel-zoom", "pointer-sweep"],
     });
-    writeReport("line-1m-area", browser, runs);
+    await writeReport("line-1m-area", browser, runs);
 });

@@ -160,8 +160,11 @@ export function encodeValues(
     length: number,
     originX: number,
     originY: number,
+    /** a buffer to write into (at least `length × 4` floats); default a new one */
+    into?: Float32Array,
 ): Float32Array {
-    const out = new Float32Array(length * 4);
+    const out =
+        into && into.length >= length * 4 ? into : new Float32Array(length * 4);
     for (let i = 0; i < length; i++) {
         const dx = (x[i] as number) - originX;
         const dy = (y[i] as number) - originY;

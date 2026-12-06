@@ -3,8 +3,8 @@
 // crosshair, tooltip and the selected points. Wheel zoom, drag pan, shift-drag brush, hover, click
 // and shift-click selection; the theme switch repaints the canvas from the new tokens
 // (docs/plan.md, Q2). Shared by `scatter-300k`, `scatter-1m` and Q7's other volumes, which draw
-// the same points with the WebGL painter (`scatter-5m`, `scatter-10m`) or in a worker
-// (`scatter-1m-worker`); the overlay is the same SVG layer in every case.
+// the same points with the WebGL painter (`scatter-5m`, `scatter-10m` on a hardware GPU: `kit/gpu`)
+// or in a worker (`scatter-1m-worker`); the overlay is the same SVG layer in every case.
 import {
     Chart,
     type ChartDocument,
@@ -16,11 +16,12 @@ import {
 import { ChartCanvas } from "@poc/chart-react/canvas";
 import { ChartWebgl } from "@poc/chart-react/webgl";
 import { ChartWorkerCanvas } from "@poc/chart-react/worker";
-import { useRef } from "react";
+import { use, useRef } from "react";
 import { announce } from "../../kit/announce/announce.ts";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
 import { FrameProbe } from "../../kit/frame-probe.tsx";
+import { gpu } from "../../kit/gpu/gpu.ts";
 import type { ProbedPainter } from "../../kit/probe.ts";
 
 const NAMES = ["North", "East", "South", "West", "Centre", "Edge"];
@@ -129,6 +130,9 @@ const legendItem = (series: SeriesDescriptor) => (
     </Chart.LegendItem>
 );
 
+/** From this volume the page makes its data in a worker. */
+const BIG_POINTS = 5_000_000;
+
 /** The page's worker of the worker painter. */
 const startWorker = () =>
     new Worker(new URL("../../kit/paint-worker.ts", import.meta.url), {
@@ -151,14 +155,35 @@ function rendererOf(search: string): Renderer | undefined {
         : undefined;
 }
 
+/**
+ * `?progressive=<points>|off` in the URL: from how many points the canvas paints progressively
+ * (its default otherwise), so a test reaches that path on a small page.
+ */
+function progressiveOf(search: string): number | false | undefined {
+    const value = new URLSearchParams(search).get("progressive");
+    if (value === "off") return false;
+    const points = Number(value);
+    return value !== null && Number.isFinite(points) ? points : undefined;
+}
+
 export function ScatterChart(props: {
     points: number;
-    /** the painter of the points; default the canvas painter (the URL may choose another) */
+    /**
+     * the painter of the points; by default WebGL for a big scatter on a hardware GPU and the
+     * canvas otherwise (`kit/gpu`); the URL may choose another
+     */
     renderer?: Renderer;
 }) {
     const renderer =
-        rendererOf(window.location.search) ?? props.renderer ?? "canvas";
-    const data = dataset.scatter(props.points);
+        rendererOf(window.location.search) ??
+        props.renderer ??
+        gpu.scatterRenderer(props.points);
+    // 5 M and more: made in a worker (the app's cost, not the chart's), as the baseline's; the
+    // chart mounts when the data is there (the scenario suspends until then)
+    const data =
+        props.points >= BIG_POINTS
+            ? use(dataset.loadScatter(props.points))
+            : dataset.scatter(props.points);
     const painter = useRef<ProbedPainter | null>(null);
     const keep = (value: ProbedPainter | null) => {
         painter.current = value;
@@ -192,7 +217,11 @@ export function ScatterChart(props: {
                         worker={startWorker}
                     />
                 ) : (
-                    <ChartCanvas className={CANVAS_TOKENS} painterRef={keep} />
+                    <ChartCanvas
+                        className={CANVAS_TOKENS}
+                        painterRef={keep}
+                        progressive={progressiveOf(window.location.search)}
+                    />
                 )}
                 <Chart.Plot
                     aria-label="Six clusters of points"

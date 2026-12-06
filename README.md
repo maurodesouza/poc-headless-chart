@@ -30,6 +30,8 @@ pnpm test           # unit tests (core, adapter, datasets, repo guards)
 pnpm e2e            # Playwright: behaviour and contract, against production builds
 pnpm perf           # the performance harness: writes docs/reports/data/*.json (local only)
                     # narrow it with PERF_RENDERERS, PERF_INTERACTIONS, PERF_THROTTLING, PERF_REPEATS
+pnpm perf:gpu       # the same in headed Chrome on the machine's GPU: writes docs/reports/data/gpu/
+pnpm perf:profile   # CPU profiles of load, zoom and pan at 5 M and 10 M (docs/reports/data/profile/)
 pnpm bench          # the core's bench: writes docs/reports/data/core-bench.json
 pnpm size           # the size report: writes docs/reports/data/size.json
 ```

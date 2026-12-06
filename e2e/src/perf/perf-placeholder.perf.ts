@@ -16,5 +16,5 @@ test("perf: the harness placeholder", async ({ page, browser }) => {
         interactions: ["pointer-sweep"],
         durationMs: 2000,
     });
-    writeReport("perf-placeholder", browser, runs);
+    await writeReport("perf-placeholder", browser, runs);
 });

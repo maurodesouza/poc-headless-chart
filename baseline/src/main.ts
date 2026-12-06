@@ -13,7 +13,7 @@ import { candlesUplot } from "./uplot/candles.ts";
 import { lineUplot } from "./uplot/line-1m.ts";
 import { scatterUplot } from "./uplot/scatter-300k.ts";
 
-const PAGES: Record<string, (root: HTMLElement) => void> = {
+const PAGES: Record<string, (root: HTMLElement) => void | Promise<void>> = {
     "/echarts/line-1m": lineEcharts,
     "/uplot/line-1m": lineUplot,
     "/echarts/scatter-300k": scatterEcharts,
@@ -44,7 +44,7 @@ const root = document.getElementById("root");
 if (root) {
     const page = PAGES[location.pathname];
     if (page) {
-        page(root);
+        void page(root);
     } else {
         const heading = document.createElement("h1");
         heading.textContent = "Baseline";

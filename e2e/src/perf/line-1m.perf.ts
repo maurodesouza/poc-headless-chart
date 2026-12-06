@@ -31,5 +31,5 @@ test("perf: line-1m, Fragiola beside ECharts and uPlot", async ({
         ],
         panZoomNotches: 15,
     });
-    writeReport("line-1m", browser, runs);
+    await writeReport("line-1m", browser, runs);
 });

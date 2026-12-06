@@ -6,7 +6,14 @@ import {
     type ChartDocument,
     createChartData,
 } from "@poc/chart-react";
-import { categorySeries, clusteredScatter, randomWalk } from "@poc/datasets";
+import {
+    categorySeries,
+    clusteredScatter,
+    randomWalk,
+    requestScatter,
+    type ScatterSeries,
+    scatterSeries,
+} from "@poc/datasets";
 
 /** 1 M points per series, one a minute from 2025-01-01 (about 694 days). */
 const WALK_POINTS = 1_000_000;
@@ -26,36 +33,26 @@ const DAY_MS = 86_400_000;
 let walks: ChartData | undefined;
 let wideWalks: ChartData | undefined;
 const scatters = new Map<number, ChartData>();
+const loadingScatters = new Map<number, Promise<ChartData>>();
 
 /** One scatter series per cluster (its category), so each takes its own colour token. */
-function buildScatter(points: number): ChartData {
-    const set = clusteredScatter({
-        points,
-        clusters: CLUSTERS,
-        seed: 3,
-    });
-    const counts = new Array<number>(CLUSTERS).fill(0);
-    for (const category of set.category)
-        counts[category] = (counts[category] ?? 0) + 1;
-    const xs = counts.map((count) => new Float64Array(count));
-    const ys = counts.map((count) => new Float64Array(count));
-    const filled = new Array<number>(CLUSTERS).fill(0);
-    for (let i = 0; i < set.x.length; i++) {
-        const category = set.category[i] as number;
-        const at = filled[category] as number;
-        (xs[category] as Float64Array)[at] = set.x[i] as number;
-        (ys[category] as Float64Array)[at] = set.y[i] as number;
-        filled[category] = at + 1;
-    }
+function storeScatter(series: readonly ScatterSeries[]): ChartData {
+    performance.mark("poc:ingest:start");
     const data = createChartData();
-    xs.forEach((x, index) => {
-        data.set(
-            `cluster-${index + 1}`,
-            { x, y: ys[index] as Float64Array },
-            { sorted: false },
-        );
+    series.forEach(({ x, y }, index) => {
+        data.set(`cluster-${index + 1}`, { x, y }, { sorted: false });
     });
+    performance.measure("poc:ingest", "poc:ingest:start");
     return data;
+}
+
+function buildScatter(points: number): ChartData {
+    return storeScatter(
+        scatterSeries(
+            clusteredScatter({ points, clusters: CLUSTERS, seed: 3 }),
+            CLUSTERS,
+        ),
+    );
 }
 
 function buildWalks(count: number): ChartData {
@@ -126,6 +123,35 @@ export const dataset = {
             scatters.set(points, data);
         }
         return data;
+    },
+    /**
+     * The same clusters made in a worker (`scatter-5m`, `scatter-10m`, as the baseline's): the
+     * round trip is measured as `poc:dataset`, the store's ingestion as `poc:ingest`.
+     */
+    loadScatter: (points: number): Promise<ChartData> => {
+        // one promise per volume, kept: React's `use` reads a settled promise without suspending
+        let loading = loadingScatters.get(points);
+        const known = scatters.get(points);
+        if (!loading && known) {
+            loading = Promise.resolve(known);
+            loadingScatters.set(points, loading);
+        }
+        if (!loading) {
+            performance.mark("poc:dataset:start");
+            loading = requestScatter(
+                new Worker(new URL("./scatter-worker.ts", import.meta.url), {
+                    type: "module",
+                }),
+                { points, clusters: CLUSTERS, seed: 3 },
+            ).then((reply) => {
+                performance.measure("poc:dataset", "poc:dataset:start");
+                const data = storeScatter(reply.series);
+                scatters.set(points, data);
+                return data;
+            });
+            loadingScatters.set(points, loading);
+        }
+        return loading;
     },
     /** twelve months × three series of values in [10, 100) */
     months: (): { data: ChartData; categories: readonly string[] } => {

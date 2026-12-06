@@ -66,7 +66,7 @@ const IMPORT_FRAMEWORK =
     /(?:from\s+|import\s*\(\s*|require\s*\(\s*)["'](?:react|react-dom|vue|@vue\/[^"']+|@angular\/[^"']+|svelte|solid-js)(?:\/[^"']*)?["']/;
 
 const GLOBAL_DOM =
-    /(?<![.\w$])(document|window|requestAnimationFrame|cancelAnimationFrame|ResizeObserver|getComputedStyle|navigator|localStorage|sessionStorage|crypto)\b(?!\s*:)/;
+    /(?<![.\w$])(document|window|requestAnimationFrame|cancelAnimationFrame|requestIdleCallback|cancelIdleCallback|setTimeout|clearTimeout|ResizeObserver|getComputedStyle|navigator|localStorage|sessionStorage|crypto)\b(?!\s*:)/;
 
 /** A style write: `.style.x =`, `.style.setProperty(`, `.style.cssText`, `setAttribute("style"`. */
 const STYLE_WRITE =
@@ -148,7 +148,7 @@ describe("core package guard", () => {
         expect(rules.framework(files)).toEqual([]);
     });
 
-    it("never touches global document, window, frame scheduling or ResizeObserver", () => {
+    it("never touches global document, window, frame, idle or timer scheduling, or ResizeObserver", () => {
         expect(rules.globals(files)).toEqual([]);
     });
 
@@ -201,10 +201,15 @@ describe("the guard's rules, on seeded violations", () => {
             rules.globals(file("const observer = new ResizeObserver(cb);")),
         ).toHaveLength(1);
         expect(rules.globals(file("crypto.randomUUID();"))).toHaveLength(1);
+        // idle and chunk scheduling goes through the host too (Epic E)
+        expect(rules.globals(file("requestIdleCallback(build);"))).toHaveLength(
+            1,
+        );
+        expect(rules.globals(file("setTimeout(next, 0);"))).toHaveLength(1);
         expect(
             rules.globals(
                 file(
-                    "view.requestAnimationFrame(tick); function f(window: Window) {}",
+                    "view.requestAnimationFrame(tick); view.requestIdleCallback(f); function f(window: Window) {}",
                 ),
             ),
         ).toEqual([]);

@@ -8,14 +8,21 @@ import { chartFrame } from "../kit/chart-frame.ts";
 import { clusters } from "../kit/clusters.ts";
 import { probe } from "../kit/probe.ts";
 
-export function scatterEcharts(root: HTMLElement, points = 300_000): void {
+export async function scatterEcharts(
+    root: HTMLElement,
+    points = 300_000,
+): Promise<void> {
     const container = chartFrame(
         root,
         `ECharts: scatter-${points === 300_000 ? "300k" : `${points / 1_000_000}m`}`,
     );
-    const data = clusters.create(points);
+    // 5 M and more: made in a worker, as the playground's (the app's cost, not the chart's)
+    const data =
+        points >= 5_000_000
+            ? await clusters.load(points)
+            : clusters.create(points);
     const chart = echarts.init(container, undefined, { renderer: "canvas" });
-    chart.on("finished", () => probe.firstRender());
+    probe.echarts(chart);
     chart.setOption({
         animation: false,
         grid: { left: 48, right: 16, top: 40, bottom: 28 },

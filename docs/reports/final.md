@@ -8,8 +8,16 @@ wheel zoom misses the frame rule at its 95th percentile by one frame, and the sc
 still needs a person. Epic C (#17) then asked Q7, whether the architecture matches or beats
 ECharts (canvas and GL) and uPlot from 300 k to 10 M points: **partly**. It is better or equal
 up to 1 M points on zoom and pan, unthrottled and at 4× CPU, and on every line case but two small
-ones; it is worse at 5 M and 10 M on this machine's software GPU, each case with a named cause
-([performance.md](performance.md)).
+ones. It was worse at 5 M and 10 M on this machine's software GPU, each case with a named
+cause ([performance.md](performance.md)). Epic E (#30) took that up after the maintainer found
+ECharts faster at those volumes in Chrome on a real GPU. It named the causes in the main thread
+(the hit index built inside the first zoom step, a hit test on every wheel step, the data set made
+on the main thread, one WebGL upload, the canvas' exact frame at every step) and fixed them. On
+the CPU paths Fragiola is now better than or equal to ECharts' canvas at 5 M and 10 M on zoom,
+pan, hover and load, at 1× and 4× CPU (for example a 10 M pan at 4×: 50.3 fps against 31.3).
+WebGL against ECharts GL on a GPU is still open: the machine's driver needs a reboot before any
+browser can reach the GPU, and `pnpm perf:gpu` is ready for that
+([performance.md](performance.md#epic-e-5-m-and-10-m-points-load-zoom-and-pan-the-new-verdict)).
 
 Epic D (#23) asked Q8: can the same architecture offer **every chart type the competitors
 offer**, maps and 3D included? The answer is **partly**. The catalogue has 108 types in 11
@@ -45,7 +53,7 @@ guidelines was edited; the proposals are at the end.
 | Q4 | Accessibility (keyboard, screen readers, canvas too) | **yes, provisional** | every key on SVG and canvas in e2e (a million-point line and 300 k unsorted points included); axe: 0 violations; the library writes no announcement text (contract test); **the screen reader pass is pending a person** | [accessibility.md](accessibility.md), [screen-readers.md](screen-readers.md) |
 | Q5 | Interaction state through the model API | **yes** | six app scenarios over `run` / `subscribe` / `dispatch` / middleware; ~0.02 ms per gesture step (0.1 ms at 4×) against a 16.7 ms frame | [model-api.md](model-api.md) |
 | Q6 | A pleasant headless API | **yes** | every scenario styled by `className`, `data-*`, children functions and `render` only (contract test on all 15 scenarios); 7 awkward points, all API changes | [svg.md](svg.md#q6-the-headless-api) |
-| Q7 | Match or beat ECharts, ECharts GL and uPlot from 300 k to 10 M points | **partly** | better or equal in 33 of 48 cases: `scatter-1m` zoom 4× 36.8 fps (ECharts 26.4), `line-10m` zoom 1× 53.6 (uPlot 25.8); worse at 5 M and 10 M zoom and pan (canvas 23–37 fps unthrottled against ECharts' progressive 47–55), hover at 5 M and 10 M (the hit test), and four small cases; WebGL unmeasured on a real GPU | [performance.md](performance.md#q7) |
+| Q7 | Match or beat ECharts, ECharts GL and uPlot from 300 k to 10 M points | **partly** | better or equal in 44 of 48 cases after Epic E: `scatter-1m` zoom 4× 36.8 fps (ECharts 26.4), `line-10m` zoom 1× 53.6 (uPlot 25.8), `scatter-10m` pan 4× 50.3 (ECharts 31.3); the 11 cases at 5 M and 10 M that were worse (zoom, pan, hover) are better or equal on the CPU paths since Epic E; worse in four small cases (A, D, E); WebGL against ECharts GL on a real GPU still unmeasured (software only on this machine until a reboot) | [performance.md](performance.md#epic-e-5-m-and-10-m-points-load-zoom-and-pan-the-new-verdict) |
 | Q8 | One architecture for every competitor chart type, maps and 3D included | **partly** | 108 types in 11 families; ten families proven: the cartesian one from Epics A–C and nine new ones built on the same engine through `ChartLayout`, each keeping every rule (contract, keyboard and axe in e2e on SVG, canvas and WebGL); `candles-1m` keeps 56–58 fps on zoom and pan at 4× CPU where ECharts drops to 3–9; three open needs (animation, text measurement, raster images) for five types; 3D's reading path is the data table | [catalogue.md](catalogue.md), [performance.md](performance.md#epic-d-the-families) |
 
 ## Comparison with ECharts and uPlot
@@ -153,8 +161,9 @@ starts to matter.
 ### v1: `@fragiola/charts` core + React
 
 - **Renderers:** SVG by default; the canvas as the opt-in subpath (`/canvas`) for scatter,
-  dense bars, heatmaps and the biggest lines; the worker (`/worker`) for scatter at a million
-  points and more when the main thread is busy; WebGL (`/webgl`) once measured on real GPUs. The
+  dense bars, heatmaps and the biggest lines, and big scatter without a GPU (its progressive path,
+  Epic E); the worker (`/worker`) for scatter at a million points and more when the main thread
+  is busy; WebGL (`/webgl`) on a hardware GPU, once measured there (`pnpm perf:gpu`). The
   app picks one per chart from the [table](performance.md#which-renderer-when); the library never
   switches by itself. All draw the core's view; the layer order is the DOM order
   (`Chart.Layer`, canvas, `Chart.Plot`).
@@ -194,9 +203,11 @@ catalogue's three open needs, each small and none touching a rule:
 ### Risks left
 
 - WebGL has only been measured on a software GPU (SwiftShader): its value on users' machines is
-  a hypothesis.
-- At 5 M and 10 M points the CPU paths lose to ECharts' progressive canvas on zoom and pan, and
-  hover's hit test passes a frame at 10 M (fixes named in [performance.md](performance.md#q7)).
+  a hypothesis until `pnpm perf:gpu` runs after a reboot (Epic E). The CPU side is settled: a
+  zoom or pan step reads no values (tested), while ECharts GL re-projects every point per frame.
+- (Closed by Epic E: at 5 M and 10 M points the CPU paths lost to ECharts' progressive canvas on
+  zoom and pan, and the hit test passed a frame at 10 M; now better or equal, see
+  [performance.md](performance.md#epic-e-5-m-and-10-m-points-load-zoom-and-pan-the-new-verdict).)
 - (Closed by Epic C: the canvas zoom's p95 spikes and the canvas lines' lost frames were named
   by the trace and fixed, decisions 29–33.)
 - NVDA's handling of a focusable `group` (manual pass).

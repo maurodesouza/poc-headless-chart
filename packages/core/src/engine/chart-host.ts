@@ -7,12 +7,24 @@ export interface Size {
     readonly height: number;
 }
 
+/** What an idle callback may spend: the time left before the browser needs the thread. */
+export interface IdleBudget {
+    timeRemaining(): number;
+}
+
 export interface ChartHost {
     requestFrame(callback: (time: number) => void): number;
     cancelFrame(id: number): void;
     setTimer(callback: () => void, ms: number): number;
     clearTimer(id: number): void;
     now(): number;
+    /**
+     * Calls back when the page is idle (after its frames), for work no frame waits for: the hit
+     * test's indexes, the density pyramid (Epic E). Optional: without it the engine waits a frame,
+     * then a timer, and gives itself a few milliseconds.
+     */
+    requestIdle?(callback: (budget: IdleBudget) => void): number;
+    cancelIdle?(id: number): void;
     /** calls back with the element's content size now and on every change; returns the cleanup */
     observeSize(element: Element, callback: (size: Size) => void): () => void;
 }
@@ -29,6 +41,13 @@ export function hostOf(element: Element): ChartHost {
         setTimer: (callback, ms) => view.setTimeout(callback, ms),
         clearTimer: (id) => view.clearTimeout(id),
         now: () => view.performance.now(),
+        ...(typeof view.requestIdleCallback === "function"
+            ? {
+                  requestIdle: (callback: (budget: IdleBudget) => void) =>
+                      view.requestIdleCallback(callback, { timeout: 500 }),
+                  cancelIdle: (id: number) => view.cancelIdleCallback(id),
+              }
+            : {}),
         observeSize: (target, callback) => {
             const measure = () => {
                 const rect = target.getBoundingClientRect();

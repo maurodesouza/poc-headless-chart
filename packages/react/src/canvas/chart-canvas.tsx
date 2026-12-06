@@ -29,6 +29,12 @@ interface ChartCanvasOwnProps {
     host?: CanvasHost;
     /** receives the painter (its `paint-stats`, `run("refresh-tokens")`), and null on unmount */
     painterRef?: React.Ref<CanvasPainter | null>;
+    /**
+     * From how many scatter points the painter paints progressively (exact frames a chunk at a
+     * time, gesture steps from a density pyramid); default 2 000 000, `false` never (read on
+     * mount)
+     */
+    progressive?: number | false;
 }
 
 export type ChartCanvasProps = ChartCanvasOwnProps &
@@ -52,12 +58,12 @@ function setRef<T>(ref: React.Ref<T | null> | undefined, value: T | null) {
  * changes itself, never through a React render.
  */
 export function ChartCanvas(props: ChartCanvasProps): React.ReactElement {
-    const { paint, host, painterRef, kind, ...rest } = props;
-    const { engine, model } = useChartContext();
+    const { paint, host, painterRef, kind, progressive, ...rest } = props;
+    const { engine, model, data } = useChartContext();
     const paintRef = React.useRef(paint);
     paintRef.current = paint;
-    const optionsRef = React.useRef({ host, painterRef, kind });
-    optionsRef.current = { host, painterRef, kind };
+    const optionsRef = React.useRef({ host, painterRef, kind, progressive });
+    optionsRef.current = { host, painterRef, kind, progressive };
     const painterHolder = React.useRef<CanvasPainter | null>(null);
 
     const attach = React.useCallback(
@@ -67,11 +73,14 @@ export function ChartCanvas(props: ChartCanvasProps): React.ReactElement {
                 host: givenHost,
                 painterRef: givenRef,
                 kind: kinds,
+                progressive: from,
             } = optionsRef.current;
             const painter = createCanvasPainter({
                 engine,
                 model,
+                data,
                 canvas: element,
+                ...(from !== undefined ? { progressive: from } : {}),
                 ...(givenHost ? { host: givenHost } : {}),
                 ...(paintRef.current ? { paint: paintRef.current } : {}),
                 ...(kinds !== undefined ? { kind: kinds } : {}),
@@ -84,7 +93,7 @@ export function ChartCanvas(props: ChartCanvasProps): React.ReactElement {
                 setRef(givenRef, null);
             };
         },
-        [engine, model],
+        [engine, model, data],
     );
 
     // a new paint function (or none: token mode) draws at once; a stable one never repaints

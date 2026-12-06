@@ -13,10 +13,19 @@ import type { ChartView, Hover, HoverTarget } from "./engine-types.ts";
 /** How near a scatter point must be, in pixels. */
 const SCATTER_RADIUS = 24;
 
+/**
+ * From this many scatter points in the view (all series together) the scatter indexes are not
+ * built on the first hover: the engine builds them in the page's idle time after the first frame,
+ * and the hover answers "not ready" (no target) until every visible one is built (Epic E, decision
+ * 57). Fewer build on the first query, in well under a frame.
+ */
+export const DEFERRED_INDEX_LENGTH = 500_000;
+
 /** By stored series (a new object on every `data.set`). */
 const indexes = new WeakMap<StoredSeries, ScatterIndex>();
 
-function indexOf(stored: StoredSeries): ScatterIndex {
+/** A stored series' scatter index (made, not built: it builds on a query or by `prepare`). */
+export function scatterIndexOf(stored: StoredSeries): ScatterIndex {
     let index = indexes.get(stored);
     if (!index) {
         index = createScatterIndex(stored.x, stored.y, stored.length);
@@ -25,12 +34,40 @@ function indexOf(stored: StoredSeries): ScatterIndex {
     return index;
 }
 
-/** The hover at `(x, y)` (pixels of the measured element), or null outside the plot. */
+/** The visible scatter series' indexes that are deferred and not built yet. */
+export function pendingIndexes(
+    view: ChartView,
+    data: ChartData,
+): ScatterIndex[] {
+    // the view's scatter points together: their indexes are built one after the other
+    const stored: StoredSeries[] = [];
+    let total = 0;
+    for (const series of view.series) {
+        if (series.kind !== "scatter") continue;
+        const entry = data.get(series.seriesId);
+        if (!entry) continue;
+        stored.push(entry);
+        total += entry.length;
+    }
+    if (total < DEFERRED_INDEX_LENGTH) return [];
+    const pending: ScatterIndex[] = [];
+    for (const entry of stored) {
+        const index = scatterIndexOf(entry);
+        if (!index.built) pending.push(index);
+    }
+    return pending;
+}
+
+/**
+ * The hover at `(x, y)` (pixels of the measured element), or null outside the plot. While a
+ * deferred index is not built (`ready` false) the hover has no target: never a wrong point.
+ */
 export function hoverAt(
     view: ChartView,
     data: ChartData,
     x: number,
     y: number,
+    ready = true,
 ): Hover | null {
     const { plot } = view;
     if (
@@ -41,6 +78,7 @@ export function hoverAt(
     ) {
         return null;
     }
+    if (!ready) return { x, y, target: null };
     let best: HoverTarget | null = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const series of view.series) {
@@ -75,7 +113,7 @@ export function hoverAt(
         if (xAxis.scale.kind === "band" || yAxis.scale.kind === "band")
             continue;
         if (series.kind === "scatter") {
-            const hit = indexOf(stored).nearest(
+            const hit = scatterIndexOf(stored).nearest(
                 xAxis.scale,
                 yAxis.scale,
                 x,

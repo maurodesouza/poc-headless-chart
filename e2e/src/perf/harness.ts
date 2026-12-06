@@ -7,7 +7,9 @@
 // (requestAnimationFrame deltas, which only says the main thread was free, not that a frame was
 // shown), the chart's frame probe (core, paint, React), the JS heap (CDP `Performance.getMetrics`)
 // and the DOM size. Its numbers are reports, never a gate.
+
 import type { Browser, Locator, Page } from "@playwright/test";
+import { within } from "./deadline.ts";
 import { INTERACTIONS, type Interaction } from "./interactions.ts";
 import {
     type Distribution,
@@ -29,6 +31,48 @@ export interface PerfCase {
     readonly durationMs: number;
     /** runs after the first render and before recording (zoom in before a pan) */
     readonly prepare?: (page: Page, target: Locator) => Promise<void>;
+    /**
+     * wait for a quiet main thread after the load and after `prepare` (`settle`), for pages
+     * whose load goes on past the first render: 5 M and 10 M points (decision 67)
+     */
+    readonly settle?: boolean;
+}
+
+/** Idle periods of this length, in a row, mark a settled page. */
+const SETTLED_IDLE_MS = 40;
+const SETTLED_PERIODS = 3;
+/** The longest wait for it: a page that never settles is measured anyway. */
+const SETTLE_TIMEOUT_MS = 60_000;
+
+/**
+ * Waits until the page's main thread is quiet: three idle periods in a row of 40 ms or more
+ * (the browser grants at most 50). The same test for every library: nothing of a renderer's
+ * own is read. Returns the wait, ms (the timeout's when it never settled).
+ */
+export async function settle(page: Page): Promise<number> {
+    const waiting = page.evaluate(
+        ([idleMs, periods, timeoutMs]) =>
+            new Promise<number>((resolve) => {
+                const started = performance.now();
+                let quiet = 0;
+                const check = (deadline: IdleDeadline) => {
+                    quiet = deadline.timeRemaining() >= idleMs ? quiet + 1 : 0;
+                    const waited = performance.now() - started;
+                    if (quiet >= periods || waited >= timeoutMs) {
+                        resolve(Math.round(waited));
+                        return;
+                    }
+                    requestIdleCallback(check, { timeout: 1000 });
+                };
+                requestIdleCallback(check, { timeout: 1000 });
+            }),
+        [SETTLED_IDLE_MS, SETTLED_PERIODS, SETTLE_TIMEOUT_MS] as const,
+    );
+    return within(
+        "the wait for a quiet page",
+        SETTLE_TIMEOUT_MS + 15_000,
+        waiting,
+    );
 }
 
 export interface PerfRun {
@@ -38,6 +82,8 @@ export interface PerfRun {
     readonly cpuThrottling: number;
     readonly durationMs: number;
     readonly firstRenderMs: number;
+    /** the wait for a quiet main thread before recording (`PerfCase.settle`), ms */
+    readonly settleMs?: number;
     /** the frames the browser presented during the interaction, from the trace */
     readonly presented: TraceFrames;
     /** the main thread's requestAnimationFrame deltas (its cadence, not presented frames) */
@@ -131,8 +177,10 @@ export async function measure(
             () => window.__pocFirstRender ?? 0,
         );
         const target = perfCase.target(page);
-        await target.waitFor();
+        await target.waitFor({ timeout: 120_000 });
+        let settleMs = perfCase.settle ? await settle(page) : 0;
         await perfCase.prepare?.(page, target);
+        if (perfCase.settle && perfCase.prepare) settleMs += await settle(page);
         // let the page settle after the load and the preparation
         await page.waitForTimeout(500);
 
@@ -165,6 +213,7 @@ export async function measure(
             cpuThrottling,
             durationMs: perfCase.durationMs,
             firstRenderMs: round(firstRenderMs),
+            ...(perfCase.settle ? { settleMs } : {}),
             presented,
             rafMs: distribution(deltas),
             heapMb: round(heap / 1024 / 1024),

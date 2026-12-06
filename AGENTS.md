@@ -91,7 +91,7 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
 
   | workspace | folders |
   | --- | --- |
-  | `core` | one per domain: `scale/`, `tick/`, `time-zone/`, `downsample/`, `transform/`, `geometry/`, `hit/`, `data/`, `model/`, `commands/`, `schema/`, `engine/`, `keyboard/`, `density/`, `coord/` (cartesian and polar coordinate systems), `marks/` (marks, guides and their hit test), `polar/`, `stats/`, `layout/` (hierarchy, sankey, force), `geo/`, `camera/` (the orbit camera's commands), `canvas/`, `webgl/` (`webgl/scene/`: the 3D camera, layout and painter), `worker/` (the families and painters reached only from their entries) |
+  | `core` | one per domain: `scale/`, `tick/`, `time-zone/`, `downsample/`, `transform/`, `geometry/`, `hit/`, `data/`, `model/`, `commands/`, `schema/`, `engine/`, `keyboard/`, `density/` (the density grid and pyramid), `coord/` (cartesian and polar coordinate systems), `marks/` (marks, guides and their hit test), `polar/`, `stats/`, `layout/` (hierarchy, sankey, force), `geo/`, `camera/` (the orbit camera's commands), `canvas/`, `webgl/` (`webgl/scene/`: the 3D camera, layout and painter), `worker/` (the families and painters reached only from their entries) |
   | `react` | `components/`, `hooks/`, `utils/`, `canvas/`, `webgl/`, `worker/`; the namespace in `parts.ts` |
   | `datasets` | `random/`, `series/`, `scatter/`, `categories/`, `hierarchy/`, `graph/`, `finance/`, `geo/`, `scene/` |
   | `playground` | `app/` (shell), `scenarios/<scenario>/` (and the manifest `scenarios.ts`), `kit/` (router, theme, probes, and the app code scenarios share: undo, URL state, announcements), `theme/` |
@@ -139,6 +139,8 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
 | `pnpm size` | the size report (`scripts/size.ts`): the entries and the baselines bundled the same way → `docs/reports/data/size.json`; a report |
 | `pnpm e2e` | the Playwright suite (`e2e/`, project `e2e`: behaviour and contract), against production builds |
 | `pnpm perf` | the performance harness (`e2e/`, project `perf`) → `docs/reports/data/<scenario>.json`; local only, a report (`PERF_REPEATS`, default 3; `PERF_THROTTLING`, `PERF_RENDERERS` and `PERF_INTERACTIONS` narrow a run, which then writes `<scenario>.partial.json`, untracked) |
+| `pnpm perf:gpu` | the same harness in headed Google Chrome on the machine's GPU (project `perf-gpu`; a probe stops it on a software renderer, `PERF_GPU_ALLOW_SOFTWARE=1` overrides) → `docs/reports/data/gpu/<scenario>.json` (`.software.json` when not a GPU); every perf JSON records the WebGL `renderer` and `gpu` (decision 61); local only, a report |
+| `pnpm perf:profile` | a V8 CPU profile of load, wheel zoom and drag pan per renderer, against unminified builds (`vite build --mode profile`) → `docs/reports/data/profile/<scenario>.json` (`PERF_PROFILE_SCENARIOS`, default `scatter-5m,scatter-10m`); local only, a report |
 | `pnpm playground` | the playground's dev server on 5310 |
 
 ## CI
@@ -150,7 +152,7 @@ name that is not kebab-case and on a non-entry file at the root of a package's `
 - **E2E**: `pnpm e2e` in `mcr.microsoft.com/playwright:v<version>-noble`, `<version>` being the
   exact pinned `@playwright/test`. No `playwright install`. `tests/ci-workflow.test.ts` ties the
   tag to the pin.
-- `pnpm perf` and `pnpm bench` never run in CI.
+- `pnpm perf`, `pnpm perf:gpu`, `pnpm perf:profile` and `pnpm bench` never run in CI.
 
 Pushing a change under `.github/workflows/` needs a token with the `workflow` scope, or a push
 over SSH (this repository's `origin` uses SSH).
