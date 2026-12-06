@@ -11,13 +11,25 @@ up to 1 M points on zoom and pan, unthrottled and at 4× CPU, and on every line 
 ones; it is worse at 5 M and 10 M on this machine's software GPU, each case with a named cause
 ([performance.md](performance.md)).
 
+Epic D (#23) asked Q8: can the same architecture offer **every chart type the competitors
+offer**, maps and 3D included? The answer is **partly**. The catalogue has 108 types in 11
+families:
+
+- **Ten families are proven** by a representative built on the one engine: polar, hierarchy,
+  flow, network, statistical, financial, matrix, geographic and 3D, beside Epics A–C's cartesian
+  family.
+- **3D** counts only with its data table as the reading path.
+- **No non-negotiable rule changed.**
+- **Three small needs stay open**: animation, text measurement and raster images. They hold back
+  five types ([catalogue.md](catalogue.md#the-q8-verdict)).
+
 This page is evidence for the maintainer's decision, not the decision. Nothing in the Fragiola
 guidelines was edited; the proposals are at the end.
 
 - Plan and verdict rules: [`docs/plan.md`](../plan.md). Decisions: [`docs/decisions.md`](../decisions.md).
 - Reports: [svg.md](svg.md) (Q1, Q6), [canvas.md](canvas.md) (Q2, Q3),
   [accessibility.md](accessibility.md) (Q4), [model-api.md](model-api.md) (Q5),
-  [performance.md](performance.md) (Q7), [zero-deps.md](zero-deps.md),
+  [performance.md](performance.md) (Q7), [catalogue.md](catalogue.md) (Q8), [zero-deps.md](zero-deps.md),
   [production-scope.md](production-scope.md).
 - Still open: [screen-readers.md](screen-readers.md) (pending, needs a person).
 - Data: [`data/`](data/). All numbers are reports from one machine (Intel i7-10700F, Chromium
@@ -34,6 +46,7 @@ guidelines was edited; the proposals are at the end.
 | Q5 | Interaction state through the model API | **yes** | six app scenarios over `run` / `subscribe` / `dispatch` / middleware; ~0.02 ms per gesture step (0.1 ms at 4×) against a 16.7 ms frame | [model-api.md](model-api.md) |
 | Q6 | A pleasant headless API | **yes** | every scenario styled by `className`, `data-*`, children functions and `render` only (contract test on all 15 scenarios); 7 awkward points, all API changes | [svg.md](svg.md#q6-the-headless-api) |
 | Q7 | Match or beat ECharts, ECharts GL and uPlot from 300 k to 10 M points | **partly** | better or equal in 33 of 48 cases: `scatter-1m` zoom 4× 36.8 fps (ECharts 26.4), `line-10m` zoom 1× 53.6 (uPlot 25.8); worse at 5 M and 10 M zoom and pan (canvas 23–37 fps unthrottled against ECharts' progressive 47–55), hover at 5 M and 10 M (the hit test), and four small cases; WebGL unmeasured on a real GPU | [performance.md](performance.md#q7) |
+| Q8 | One architecture for every competitor chart type, maps and 3D included | **partly** | 108 types in 11 families; ten families proven: the cartesian one from Epics A–C and nine new ones built on the same engine through `ChartLayout`, each keeping every rule (contract, keyboard and axe in e2e on SVG, canvas and WebGL); `candles-1m` keeps 56–58 fps on zoom and pan at 4× CPU where ECharts drops to 3–9; three open needs (animation, text measurement, raster images) for five types; 3D's reading path is the data table | [catalogue.md](catalogue.md), [performance.md](performance.md#epic-d-the-families) |
 
 ## Comparison with ECharts and uPlot
 
@@ -76,8 +89,16 @@ Where the gaps are:
 - The core is **5 732 lines of code** (6 624 with comments): the math (scales, ticks, time zones,
   downsampling, geometry, hit-testing) is 1 228 of them; the model API 1 685; the engine 1 528;
   the keyboard 403; the canvas painter 738. The React adapter is 2 058.
-- Still missing against d3's scope: log / pow / symlog / ordinal / sequential scales, curves,
-  stack offsets, week ticks, tick formatting helpers, binning. None blocked a scenario.
+- Epic D roughly doubled the core. Counting every non-blank, non-comment line of
+  `packages/core/src` (a coarser count than the one above), it went from 8 076 to 16 512 lines.
+  Of those, 7 140 are the families: coordinate systems, marks, transforms, polar, stats, layouts,
+  geo, the camera and the 3D scene. The families are written from their published algorithms
+  (squarified treemap, Kahn layering, Barnes-Hut, Douglas-Peucker, the Equal Earth formulas,
+  Tukey's quartiles, Gaussian KDE), with no library code (rule 6) and still with zero
+  dependencies.
+- Still missing against d3's scope: pow, symlog and ordinal scales, curves, stack offsets, week
+  ticks and tick formatting helpers. Log and sequential scales, binning, quartiles, density,
+  projections and hierarchy layouts came with Epic D. None blocked a scenario.
 - Effort to production scope: weeks for one person, concentrated in scales and ticks (already
   paid for time) and in hardening (touch devices, append path) ([production-scope.md](production-scope.md)).
 
@@ -86,28 +107,44 @@ Where the gaps are:
 `pnpm size` ([`data/size.json`](data/size.json)): every subject bundled with the same Vite 8.3.8
 library build (ES module, minified, React and React DOM external), gzip level 9.
 
-| subject | minified | gzipped |
-| --- | --- | --- |
-| `@poc/chart` (everything) | 71.8 KB | **21.7 KB** |
-| `@poc/chart`, as a line chart uses it | 65.6 KB | 19.7 KB |
-| `@poc/chart/canvas` (opt-in) | 20.3 KB | **7.0 KB** |
-| `@poc/chart/webgl` (opt-in) | 14.8 KB | **5.3 KB** |
-| `@poc/chart/worker` (opt-in, both sides) | 27.4 KB | 8.9 KB |
-| `@poc/chart/worker`, worker side | 7.0 KB | 2.6 KB |
-| `@poc/chart-react` (with the core) | 97.5 KB | **28.1 KB** |
-| `@poc/chart-react` + canvas | 117.1 KB | 34.3 KB |
-| `@poc/chart-react` + WebGL | 112.2 KB | 32.9 KB |
-| `@poc/chart-react` + worker | 124.3 KB | 36.2 KB |
-| ECharts, full | 1 497.9 KB | 420.5 KB |
-| ECharts, tree-shaken line + scatter | 738.3 KB | 208.7 KB |
-| ECharts + ECharts GL (`scatterGL`) | 1 166.4 KB | 309.7 KB |
-| ECharts GL, full | 2 236.1 KB | 599.5 KB |
-| uPlot | 70.4 KB | 24.2 KB |
-| Recharts 3.11, a line chart | 604.8 KB | 144.9 KB |
+| subject | minified | gzipped | Epic C |
+| --- | --- | --- | --- |
+| `@poc/chart` (everything) | 95.2 KB | **28.8 KB** | 21.7 KB |
+| `@poc/chart`, as a line chart uses it | 73.9 KB | 22.0 KB | 19.7 KB |
+| `@poc/chart/canvas` (opt-in, with the marks painter) | 24.1 KB | **8.1 KB** | 7.0 KB |
+| `@poc/chart/webgl` (opt-in, with the 3D scene) | 43.1 KB | **13.7 KB** | 5.3 KB |
+| `@poc/chart/polar` (opt-in) | 18.9 KB | **6.0 KB** | |
+| `@poc/chart/stats` (opt-in) | 23.8 KB | **7.5 KB** | |
+| `@poc/chart/layout` (opt-in) | 39.6 KB | **11.7 KB** | |
+| `@poc/chart/geo` (opt-in) | 34.7 KB | **10.9 KB** | |
+| `@poc/chart/worker` (opt-in, both sides) | 27.4 KB | 8.9 KB | 8.9 KB |
+| `@poc/chart/worker`, worker side | 7.0 KB | 2.6 KB | 2.6 KB |
+| `@poc/chart-react` (with the core) | 123.7 KB | **35.8 KB** | 28.1 KB |
+| `@poc/chart-react` + canvas | 148.1 KB | 43.3 KB | 34.3 KB |
+| `@poc/chart-react` + WebGL | 158.2 KB | 46.4 KB | 32.9 KB |
+| `@poc/chart-react` + worker | 150.5 KB | 43.9 KB | 36.2 KB |
+| `@poc/chart-react` + polar | 133.7 KB | 38.8 KB | |
+| `@poc/chart-react` + stats | 137.7 KB | 39.7 KB | |
+| `@poc/chart-react` + layout | 155.1 KB | 44.7 KB | |
+| `@poc/chart-react` + geo | 151.0 KB | 44.0 KB | |
+| `@poc/chart-react`, every family | 259.1 KB | **74.0 KB** | |
+| ECharts, full | 1 497.9 KB | 420.5 KB | |
+| ECharts, tree-shaken line + scatter | 738.3 KB | 208.7 KB | |
+| ECharts + ECharts GL (`scatterGL`) | 1 166.4 KB | 309.7 KB | |
+| ECharts GL, full | 2 236.1 KB | 599.5 KB | |
+| uPlot | 70.4 KB | 24.2 KB | |
+| Recharts 3.11, a line chart | 604.8 KB | 144.9 KB | |
 
-The whole React stack with the canvas is about one and a half uPlots and a sixth of a tree-shaken
-ECharts; the POC has fewer chart types than either, so this is a size class, not a win. The core
-barely shakes (a line chart keeps 91 % of it), because the engine reaches every domain: v1
+The whole React stack with the canvas is less than two uPlots and a fifth of a tree-shaken
+ECharts. With every family (ten of the catalogue's eleven, maps and 3D included) it is 74 KB, a
+sixth of full ECharts, which offers a comparable catalogue. The comparison is of size class, not
+a win: no geometry ships, and ECharts has types the POC only plans. Epic D grew the main entry by
+7 KB gzipped. The layout plumbing, the marks and guides, the transforms and the log and sequential
+scales went into it (decisions 41, 42, 45), so a line chart pays 2.3 KB more than in Epic C. Every
+family stays out of the main entry.
+
+The core shakes only a little: a line chart keeps 76 % of it (91 % in Epic C), because the
+engine reaches every domain. v1
 should split the engine's optional parts (brush, keyboard, announcements) behind subpaths if size
 starts to matter.
 
@@ -121,8 +158,11 @@ starts to matter.
   app picks one per chart from the [table](performance.md#which-renderer-when); the library never
   switches by itself. All draw the core's view; the layer order is the DOM order
   (`Chart.Layer`, canvas, `Chart.Plot`).
-- **Chart types:** line, area, bar (grouped, stacked), scatter; time, linear and band axes, then
-  log.
+- **Chart types:** line, area, bar (grouped, stacked) and scatter, on time, linear, band and log
+  axes. After v1, the families follow in the order of
+  [production-scope.md](production-scope.md#the-full-catalogue-epic-d-q8), each as an opt-in
+  subpath: statistical, financial and matrix; then polar; then hierarchy, flow and network; then
+  geographic; then 3D. The `ChartLayout` contract (decision 41) is what each family implements.
 - **Features as subpaths or keys:** canvas (`/canvas`), the keyboard parts and the data table in
   the main entry (accessibility is not optional), downsampling always on.
 - **API changes found by Q6, Q5 and Q4** (none architectural):
@@ -144,8 +184,12 @@ starts to matter.
 ### v2
 
 Brushing on two axes, annotations and reference lines, export (PNG, SVG, CSV), a second
-framework adapter (the core is framework-free: Vue or Svelte next), heatmaps and candlesticks on
-the canvas, sonification.
+framework adapter (the core is framework-free: Vue or Svelte next), sonification. Then the
+catalogue's three open needs, each small and none touching a rule:
+
+- animation, as a host clock that interpolates the view;
+- text measurement, as an app-injected `measure`;
+- raster images, as an image part placed by the viewport.
 
 ### Risks left
 
@@ -158,6 +202,12 @@ the canvas, sonification.
 - NVDA's handling of a focusable `group` (manual pass).
 - Touch: pinch zoom is implemented and unit-tested, but never run on a real device.
 - Every number comes from one desktop machine with CPU throttling as the low-end proxy.
+- 3D's accessibility: the keyboard and the announcements orient a reader, but depth and occlusion
+  do not reach a screen reader. The data table is the reading path, and a person should judge
+  whether that is enough (Q8).
+- The families were measured once each (decision 52), at one volume each. The 100 000 map
+  points do not yet use the scatter pipeline, and run at 4–14 fps where ECharts runs at 35–59.
+  The cause and the fix are named in [performance.md](performance.md#the-families-at-volume).
 
 ## What a person must still check
 

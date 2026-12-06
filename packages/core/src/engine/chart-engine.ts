@@ -24,6 +24,13 @@ import {
     type KeymapEntry,
     keymapFor,
 } from "../keyboard/keymap.ts";
+import type {
+    ChartLayout,
+    LayoutGestureContext,
+    LayoutInput,
+    LayoutPress,
+} from "../marks/chart-layout.ts";
+import type { Mark } from "../marks/mark.ts";
 import type { PointRef } from "../model/chart-types.ts";
 import type { ChartModel } from "../model/create-chart-model.ts";
 import { type ChartHost, hostOf, type Size } from "./chart-host.ts";
@@ -33,6 +40,7 @@ import type {
     EngineChange,
     FocusTarget,
     Hover,
+    HoverTarget,
     Insets,
     PlotRect,
     ViewStats,
@@ -125,14 +133,23 @@ export interface ChartEngineOptions {
     readonly host?: ChartHost;
     /** the axis wheel, drag and brush act on; default: the first x axis that is not a band */
     readonly zoomAxisId?: string;
+    /**
+     * The family's layout (polar, hierarchy, ...): it places the marks and answers hover, keys
+     * and gestures for them. Without one, the chart is cartesian.
+     */
+    readonly layout?: ChartLayout;
 }
 
 interface Drag {
     readonly pointerId: number;
-    readonly mode: "pan" | "brush";
+    readonly mode: "pan" | "brush" | "layout";
     readonly startX: number;
+    readonly startY: number;
     readonly startValue: number;
     readonly additive: boolean;
+    /** a press the layout took */
+    readonly press?: LayoutPress;
+    y: number;
     /** the x the last pan step was computed from */
     lastX: number;
     x: number;
@@ -142,6 +159,7 @@ interface Drag {
 /** Creates the engine of one chart. */
 export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     const { model, data } = options;
+    const chartLayout = options.layout;
     let host = options.host;
     const listeners = new Set<(change: EngineChange) => void>();
     const extentOf = dataExtentOf(data);
@@ -151,7 +169,9 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         () => host?.now() ?? 0,
         (axisId, state) =>
             state.axes.find((axis) => axis.id === axisId)?.extent ??
+            chartLayout?.extent?.(axisId, state, data) ??
             extentOf(axisId, state),
+        chartLayout,
     );
 
     let layout: ViewLayout = {
@@ -168,8 +188,11 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     let pinchDistance = 0;
     let wheelDelta = 0;
     let wheelX = 0;
+    let wheelY = 0;
     let zooming = false;
     let wheelTimer: number | undefined;
+    /** the layout took this wheel gesture: its `wheelEnd` commits it, not the cartesian zoom */
+    let layoutWheeled = false;
     let frame: number | undefined;
     let focused = false;
     let focusVisible = false;
@@ -187,6 +210,49 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     };
 
     const view = () => viewComputer.compute(layout);
+
+    // ---- the layout's side: hits, focus and gestures through its marks ----
+    const layoutInput = (current: ChartView): LayoutInput => ({
+        state: model.get("chart-state"),
+        data,
+        plot: current.plot,
+        direction: layout.direction,
+        axisBy: current.axisBy,
+    });
+    const gestureContext = (): LayoutGestureContext | undefined => {
+        const current = view();
+        if (!current.layout) return undefined;
+        return {
+            view: current.layout,
+            input: layoutInput(current),
+            run: (command, payload, runOptions) =>
+                model.run(command as never, payload as never, runOptions),
+        };
+    };
+    const targetOf = (mark: Mark): HoverTarget => ({
+        seriesId: mark.seriesId,
+        index: mark.index,
+        x: data.get(mark.seriesId)?.x[mark.index] ?? mark.index,
+        y: mark.value,
+        px: mark.x,
+        py: mark.y,
+    });
+    /** The hover at a pixel: the layout's mark under it, or the cartesian series' point. */
+    const hoverOf = (x: number, y: number): Hover | null => {
+        const current = view();
+        if (!current.layout) return hoverAt(current, data, x, y);
+        const { plot } = current;
+        if (
+            x < plot.x ||
+            x > plot.x + plot.width ||
+            y < plot.y ||
+            y > plot.y + plot.height
+        ) {
+            return null;
+        }
+        const mark = current.layout.hit(x, y);
+        return { x, y, target: mark ? targetOf(mark) : null };
+    };
 
     const zoomAxis = (): AxisView | undefined => {
         const current = view();
@@ -218,6 +284,19 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     /** Applies the input gathered since the last frame. */
     const flush = () => {
         frame = undefined;
+        if (wheelDelta !== 0 && chartLayout?.wheel) {
+            const context = gestureContext();
+            if (
+                context &&
+                chartLayout.wheel(context, wheelX, wheelY, wheelDelta)
+            ) {
+                wheelDelta = 0;
+                layoutWheeled = true;
+            }
+        }
+        if (drag?.press && drag.moved) {
+            drag.press.move(drag.x, drag.y);
+        }
         const axis = zoomAxis();
         if (axis && wheelDelta !== 0) {
             model.run(
@@ -257,7 +336,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             }
         }
         if (pointer && !drag) {
-            setHover(hoverAt(view(), data, pointer.x, pointer.y));
+            setHover(hoverOf(pointer.x, pointer.y));
         }
     };
 
@@ -280,7 +359,13 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             host?.cancelFrame(frame);
             flush();
         }
-        const axis = zoomAxis();
+        const context =
+            layoutWheeled && chartLayout?.wheelEnd
+                ? gestureContext()
+                : undefined;
+        layoutWheeled = false;
+        const axis = context ? undefined : zoomAxis();
+        if (context) chartLayout?.wheelEnd?.(context);
         if (axis) {
             // the gesture's one non-transient commit: the domain it ended on
             const domain = model.get("viewport")[axis.axisId];
@@ -300,9 +385,29 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     // twice by StrictMode, or dropped, leaks nothing).
     let users = 0;
     let stopSources: (() => void) | undefined;
+    // an animated layout (a force simulation) steps on the host's frames while it moves, and
+    // starts again when the model or the data change (a pin, new nodes)
+    let stepFrame: number | undefined;
+    const stepLoop = () => {
+        stepFrame = undefined;
+        if (!chartLayout?.step || !host || users === 0) return;
+        const moving = chartLayout.step();
+        emit("view");
+        if (moving) stepFrame = host.requestFrame(stepLoop);
+    };
+    const startStepping = () => {
+        if (chartLayout?.step && host && users > 0 && stepFrame === undefined) {
+            stepFrame = host.requestFrame(stepLoop);
+        }
+    };
+    const stopStepping = () => {
+        if (stepFrame !== undefined) host?.cancelFrame(stepFrame);
+        stepFrame = undefined;
+    };
     const onSourceChange = () => {
         emit("view");
         if (pointer) schedule();
+        startStepping();
     };
     /** bumped by `destroy`: releases handed out before it are spent */
     let epoch = 0;
@@ -312,7 +417,18 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         if (users === 1) {
             const stopModel = model.subscribe((event) => {
                 onSourceChange();
-                const next = announcementOf(event, data);
+                const own = chartLayout?.announce?.(event, data);
+                const next =
+                    own === undefined
+                        ? announcementOf(
+                              event,
+                              data,
+                              chartLayout
+                                  ? (point) =>
+                                        view().layout?.markOf(point)?.fields
+                                  : undefined,
+                          )
+                        : own && { ...own, meta: event.meta };
                 if (next) {
                     announcement = next;
                     emit("announcement");
@@ -360,8 +476,29 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             return focusCache.target;
         }
         let target: FocusTarget | null = null;
+        const mark = point ? current.layout?.markOf(point) : undefined;
+        if (point && mark) {
+            const { plot } = current;
+            target = Object.freeze({
+                seriesId: point.seriesId,
+                index: point.index,
+                x: data.get(point.seriesId)?.x[point.index] ?? point.index,
+                y: mark.value,
+                px: mark.x,
+                py: mark.y,
+                inPlot:
+                    mark.x >= plot.x &&
+                    mark.x <= plot.x + plot.width &&
+                    mark.y >= plot.y &&
+                    mark.y <= plot.y + plot.height,
+            });
+            focusCache = { point, view: current, target };
+            return target;
+        }
+        // the series' axes from its descriptor: a layout's cartesian series (candles, boxes) has
+        // no series view, and its focused point may be inside an aggregated mark
         const series = point
-            ? current.series.find((entry) => entry.seriesId === point.seriesId)
+            ? model.get("series-by", { id: point.seriesId })
             : undefined;
         const stored = point ? data.get(point.seriesId) : undefined;
         if (point && series && stored) {
@@ -421,9 +558,28 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
     };
 
     /** Runs a key's action through the model (keyboard commands carry `KEYBOARD_META`). */
+    const keymap = () =>
+        chartLayout?.keymap?.(layout.direction) ?? keymapFor(layout.direction);
+
     const runKey = (action: KeyAction) => {
         const options = { meta: KEYBOARD_META };
         const point = focusedPoint();
+        const current = chartLayout?.key ? view() : undefined;
+        if (chartLayout?.key && current?.layout) {
+            const target = chartLayout.key({
+                action,
+                focused: point && current.layout.markOf(point) ? point : null,
+                view: current.layout,
+                input: layoutInput(current),
+                run: (command, payload) =>
+                    model.run(command as never, payload as never, options),
+            });
+            if (target === null) return;
+            if (target) {
+                model.run("point.focus", target, options);
+                return;
+            }
+        }
         switch (action) {
             case "zoom-in":
             case "zoom-out":
@@ -510,11 +666,13 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             engine.run("measure", size);
         });
         writeTouchAction(element);
+        startStepping();
 
         const onWheel = (event: WheelEvent) => {
             event.preventDefault();
             const at = local(element, event);
             wheelX = at.x;
+            wheelY = at.y;
             wheelDelta +=
                 event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
             setGesture(() => {
@@ -544,10 +702,22 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             if (event.button !== 0 || drag) return;
             const axis = zoomAxis();
             (element as HTMLElement).setPointerCapture?.(event.pointerId);
+            const context = chartLayout?.press ? gestureContext() : undefined;
+            const press = context
+                ? (chartLayout?.press?.(
+                      context,
+                      at.x,
+                      at.y,
+                      context.view.hit(at.x, at.y),
+                  ) ?? undefined)
+                : undefined;
             drag = {
                 pointerId: event.pointerId,
-                mode: event.shiftKey ? "brush" : "pan",
+                mode: press ? "layout" : event.shiftKey ? "brush" : "pan",
+                ...(press ? { press } : {}),
+                y: at.y,
                 startX: at.x,
+                startY: at.y,
                 startValue: axis ? valueAt(axis, at.x) : Number.NaN,
                 // a Shift press that does not move adds, as Ctrl and Cmd do
                 additive: event.ctrlKey || event.metaKey || event.shiftKey,
@@ -581,7 +751,13 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             pointer = at;
             if (drag && drag.pointerId === event.pointerId) {
                 drag.x = at.x;
-                if (!drag.moved && Math.abs(at.x - drag.startX) > CLICK_SLOP) {
+                drag.y = at.y;
+                if (
+                    !drag.moved &&
+                    (Math.abs(at.x - drag.startX) > CLICK_SLOP ||
+                        (drag.press &&
+                            Math.abs(at.y - drag.startY) > CLICK_SLOP))
+                ) {
                     setGesture(() => {
                         (drag as Drag).moved = true;
                     });
@@ -590,7 +766,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             }
             schedule();
         };
-        const onPointerUp = (event: PointerEvent) => {
+        const onPointerUp = (event: PointerEvent, cancelled = false) => {
             if (
                 touches.delete(event.pointerId) &&
                 touches.size === 1 &&
@@ -608,7 +784,10 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 frame = undefined;
             }
             const axis = zoomAxis();
-            if (current.moved && axis) {
+            if (current.moved && current.press) {
+                if (cancelled && current.press.cancel) current.press.cancel();
+                else current.press.end(current.x, current.y);
+            } else if (current.moved && axis && current.mode !== "layout") {
                 // the gesture's one non-transient commit
                 if (current.mode === "pan") {
                     model.run("viewport.pan", {
@@ -625,8 +804,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 }
             } else if (!current.moved) {
                 const target =
-                    hoverAt(view(), data, current.x, local(element, event).y)
-                        ?.target ?? null;
+                    hoverOf(current.x, local(element, event).y)?.target ?? null;
                 if (target) {
                     const point = {
                         seriesId: target.seriesId,
@@ -651,16 +829,25 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             pointer = null;
             if (!drag) setHover(null);
         };
-        const onDoubleClick = () => {
+        const onDoubleClick = (event: MouseEvent) => {
+            const context = chartLayout?.activate
+                ? gestureContext()
+                : undefined;
+            if (context) {
+                const at = local(element, event);
+                if (
+                    chartLayout?.activate?.(
+                        context,
+                        context.view.hit(at.x, at.y),
+                    )
+                )
+                    return;
+            }
             model.run("viewport.reset", {});
         };
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.ctrlKey || event.metaKey || event.altKey) return;
-            const action = actionFor(
-                keymapFor(layout.direction),
-                event.key,
-                event.shiftKey,
-            );
+            const action = actionFor(keymap(), event.key, event.shiftKey);
             if (!action) return;
             event.preventDefault();
             if (focused && !focusVisible) {
@@ -688,9 +875,14 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
         element.addEventListener("pointerdown", onPointerDown as EventListener);
         element.addEventListener("pointermove", onPointerMove as EventListener);
         element.addEventListener("pointerup", onPointerUp as EventListener);
-        element.addEventListener("pointercancel", onPointerUp as EventListener);
+        const onPointerCancel = (event: PointerEvent) =>
+            onPointerUp(event, true);
+        element.addEventListener(
+            "pointercancel",
+            onPointerCancel as EventListener,
+        );
         element.addEventListener("pointerleave", onPointerLeave);
-        element.addEventListener("dblclick", onDoubleClick);
+        element.addEventListener("dblclick", onDoubleClick as EventListener);
         element.addEventListener("keydown", onKeyDown as EventListener);
         element.addEventListener("focus", onFocus);
         element.addEventListener("blur", onBlur);
@@ -704,6 +896,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 emit("focus");
             }
             release();
+            if (users === 0) stopStepping();
             stopObserving();
             clearTouchAction(element);
             element.removeEventListener("wheel", onWheel as EventListener);
@@ -721,10 +914,13 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             );
             element.removeEventListener(
                 "pointercancel",
-                onPointerUp as EventListener,
+                onPointerCancel as EventListener,
             );
             element.removeEventListener("pointerleave", onPointerLeave);
-            element.removeEventListener("dblclick", onDoubleClick);
+            element.removeEventListener(
+                "dblclick",
+                onDoubleClick as EventListener,
+            );
             if (frame !== undefined) activeHost.cancelFrame(frame);
             if (wheelTimer !== undefined) activeHost.clearTimer(wheelTimer);
             frame = undefined;
@@ -753,7 +949,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 case "hover-at": {
                     const at = payload as { x: number; y: number };
                     pointer = at;
-                    setHover(hoverAt(view(), data, at.x, at.y));
+                    setHover(hoverOf(at.x, at.y));
                     return { ok: true, value: null };
                 }
                 case "clear-hover":
@@ -763,7 +959,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 case "key": {
                     const press = payload as { key: string; shift?: boolean };
                     const action = actionFor(
-                        keymapFor(layout.direction),
+                        keymap(),
                         press.key,
                         press.shift ?? false,
                     );
@@ -801,7 +997,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 case "view-stats":
                     return viewComputer.stats();
                 case "keymap":
-                    return keymapFor(layout.direction);
+                    return keymap();
                 case "focused-point":
                     return focusTarget();
                 case "announcement":
@@ -857,6 +1053,7 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                 emit("view");
             },
             destroy: () => {
+                stopStepping();
                 stopSources?.();
                 stopSources = undefined;
                 users = 0;

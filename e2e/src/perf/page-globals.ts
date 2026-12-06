@@ -17,6 +17,15 @@ export interface ExposedEngine {
             readonly points: Float32Array;
             readonly length: number;
         }[];
+        /** a layout's marks (Q8 families) */
+        readonly layout?: {
+            readonly marks: readonly {
+                readonly part?: string;
+                readonly index: number;
+                readonly x: number;
+                readonly y: number;
+            }[];
+        };
     };
     get(key: "view-stats"): {
         readonly computeMs: number;
@@ -40,8 +49,18 @@ export interface ExposedModel {
     dispatch(
         envelope: unknown,
         options?: { transient?: boolean },
-    ): { ok: boolean };
+    ): { ok: boolean; error?: { code: string } };
     get(key: "viewport"): Readonly<Record<string, readonly [number, number]>>;
+    /** the whole state: a 3D scene's or a globe's camera (Q8) */
+    get(key: "chart-state"): {
+        readonly camera?: {
+            readonly yaw: number;
+            readonly pitch: number;
+            readonly distance: number;
+        };
+        readonly selection: readonly unknown[];
+    };
+    get(key: "pinned"): readonly unknown[];
     use(
         middleware: (context: unknown, next: () => unknown) => unknown,
     ): () => void;
@@ -59,6 +78,11 @@ export interface ExposedPainter {
         readonly previews: number;
         readonly previewing: boolean;
         readonly densityCells: number;
+        /** the marks painter's (Q8): marks drawn */
+        readonly marks?: number;
+        /** the 3D scene painter's (Q8): WebGL2 present, uploads */
+        readonly supported?: boolean;
+        readonly uploads?: number;
     };
 }
 

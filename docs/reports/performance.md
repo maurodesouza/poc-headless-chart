@@ -218,6 +218,107 @@ pan at 4× moved within the runs' spread from one day to the next; the SVG path 
 The baselines moved too between the two runs (`line-10m` ECharts pan unthrottled 13.4 → 9.9),
 which is why the comparison reads the spread, never one number.
 
+## Epic D: the families
+
+Epic D (#23) changed the engine to take a `ChartLayout` (decision 41). It also added nine
+families. Each has an opt-in entry, its own scenarios and its baselines in ECharts and ECharts GL
+(decision 51). Numbers come from the same harness, machine and kind of run as above. The families
+ran once each (decision 52), so the single-run rule applies: a case is worse only past 10 % of the
+fps, or past 5 dropped frames for hover. All of this is a report (rule 8): Q8 is judged on
+architecture, not on these numbers ([catalogue.md](catalogue.md#the-q8-verdict)).
+
+### The cartesian hot path after the refactor
+
+`line-1m` and `scatter-300k` were run again after the refactor, with Epic C's repeats
+([`data/epic-d/`](data/epic-d/)). The script time per frame did not move: these are the p50
+values, in ms.
+
+| case | Epic C | Epic D |
+| --- | --- | --- |
+| `line-1m`, SVG, wheel zoom 1× | 4.04 | 3.97 |
+| `line-1m`, SVG, drag pan 4× | 18.28 | 17.02 |
+| `scatter-300k`, canvas, wheel zoom 1× | 0.88 | 0.93 |
+| `scatter-300k`, canvas, drag pan 4× | 2.75 | 2.78 |
+
+Presented fps stayed within the runs' spread, in both directions. For example, `line-1m` SVG pan
+at 4× was 41.8 in Epic C and 45.3 in Epic D; `scatter-300k` canvas zoom at 4× was 47.9 and 48.6.
+
+One case first came out lower: the worker's wheel zoom at 1×, at 50.1 and 46.8 fps against Epic
+C's 57.3 and 57.5. The worker painter was not changed. Three more runs gave 57.3–58.3
+([`data/epic-d/scatter-300k-worker-zoom-rerun.json`](data/epic-d/scatter-300k-worker-zoom-rerun.json)):
+the same bimodal behaviour that `scatter-300k` shows unthrottled ([before and after](#before-and-after)).
+
+### The families at volume
+
+Presented fps, Fragiola against each baseline. For hover (a pointer sweep), the comparison is by
+dropped frames (lower is better), following the Q7 rule. "Orbit" is the drag on a 3D scene.
+
+| scenario | Fragiola | case | 1× | 4× | baseline 1× | baseline 4× |
+| --- | --- | --- | --- | --- | --- | --- |
+| `candles-1m` (1 M bars, volume) | canvas | zoom | 58.4 | 56.0 | ECharts 42.0, uPlot 58.3 | ECharts 9.1, uPlot 46.5 |
+| | | pan | 58.1 | 58.1 | ECharts 12.2, uPlot 58.5 | ECharts 3.5, uPlot 37.1 |
+| | | hover, dropped | 1 | 0 | ECharts 264, uPlot 0 | ECharts 283, uPlot 0 |
+| `heatmap` (8 760 cells) | canvas | zoom | 53.8 | 41.5 | ECharts 55.6 | ECharts 36.9 |
+| | | pan | 58.3 | 52.9 | 59.6 | 22.5 |
+| | | hover, dropped | 3 | 3 | 1 | 4 |
+| `graph-5k` (5 000 nodes, 6 500 links) | canvas | hover, dropped | 125 | 342 | ECharts 173 | ECharts 920 |
+| `world-choropleth` (177 countries) | SVG | zoom | 57.9 | 47.3 | ECharts `map` 58.3 | 56.9 |
+| | | pan | 57.6 | 57.2 | 58.4 | 49.3 |
+| | | hover, dropped | 8 | 0 | 5 | 5 |
+| `map-points-100k` | canvas | zoom | 13.6 | 3.9 | ECharts geo scatter 59.3 | 54.8 |
+| | | pan | 13.0 | 3.2 | 59.4 | 35.5 |
+| | | hover, dropped | 23 | 17 | 6 | 0 |
+| `scatter-3d` (1 500 points) | WebGL | orbit | 56.4 | 52.4 | ECharts GL 59.6 | 59.6 |
+| | | zoom | 57.0 | 41.8 | 59.3 | 58.2 |
+| `surface-3d` (24 × 24) | WebGL | orbit | 58.1 | 56.8 | ECharts GL 59.6 | 59.5 |
+| | | zoom | 57.7 | 48.1 | 55.4 | 49.3 |
+
+First render, unthrottled. Fragiola is slower on the small scenes, because the React tree mounts
+before the first paint:
+
+| scenario | Fragiola | baseline |
+| --- | --- | --- |
+| `heatmap` | 364 ms | ECharts 178 ms |
+| `world-choropleth` | 335 ms | ECharts 115 ms |
+| `scatter-3d` | 393 ms | ECharts GL 175 ms |
+| `map-points-100k` | 1 200 ms | ECharts 277 ms |
+| `candles-1m` | 329 ms | ECharts 7 184 ms, uPlot 289 ms |
+
+**Reading.** Where a family runs on the core's precomputed views, it matches or beats the
+baselines, most of all under CPU pressure:
+
+- `candles-1m` holds 56–58 fps at 4× CPU, against ECharts' 3.5–9;
+- the heatmap pan at 4× runs at 52.9 fps, against 22.5;
+- the choropleth pan at 4× runs at 57.2 fps, against 49.3.
+
+The cases that are worse, each with a named cause:
+
+- **`map-points-100k`: 4–14 fps, against 35–59.** A frame spends about 55 ms in script and 26 ms
+  in paint, unthrottled. On each viewport step the geo layout builds 100 000 mark objects and
+  their hit grid, and the generic marks painter traces 100 000 arcs. Nothing here uses the
+  scatter pipeline Epic C built (Float32 pixel arrays, a data-space hit index, circle stamps, the
+  zoom preview). **Fix:** draw a `geo-point` series through that pipeline over the projected
+  plane, and keep mark objects for the hovered, focused and selected points only. That is
+  production work, recorded in [production-scope.md](production-scope.md) (type 85).
+- **The 3D zoom at 4× (41.8 and 48.1 fps, against 58.2 and 49.3), and the scatter orbit at 4×
+  (52.4 against 59.6).** Each camera step projects every point on the CPU to keep the marks, the
+  hover index and the focus overlay exact (decision 49). ECharts GL changes only a uniform.
+  **Fix:** project lazily, after the gesture or on a hover, and let the GPU alone draw the steps.
+- **The choropleth zoom at 4× (47.3 against 56.9).** Each zoom step turns 177 countries' rings
+  into pixels and path strings again, and React re-renders their paths. The simplification is
+  cached for each power-of-two zoom level, so it is not the cost. **Fix:** during the gesture,
+  scale the plot's SVG group with a transform, and rebuild the exact paths once at the end. The
+  marks painter could also draw the regions on the canvas while the gesture lasts.
+- **`graph-5k`, both sides drop frames during hover.** The sweep runs while the simulation is
+  still cooling, so every frame repaints 5 000 nodes and 6 500 links. Fragiola drops fewer frames
+  (125 against 173 at 1×, 342 against 920 at 4×). A run before the force layout was rewritten
+  (decision 55) dropped 142 against ECharts' 118 at 1×; the two runs differ in the simulation, so
+  read them as one point each. **Fix, for both:** stop repainting the links while the simulation
+  moves only a little.
+
+**Software WebGL.** The 3D rows are SwiftShader on both sides, like Epic C's WebGL rows, and
+the scenes are small on purpose (decision 49).
+
 ## Which renderer when
 
 From these runs, on this machine. The library never switches renderers by itself: the app picks

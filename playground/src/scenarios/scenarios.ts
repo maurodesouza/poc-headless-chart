@@ -6,7 +6,7 @@ export interface Scenario {
     /** the folder and the route: `/<id>` */
     readonly id: string;
     readonly title: string;
-    /** the question of docs/plan.md it answers (Q1–Q7), or none for a harness page */
+    /** the question of docs/plan.md it answers (Q1–Q8), or none for a harness page */
     readonly question?: string;
     /** a harness page: served, never listed in the sidebar */
     readonly hidden?: boolean;
@@ -135,10 +135,88 @@ export const SCENARIOS: readonly Scenario[] = [
         load: () => import("./live-feed/live-feed.tsx"),
     },
     {
+        id: "polar-gallery",
+        title: "Polar: pie, donut, radar, gauge, polar bars, rose",
+        question: "Q8",
+        load: () => import("./polar-gallery/polar-gallery.tsx"),
+    },
+    {
+        id: "hierarchy-gallery",
+        title: "Hierarchy: treemap, sunburst, icicle",
+        question: "Q8",
+        load: () => import("./hierarchy-gallery/hierarchy-gallery.tsx"),
+    },
+    {
+        id: "sankey",
+        title: "Flow: sankey",
+        question: "Q8",
+        load: () => import("./sankey/sankey.tsx"),
+    },
+    {
+        id: "graph-5k",
+        title: "Network: 5 000 nodes, force layout on canvas",
+        question: "Q8",
+        load: () => import("./graph-5k/graph-5k.tsx"),
+    },
+    {
+        id: "stats-gallery",
+        title: "Statistical: histogram, box plot, violin",
+        question: "Q8",
+        load: () => import("./stats-gallery/stats-gallery.tsx"),
+    },
+    {
+        id: "candles-1m",
+        title: "Candlesticks, 1 M bars with volume",
+        question: "Q8",
+        load: () => import("./candles-1m/candles-1m.tsx"),
+    },
+    {
+        id: "heatmap-gallery",
+        title: "Matrix: heatmap, calendar heatmap",
+        question: "Q8",
+        load: () => import("./heatmap-gallery/heatmap-gallery.tsx"),
+    },
+    {
+        id: "world-choropleth",
+        title: "Geographic: world choropleth",
+        question: "Q8",
+        load: () => import("./world-choropleth/world-choropleth.tsx"),
+    },
+    {
+        id: "map-points-100k",
+        title: "Geographic: 100 000 points on a map",
+        question: "Q8",
+        load: () => import("./map-points-100k/map-points-100k.tsx"),
+    },
+    {
+        id: "globe",
+        title: "Geographic: globe",
+        question: "Q8",
+        load: () => import("./globe/globe.tsx"),
+    },
+    {
+        id: "scatter-3d",
+        title: "3D: scatter",
+        question: "Q8",
+        load: () => import("./scatter-3d/scatter-3d.tsx"),
+    },
+    {
+        id: "surface-3d",
+        title: "3D: surface",
+        question: "Q8",
+        load: () => import("./surface-3d/surface-3d.tsx"),
+    },
+    {
         id: "contract-bare",
         title: "Contract: bare parts",
         hidden: true,
         load: () => import("./contract-bare/contract-bare.tsx"),
+    },
+    {
+        id: "contract-families",
+        title: "Contract: the Q8 families, bare",
+        hidden: true,
+        load: () => import("./contract-families/contract-families.tsx"),
     },
     {
         id: "perf-placeholder",

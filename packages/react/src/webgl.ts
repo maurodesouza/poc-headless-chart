@@ -3,6 +3,11 @@
 // (tests/webgl-entry.test.ts).
 export * from "@poc/chart/webgl";
 export {
+    ChartScene,
+    type ChartSceneProps,
+    type ChartSceneState,
+} from "./webgl/chart-scene.tsx";
+export {
     ChartWebgl,
     type ChartWebglProps,
     type ChartWebglState,

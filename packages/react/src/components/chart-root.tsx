@@ -3,6 +3,7 @@ import {
     type ChartDocument,
     type ChartEngine,
     type ChartHost,
+    type ChartLayout,
     type ChartModel,
     type ChartState,
     type CommandEvent,
@@ -39,9 +40,13 @@ export interface ChartRootState {
 interface ChartRootOwnProps {
     /** the chart's document (`version: 1`), read once; or pass `model` */
     document?: ChartDocument;
-    /** a model the app created (to share it, add middleware, or keep it across remounts) */
+    /**
+     * a model the app created (to share it, add middleware, or keep it across remounts). With a
+     * `layout`, create it with the layout's commands (`createChartModel(document, { commands:
+     * layout.commands })`): the root installs them only in a model it creates itself.
+     */
     model?: ChartModel;
-    // `document`, `model`, `data`, `host` and `zoomAxisId` are read on mount only (remount with
+    // `document`, `model`, `data`, `host`, `zoomAxisId` and `layout` are read on mount only (remount with
     // a `key` to swap them); the data store's own `set` is how data changes.
     /** the series values, keyed by series id */
     data: ChartData;
@@ -49,6 +54,12 @@ interface ChartRootOwnProps {
     host?: ChartHost;
     /** the axis wheel, drag and brush act on */
     zoomAxisId?: string;
+    /**
+     * The family's layout (`createPolarLayout()`, `createTreemapLayout()`, ...), read on mount:
+     * it places the marks (`Chart.Marks`) and its commands join the model. One layout per chart:
+     * a layout keeps its chart's keyboard and hit state, so two roots never share one.
+     */
+    layout?: ChartLayout;
     /** the space kept around the plot for the axes, in pixels (logical sides) */
     insets?: Partial<Insets>;
     /** the reading direction (default `ltr`): mirrors the x axes */
@@ -142,6 +153,7 @@ export function ChartRoot(props: ChartRootProps): React.ReactElement {
         data,
         host,
         zoomAxisId,
+        layout,
         insets,
         dir,
         viewport,
@@ -156,16 +168,22 @@ export function ChartRoot(props: ChartRootProps): React.ReactElement {
     } = props;
 
     const [context] = React.useState<ChartContextValue>(() => {
+        // an axis' full domain: the layout's when it has one (a map's plane), else the data's
+        const ofData = dataExtentOf(data);
         const model =
             givenModel ??
             createChartModel(input ?? { version: 1, axes: [], series: [] }, {
-                extentOf: dataExtentOf(data),
+                extentOf: (axisId, state) =>
+                    layout?.extent?.(axisId, state, data) ??
+                    ofData(axisId, state),
+                ...(layout?.commands ? { commands: layout.commands } : {}),
             });
         const engine: ChartEngine = createChartEngine({
             model,
             data,
             host,
             zoomAxisId,
+            ...(layout ? { layout } : {}),
         });
         return { model, engine, data };
     });

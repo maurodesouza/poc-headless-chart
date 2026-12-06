@@ -35,6 +35,14 @@ export type {
     ChartGridlinesProps,
 } from "./components/chart-gridlines.tsx";
 export type {
+    ChartGuideProps,
+    ChartGuideState,
+} from "./components/chart-guide.tsx";
+export type {
+    ChartGuidesProps,
+    ChartGuidesState,
+} from "./components/chart-guides.tsx";
+export type {
     ChartLayerProps,
     ChartLayerState,
 } from "./components/chart-layer.tsx";
@@ -48,6 +56,14 @@ export type {
     ChartLiveRegionProps,
     ChartLiveRegionState,
 } from "./components/chart-live-region.tsx";
+export type {
+    ChartMarkProps,
+    ChartMarkState,
+} from "./components/chart-mark.tsx";
+export type {
+    ChartMarksProps,
+    ChartMarksState,
+} from "./components/chart-marks.tsx";
 export type {
     ChartPlotProps,
     ChartPlotState,
@@ -86,6 +102,7 @@ export {
     useChartGesture,
 } from "./hooks/use-chart-gesture.ts";
 export { useChartHover } from "./hooks/use-chart-hover.ts";
+export { useChartLayout } from "./hooks/use-chart-layout.ts";
 export {
     type ChartLegendItemState,
     useChartLegendItem,

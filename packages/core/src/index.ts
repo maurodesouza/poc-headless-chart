@@ -31,6 +31,8 @@ export {
     viewportReset,
     viewportZoom,
 } from "./commands/viewport.ts";
+export type { CoordinateSystem } from "./coord/coordinate-system.ts";
+export { createCartesian } from "./coord/create-cartesian.ts";
 export {
     type ChartData,
     createChartData,
@@ -115,7 +117,35 @@ export {
     type KeyAction,
     type KeymapEntry,
     keymapFor,
+    keymapOf,
 } from "./keyboard/keymap.ts";
+export { navigateGroups } from "./keyboard/navigate-groups.ts";
+export type {
+    ChartLayout,
+    LayoutGestureContext,
+    LayoutInput,
+    LayoutKeyContext,
+    LayoutPress,
+} from "./marks/chart-layout.ts";
+export {
+    createLayoutView,
+    type LayoutView,
+    type LayoutViewOptions,
+} from "./marks/create-layout-view.ts";
+export type {
+    Guide,
+    LayoutFrame,
+    Mark,
+    MarkShape,
+} from "./marks/mark.ts";
+export {
+    angleOf,
+    inRings,
+    inSweep,
+    shapeBounds,
+    shapeDistance,
+} from "./marks/mark-hit.ts";
+export { markPath } from "./marks/mark-path.ts";
 export type {
     ChartGetKey,
     ChartGetMap,
@@ -126,8 +156,12 @@ export type {
 export type {
     AxisDescriptor,
     Brush,
+    Camera,
+    CartesianSeriesKind,
     ChartDocument,
     ChartState,
+    LayoutSeriesKind,
+    PinnedNode,
     PointRef,
     ScaleKind,
     SeriesDescriptor,
@@ -144,6 +178,11 @@ export {
     type RunOptions,
     veto,
 } from "./model/create-chart-model.ts";
+export {
+    CARTESIAN_SERIES_KINDS,
+    isCartesianKind,
+    LAYOUT_SERIES_KINDS,
+} from "./model/series-kinds.ts";
 export { ChartValidationError, validateChart } from "./model/validate-chart.ts";
 export {
     type BandScale,
@@ -157,6 +196,16 @@ export {
     niceLinearDomain,
 } from "./scale/create-linear-scale.ts";
 export {
+    createLogScale,
+    type LogScale,
+    type LogScaleOptions,
+} from "./scale/create-log-scale.ts";
+export {
+    createSequentialScale,
+    type SequentialScale,
+    type SequentialScaleOptions,
+} from "./scale/create-sequential-scale.ts";
+export {
     createTimeScale,
     type TimeScale,
     type TimeScaleOptions,
@@ -164,7 +213,9 @@ export {
 export type { Range } from "./scale/range.ts";
 export {
     brushSchema,
+    cameraSchema,
     chartSchema,
+    pinnedNodeSchema,
     pointRefSchema,
     rangeSchema,
     viewportSchema,
@@ -182,3 +233,19 @@ export {
     timeTicks,
 } from "./tick/time-ticks.ts";
 export { LOCAL_TIME_ZONE } from "./time-zone/resolve-time-zone.ts";
+export {
+    type BinOptions,
+    type Bins,
+    binValues,
+} from "./transform/bin-values.ts";
+export { downsampleOhlc, type OhlcBars } from "./transform/downsample-ohlc.ts";
+export {
+    type DensityCurve,
+    type DensityOptions,
+    estimateDensity,
+} from "./transform/estimate-density.ts";
+export {
+    type QuartileSummary,
+    quantileSorted,
+    summarizeQuartiles,
+} from "./transform/summarize-quartiles.ts";

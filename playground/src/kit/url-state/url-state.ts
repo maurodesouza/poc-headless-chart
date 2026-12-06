@@ -1,8 +1,8 @@
 // A chart's interaction state in the URL, as app code: `?view=time:<start>~<end>&hidden=<ids>
-// &select=<series>.<index>,...`. Written on each finished commit, read back on load and on
+// &select=<series>.<index>,...&camera=<yaw>~<pitch>~<distance>~<x>~<y>~<z>`. Written on each finished commit, read back on load and on
 // back/forward. The URL is untrusted input: it is parsed loosely, and the model's `dispatch`
 // validates what reaches it.
-import type { ChartState, PointRef, Viewport } from "@poc/chart-react";
+import type { Camera, ChartState, PointRef, Viewport } from "@poc/chart-react";
 import type { Interaction } from "../interaction/interaction.ts";
 import { interaction } from "../interaction/interaction.ts";
 
@@ -21,6 +21,10 @@ function encode(state: ChartState): string {
                 .map((point) => `${point.seriesId}.${point.index}`)
                 .join(","),
         );
+    }
+    if (state.camera) {
+        const { yaw, pitch, distance, target } = state.camera;
+        params.set("camera", [yaw, pitch, distance, ...target].join("~"));
     }
     const search = params.toString();
     return search ? `?${search}` : "";
@@ -46,11 +50,26 @@ function decode(search: string): Interaction {
             });
         }
     }
+    const parts = (params.get("camera") ?? "").split("~").map(Number);
+    const camera: Camera | null =
+        parts.length === 6 && parts.every(Number.isFinite)
+            ? {
+                  yaw: parts[0] as number,
+                  pitch: parts[1] as number,
+                  distance: parts[2] as number,
+                  target: [parts[3], parts[4], parts[5]] as [
+                      number,
+                      number,
+                      number,
+                  ],
+              }
+            : null;
     return {
         viewport: viewport as Viewport,
         hidden,
         selection,
         brush: null,
+        camera,
     };
 }
 

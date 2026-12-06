@@ -3,8 +3,10 @@ import type { JsonSchema } from "../schema/json-schema.ts";
 import type {
     AxisDescriptor,
     Brush,
+    Camera,
     ChartDocument,
     ChartState,
+    PinnedNode,
     PointRef,
     SeriesDescriptor,
     Viewport,
@@ -40,12 +42,22 @@ export interface ChartGetMap {
     brush: { payload: undefined; value: Brush | null };
     selection: { payload: undefined; value: readonly PointRef[] };
     "focused-point": { payload: undefined; value: PointRef | null };
+    /** polar: the exploded slices */
+    exploded: { payload: undefined; value: readonly PointRef[] };
+    /** hierarchy: the node shown as the root, or null for the whole tree */
+    drill: { payload: undefined; value: PointRef | null };
+    /** network: the pinned nodes */
+    pinned: { payload: undefined; value: readonly PinnedNode[] };
+    /** 3D: the camera, or null for the layout's default */
+    camera: { payload: undefined; value: Camera | null };
 }
 
 /** Every `is` key and its payload. */
 export interface ChartIsMap {
     "series-hidden": { readonly seriesId: string };
     "point-selected": PointRef;
+    "slice-exploded": PointRef;
+    "node-pinned": PointRef;
     /** one axis, or any axis when none is given */
     "viewport-zoomed": { readonly axisId?: string } | undefined;
 }

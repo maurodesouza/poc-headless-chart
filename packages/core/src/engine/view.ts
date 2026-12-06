@@ -14,6 +14,8 @@ import { type BarRect, barRects } from "../geometry/bar-rects.ts";
 import { type Direction, inlineRange } from "../geometry/inline-range.ts";
 import { linePath } from "../geometry/line-path.ts";
 import { projectPoints } from "../geometry/project-points.ts";
+import type { ChartLayout } from "../marks/chart-layout.ts";
+import type { LayoutView } from "../marks/create-layout-view.ts";
 import type {
     AxisDescriptor,
     ChartState,
@@ -22,6 +24,7 @@ import type {
 import type { ChartModel } from "../model/create-chart-model.ts";
 import { createBandScale } from "../scale/create-band-scale.ts";
 import { createLinearScale } from "../scale/create-linear-scale.ts";
+import { createLogScale } from "../scale/create-log-scale.ts";
 import { createTimeScale } from "../scale/create-time-scale.ts";
 import type { Range } from "../scale/range.ts";
 import { linearTicks } from "../tick/linear-ticks.ts";
@@ -47,6 +50,8 @@ export interface ViewLayout {
 const TICK_SPACING = { x: 90, y: 50 } as const;
 
 const EMPTY_BARS: readonly BarRect[] = Object.freeze([]);
+/** The kinds the cartesian view draws itself; a layout draws the others (decision 41). */
+const SERIES_VIEW_KINDS = new Set(["line", "area", "scatter", "bar"]);
 const FALLBACK_DOMAIN: Range = [0, 1];
 
 interface AxisEntry {
@@ -151,6 +156,28 @@ function buildAxis(
             scale,
             domain: [0, categories.length] as Range,
             zoomed: false,
+            ticks: Object.freeze(ticks),
+        });
+    }
+    if (axis.scale === "log") {
+        // a log axis: its domain kept positive (a zero or negative end is moved to a decade
+        // below the other), ticks at powers of ten
+        const [d0, d1] = domain;
+        const safe: Range =
+            d0 > 0 && d1 > 0
+                ? domain
+                : [d0 > 0 ? d0 : Math.max(d1, 1) / 1000, d1 > 0 ? d1 : 1];
+        let scale = createLogScale({ domain: safe, range });
+        if (axis.nice && !zoomed) scale = scale.nice();
+        const ticks: Tick[] = scale
+            .ticks(count)
+            .map((value) => ({ value, position: scale.map(value) }));
+        return Object.freeze({
+            axisId: axis.id,
+            dimension: axis.dimension,
+            scale,
+            domain: scale.domain,
+            zoomed,
             ticks: Object.freeze(ticks),
         });
     }
@@ -341,15 +368,19 @@ export function createViewComputer(
     data: ChartData,
     now: () => number,
     extentOf: (axisId: string, state: ChartState) => Range | undefined,
+    /** the family's layout, when the chart has one: its marks join the view */
+    chartLayout?: ChartLayout,
 ) {
     let last:
         | {
               state: ChartState;
               revision: number;
               layout: ViewLayout;
+              layoutRevision: number;
               view: ChartView;
           }
         | undefined;
+    let layoutCache: { key: readonly unknown[]; view: LayoutView } | undefined;
     let axisCache = new Map<string, AxisEntry>();
     let seriesCache = new Map<string, SeriesEntry>();
     let barCache:
@@ -374,10 +405,12 @@ export function createViewComputer(
     function compute(layout: ViewLayout): ChartView {
         const state = model.get("chart-state");
         const revision = data.revision();
+        const layoutRevision = chartLayout?.revision?.() ?? 0;
         if (
             last &&
             last.state === state &&
             last.revision === revision &&
+            last.layoutRevision === layoutRevision &&
             last.layout.width === layout.width &&
             last.layout.height === layout.height &&
             last.layout.direction === layout.direction &&
@@ -483,6 +516,7 @@ export function createViewComputer(
         const nextSeries = new Map<string, SeriesEntry>();
         const series: SeriesView[] = [];
         for (const descriptor of visible) {
+            if (!SERIES_VIEW_KINDS.has(descriptor.kind)) continue;
             const xAxis = axisBy[descriptor.xAxisId];
             const yAxis = axisBy[descriptor.yAxisId];
             if (!xAxis || !yAxis) continue;
@@ -529,27 +563,56 @@ export function createViewComputer(
             previousView.axes.every(
                 (entry, index) => entry === axisBy[chart.axes[index]?.id ?? ""],
             );
+        const finalPlot =
+            previousView &&
+            previousView.plot.x === plot.x &&
+            previousView.plot.y === plot.y &&
+            previousView.plot.width === plot.width &&
+            previousView.plot.height === plot.height
+                ? previousView.plot
+                : plot;
+        const finalAxisBy = sameAxes
+            ? previousView.axisBy
+            : Object.freeze(axisBy);
+        let layoutView: LayoutView | undefined;
+        if (chartLayout) {
+            const key = [
+                state,
+                revision,
+                finalPlot,
+                finalAxisBy,
+                layoutRevision,
+                direction,
+            ];
+            if (!layoutCache || !sameKey(layoutCache.key, key)) {
+                layoutCache = {
+                    key,
+                    view: chartLayout.view({
+                        state,
+                        data,
+                        plot: finalPlot,
+                        direction,
+                        axisBy: finalAxisBy,
+                    }),
+                };
+            }
+            layoutView = layoutCache.view;
+        }
         const view: ChartView = Object.freeze({
             width: layout.width,
             height: layout.height,
-            plot:
-                previousView &&
-                previousView.plot.x === plot.x &&
-                previousView.plot.y === plot.y &&
-                previousView.plot.width === plot.width &&
-                previousView.plot.height === plot.height
-                    ? previousView.plot
-                    : plot,
+            plot: finalPlot,
             direction,
             axes: sameAxes
                 ? previousView.axes
                 : Object.freeze(
                       chart.axes.map((axis) => axisBy[axis.id] as AxisView),
                   ),
-            axisBy: sameAxes ? previousView.axisBy : Object.freeze(axisBy),
+            axisBy: finalAxisBy,
             series: sameSeries ? previousView.series : Object.freeze(series),
+            ...(layoutView ? { layout: layoutView } : {}),
         });
-        last = { state, revision, layout, view };
+        last = { state, revision, layout, layoutRevision, view };
         lazyMs = 0;
         stats = {
             computeMs: now() - started,

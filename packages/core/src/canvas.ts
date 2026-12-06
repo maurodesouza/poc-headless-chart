@@ -25,6 +25,14 @@ export {
     paintMark,
 } from "./canvas/create-canvas-painter.ts";
 export {
+    createMarksPainter,
+    type MarkStyle,
+    type MarksPainter,
+    type MarksPainterOptions,
+    type MarksPaintStats,
+    paintMarks,
+} from "./canvas/create-marks-painter.ts";
+export {
     circleMask,
     type PointMask,
     parseCanvasColor,
@@ -41,3 +49,4 @@ export {
     type SeriesTokens,
     TOKEN_NAMES,
 } from "./canvas/read-chart-tokens.ts";
+export { type TraceContext, traceMark } from "./canvas/trace-mark.ts";

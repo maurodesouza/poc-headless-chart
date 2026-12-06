@@ -1,5 +1,5 @@
 {
-    "date": "2026-12-06T03:13:21.793Z",
+    "date": "2026-12-06T04:44:17.938Z",
     "machine": {
         "cpu": "Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz",
         "os": "linux 7.0.0-44-generic",
@@ -16,26 +16,50 @@
         {
             "name": "@poc/chart",
             "what": "the core's main entry, everything it exports",
-            "minifiedBytes": 73555,
-            "gzippedBytes": 22233
+            "minifiedBytes": 97522,
+            "gzippedBytes": 29490
         },
         {
             "name": "@poc/chart (a line chart's use)",
             "what": "the core as a line chart uses it: model, data store, engine",
-            "minifiedBytes": 67178,
-            "gzippedBytes": 20135
+            "minifiedBytes": 75693,
+            "gzippedBytes": 22508
         },
         {
             "name": "@poc/chart/canvas",
             "what": "the canvas entry alone (opt-in)",
-            "minifiedBytes": 20753,
-            "gzippedBytes": 7160
+            "minifiedBytes": 24636,
+            "gzippedBytes": 8311
         },
         {
             "name": "@poc/chart/webgl",
-            "what": "the WebGL entry alone (opt-in)",
-            "minifiedBytes": 15173,
-            "gzippedBytes": 5451
+            "what": "the WebGL entry alone (opt-in): the 2D painter and the 3D scene (camera, layout, painter)",
+            "minifiedBytes": 44090,
+            "gzippedBytes": 14004
+        },
+        {
+            "name": "@poc/chart/polar",
+            "what": "the polar entry alone (opt-in): coordinates, arcs, the polar layout",
+            "minifiedBytes": 19353,
+            "gzippedBytes": 6172
+        },
+        {
+            "name": "@poc/chart/stats",
+            "what": "the statistics entry alone (opt-in): binning, quartiles, density, OHLC, the stats layout",
+            "minifiedBytes": 24339,
+            "gzippedBytes": 7684
+        },
+        {
+            "name": "@poc/chart/layout",
+            "what": "the layout entry alone (opt-in): treemap, partition, sankey, force graph",
+            "minifiedBytes": 40580,
+            "gzippedBytes": 11934
+        },
+        {
+            "name": "@poc/chart/geo",
+            "what": "the geo entry alone (opt-in): projections, GeoJSON paths, the point-in-polygon index, the geo layout, the camera",
+            "minifiedBytes": 35534,
+            "gzippedBytes": 11163
         },
         {
             "name": "@poc/chart/worker",
@@ -47,37 +71,67 @@
             "name": "@poc/chart/worker (worker side)",
             "what": "what the worker script ships: `serveWorkerPainter`",
             "minifiedBytes": 7123,
-            "gzippedBytes": 2680
+            "gzippedBytes": 2678
         },
         {
             "name": "@poc/chart-react",
             "what": "the React adapter with the core it re-exports",
-            "minifiedBytes": 99793,
-            "gzippedBytes": 28760
+            "minifiedBytes": 126645,
+            "gzippedBytes": 36685
         },
         {
             "name": "@poc/chart-react + canvas",
             "what": "the React adapter and its canvas entry",
-            "minifiedBytes": 119875,
-            "gzippedBytes": 35101
+            "minifiedBytes": 151649,
+            "gzippedBytes": 44331
         },
         {
             "name": "@poc/chart-react + webgl",
             "what": "the React adapter and its WebGL entry",
-            "minifiedBytes": 114941,
-            "gzippedBytes": 33640
+            "minifiedBytes": 161968,
+            "gzippedBytes": 47537
         },
         {
             "name": "@poc/chart-react + worker",
             "what": "the React adapter and its worker entry (page side)",
-            "minifiedBytes": 127276,
-            "gzippedBytes": 37074
+            "minifiedBytes": 154134,
+            "gzippedBytes": 44994
+        },
+        {
+            "name": "@poc/chart-react + polar",
+            "what": "the React adapter and its polar entry",
+            "minifiedBytes": 136895,
+            "gzippedBytes": 39753
+        },
+        {
+            "name": "@poc/chart-react + stats",
+            "what": "the React adapter and its stats entry",
+            "minifiedBytes": 140968,
+            "gzippedBytes": 40666
+        },
+        {
+            "name": "@poc/chart-react + layout",
+            "what": "the React adapter and its layout entry",
+            "minifiedBytes": 158872,
+            "gzippedBytes": 45807
+        },
+        {
+            "name": "@poc/chart-react + geo",
+            "what": "the React adapter and its geo entry",
+            "minifiedBytes": 154601,
+            "gzippedBytes": 45106
+        },
+        {
+            "name": "@poc/chart-react, every family",
+            "what": "the React adapter with every entry: canvas, WebGL (3D included), polar, stats, layout, geo",
+            "minifiedBytes": 265341,
+            "gzippedBytes": 75816
         },
         {
             "name": "echarts (full)",
             "what": "`import * as echarts from \"echarts\"`",
             "minifiedBytes": 1533837,
-            "gzippedBytes": 430624
+            "gzippedBytes": 430627
         },
         {
             "name": "echarts (tree-shaken line chart)",
@@ -95,13 +149,13 @@
             "name": "echarts-gl (full)",
             "what": "`import \"echarts-gl\"` on top of `import * as echarts from \"echarts\"`",
             "minifiedBytes": 2289775,
-            "gzippedBytes": 613847
+            "gzippedBytes": 613846
         },
         {
             "name": "uplot",
             "what": "the whole library (it has no subpaths)",
             "minifiedBytes": 72140,
-            "gzippedBytes": 24808
+            "gzippedBytes": 24807
         },
         {
             "name": "recharts (line chart)",

@@ -38,11 +38,12 @@ export interface CommandDefinition<C extends CommandName = CommandName> {
     readonly description: string;
     readonly payloadSchema: JsonSchema;
     readonly resultSchema: JsonSchema;
-    readonly reduce: (
+    // a method, so a family's definition of one command is a `CommandDefinition` of any
+    reduce(
         state: ChartState,
         payload: PayloadOf<C>,
         context: ReduceContext,
-    ) => Applied<ResultOf<C>> | Failure;
+    ): Applied<ResultOf<C>> | Failure;
 }
 
 export function applied<R>(value: R, state: ChartState): Applied<R> {

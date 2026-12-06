@@ -2,7 +2,7 @@
 
 /*
  * The Fragiola palette roles (base, soft, line, contrast, accent, ring) as CSS custom properties,
- * plus three series colours. Light by default; dark from `data-theme="dark"` on <html>, or from
+ * plus six series colours and a nine-step sequential ramp (heatmaps, choropleths: low to high). Light by default; dark from `data-theme="dark"` on <html>, or from
  * `prefers-color-scheme` when the page has no `data-theme` (the theme switch's "system").
  * Utilities read the variables, so `bg-base`, `stroke-series-1`, ... follow the theme with no
  * `dark:` variant.
@@ -21,6 +21,15 @@
     --color-series-4: var(--palette-series-4);
     --color-series-5: var(--palette-series-5);
     --color-series-6: var(--palette-series-6);
+    --color-seq-1: var(--palette-seq-1);
+    --color-seq-2: var(--palette-seq-2);
+    --color-seq-3: var(--palette-seq-3);
+    --color-seq-4: var(--palette-seq-4);
+    --color-seq-5: var(--palette-seq-5);
+    --color-seq-6: var(--palette-seq-6);
+    --color-seq-7: var(--palette-seq-7);
+    --color-seq-8: var(--palette-seq-8);
+    --color-seq-9: var(--palette-seq-9);
 }
 
 :root {
@@ -38,6 +47,15 @@
     --palette-series-4: #7c3aed;
     --palette-series-5: #db2777;
     --palette-series-6: #0891b2;
+    --palette-seq-1: #eff6ff;
+    --palette-seq-2: #dbeafe;
+    --palette-seq-3: #bfdbfe;
+    --palette-seq-4: #93c5fd;
+    --palette-seq-5: #60a5fa;
+    --palette-seq-6: #3b82f6;
+    --palette-seq-7: #2563eb;
+    --palette-seq-8: #1d4ed8;
+    --palette-seq-9: #1e3a8a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -56,6 +74,15 @@
         --palette-series-4: #a78bfa;
         --palette-series-5: #f472b6;
         --palette-series-6: #22d3ee;
+        --palette-seq-1: #172554;
+        --palette-seq-2: #1e3a8a;
+        --palette-seq-3: #1e40af;
+        --palette-seq-4: #1d4ed8;
+        --palette-seq-5: #2563eb;
+        --palette-seq-6: #3b82f6;
+        --palette-seq-7: #60a5fa;
+        --palette-seq-8: #93c5fd;
+        --palette-seq-9: #dbeafe;
     }
 }
 
@@ -74,6 +101,15 @@
     --palette-series-4: #a78bfa;
     --palette-series-5: #f472b6;
     --palette-series-6: #22d3ee;
+    --palette-seq-1: #172554;
+    --palette-seq-2: #1e3a8a;
+    --palette-seq-3: #1e40af;
+    --palette-seq-4: #1d4ed8;
+    --palette-seq-5: #2563eb;
+    --palette-seq-6: #3b82f6;
+    --palette-seq-7: #60a5fa;
+    --palette-seq-8: #93c5fd;
+    --palette-seq-9: #dbeafe;
 }
 
 body {

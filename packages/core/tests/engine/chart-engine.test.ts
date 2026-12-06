@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createChartEngine } from "../../src/engine/chart-engine.ts";
+import type { ChartLayout } from "../../src/marks/chart-layout.ts";
+import { createLayoutView } from "../../src/marks/create-layout-view.ts";
 import type { CommandEvent } from "../../src/model/create-chart-model.ts";
 import { createFixture } from "../fixtures/chart.ts";
 import { createFakeHost, fakeElement, input } from "../fixtures/fake-host.ts";
@@ -214,6 +216,54 @@ describe("gestures to commands", () => {
         // zoomed in around the pointer
         const domain = engine.get("view").axisBy.x?.domain ?? [0, 0];
         expect(domain[1] - domain[0]).toBeLessThan(999_000);
+    });
+
+    it("a layout that declines the wheel leaves the cartesian zoom its final commit", () => {
+        const { model, data } = createFixture();
+        const fake = createFakeHost();
+        let ended = 0;
+        const layout: ChartLayout = {
+            family: "test",
+            view: ({ plot }) =>
+                createLayoutView({
+                    marks: [],
+                    frame: {
+                        ...plot,
+                        cx: plot.x + plot.width / 2,
+                        cy: plot.y + plot.height / 2,
+                        radius: 0,
+                        innerRadius: 0,
+                    },
+                }),
+            wheel: () => false,
+            wheelEnd: () => {
+                ended += 1;
+            },
+        };
+        const engine = createChartEngine({
+            model,
+            data,
+            host: fake.host,
+            layout,
+        });
+        engine.adapter.setLayout({ insets: INSETS });
+        const element = fakeElement();
+        engine.adapter.attach(element);
+        const events: CommandEvent[] = [];
+        model.subscribe((event) => events.push(event));
+        for (let t = 0; t < 300; t += 50) {
+            element.dispatchEvent(
+                input("wheel", { deltaY: -40, clientX: 500, clientY: 200 }),
+            );
+            fake.frame();
+            fake.advance(50);
+        }
+        fake.advance(500);
+        expect(ended).toBe(0);
+        expect(events.at(-1)).toMatchObject({
+            command: "viewport.zoom",
+            transient: false,
+        });
     });
 
     it("the wheel's events are cancelled, so the page does not scroll", () => {

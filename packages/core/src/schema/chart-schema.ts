@@ -1,4 +1,6 @@
-// The JSON Schemas of the chart document and of the pieces commands reuse.
+// The JSON Schemas of the chart document and of the pieces commands reuse. The document stays
+// whole: the fields of every family (exploded slices, the drilled node, pinned nodes, the camera)
+// are described here, while their commands ship with the family's entry.
 
 export const rangeSchema = {
     type: "array",
@@ -40,7 +42,7 @@ const axisSchema = {
     properties: {
         id: { type: "string", minLength: 1 },
         dimension: { enum: ["x", "y"] },
-        scale: { enum: ["linear", "time", "band"] },
+        scale: { enum: ["linear", "time", "band", "log"] },
         extent: rangeSchema,
         minSpan: { type: "number", exclusiveMinimum: 0 },
         nice: { type: "boolean" },
@@ -56,12 +58,83 @@ const seriesSchema = {
     type: "object",
     properties: {
         id: { type: "string", minLength: 1 },
-        kind: { enum: ["line", "area", "scatter", "bar"] },
-        xAxisId: { type: "string", minLength: 1 },
-        yAxisId: { type: "string", minLength: 1 },
+        kind: {
+            enum: [
+                "line",
+                "area",
+                "scatter",
+                "bar",
+                "histogram",
+                "box",
+                "violin",
+                "candlestick",
+                "ohlc",
+                "heatmap",
+                "pie",
+                "radar",
+                "gauge",
+                "polar-bar",
+                "treemap",
+                "sunburst",
+                "icicle",
+                "node",
+                "link",
+                "calendar",
+                "region",
+                "geo-point",
+                "scatter-3d",
+                "surface",
+            ],
+        },
+        xAxisId: {
+            type: "string",
+            minLength: 1,
+            description: "required for a cartesian kind",
+        },
+        yAxisId: {
+            type: "string",
+            minLength: 1,
+            description: "required for a cartesian kind",
+        },
         hidden: { type: "boolean" },
     },
-    required: ["kind", "xAxisId", "yAxisId"],
+    required: ["kind"],
+    additionalProperties: false,
+} as const;
+
+export const pinnedNodeSchema = {
+    type: "object",
+    description: "a node pinned at a position in the layout's space",
+    properties: {
+        seriesId: { type: "string", minLength: 1 },
+        index: { type: "integer", minimum: 0 },
+        x: { type: "number" },
+        y: { type: "number" },
+    },
+    required: ["seriesId", "index", "x", "y"],
+    additionalProperties: false,
+} as const;
+
+export const cameraSchema = {
+    type: "object",
+    description:
+        "an orbit camera: yaw and pitch in radians, distance from the target, the target point",
+    properties: {
+        yaw: { type: "number" },
+        pitch: { type: "number", minimum: -1.5, maximum: 1.5 },
+        distance: { type: "number", exclusiveMinimum: 0 },
+        target: {
+            type: "array",
+            prefixItems: [
+                { type: "number" },
+                { type: "number" },
+                { type: "number" },
+            ],
+            items: false,
+            minItems: 3,
+        },
+    },
+    required: ["yaw", "pitch", "distance", "target"],
     additionalProperties: false,
 } as const;
 
@@ -78,6 +151,10 @@ export const chartSchema = {
         brush: { oneOf: [brushSchema, { type: "null" }] },
         selection: { type: "array", items: pointRefSchema },
         focusedPoint: { oneOf: [pointRefSchema, { type: "null" }] },
+        exploded: { type: "array", items: pointRefSchema },
+        drill: { oneOf: [pointRefSchema, { type: "null" }] },
+        pinned: { type: "array", items: pinnedNodeSchema },
+        camera: cameraSchema,
     },
     required: ["version", "axes", "series"],
     additionalProperties: false,

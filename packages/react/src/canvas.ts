@@ -7,3 +7,8 @@ export {
     type ChartCanvasProps,
     type ChartCanvasState,
 } from "./canvas/chart-canvas.tsx";
+export {
+    ChartMarksCanvas,
+    type ChartMarksCanvasProps,
+    type ChartMarksCanvasState,
+} from "./canvas/chart-marks-canvas.tsx";

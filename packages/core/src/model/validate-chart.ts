@@ -1,6 +1,8 @@
 import { chartSchema } from "../schema/chart-schema.ts";
 import type { ValidationIssue } from "../schema/json-schema.ts";
 import { validateSchema } from "../schema/validate-schema.ts";
+import type { SeriesKind } from "./chart-types.ts";
+import { isCartesianKind } from "./series-kinds.ts";
 
 /** Thrown by `createChartModel` for a document that is not valid; `issues` says what and where. */
 export class ChartValidationError extends Error {
@@ -35,7 +37,12 @@ export function validateChart(json: unknown): ValidationIssue[] {
             scale: string;
             extent?: number[];
         }[];
-        series: { id?: string; xAxisId: string; yAxisId: string }[];
+        series: {
+            id?: string;
+            kind: SeriesKind;
+            xAxisId?: string;
+            yAxisId?: string;
+        }[];
         viewport?: Record<string, number[]>;
         brush?: { axisId: string; range: number[] } | null;
         selection?: { seriesId: string }[];
@@ -76,11 +83,21 @@ export function validateChart(json: unknown): ValidationIssue[] {
             ["xAxisId", "x"],
             ["yAxisId", "y"],
         ] as const) {
-            const axis = axes.get(entry[field]);
+            const axisId = entry[field];
+            if (axisId === undefined) {
+                if (isCartesianKind(entry.kind)) {
+                    issues.push({
+                        path: `/series/${index}/${field}`,
+                        message: `is required for a ${entry.kind} series`,
+                    });
+                }
+                continue;
+            }
+            const axis = axes.get(axisId);
             if (!axis) {
                 issues.push({
                     path: `/series/${index}/${field}`,
-                    message: `names no axis ("${entry[field]}")`,
+                    message: `names no axis ("${axisId}")`,
                 });
             } else if (axis.dimension !== dimension) {
                 issues.push({
