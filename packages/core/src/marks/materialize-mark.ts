@@ -23,7 +23,7 @@ function span(
     length: number,
 ): readonly [number, number] {
     if (axis.straight) {
-        const a = axis.k * start + axis.t;
+        const a = axis.pixel + axis.k * (start - axis.anchor);
         const size = Math.abs(axis.k) * length;
         return axis.k < 0 ? [a - size, size] : [a, size];
     }
@@ -33,7 +33,9 @@ function span(
 }
 
 const at = (axis: AxisTransform, value: number) =>
-    axis.straight ? axis.k * value + axis.t : axis.map(value);
+    axis.straight
+        ? axis.pixel + axis.k * (value - axis.anchor)
+        : axis.map(value);
 
 function ringsOf(
     run: Extract<MarkRun, { kind: "polygon" }>,

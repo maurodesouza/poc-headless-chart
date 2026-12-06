@@ -306,13 +306,14 @@ function buildSeries(
         Object.defineProperty(view, "points", {
             enumerable: true,
             get: () => {
+                // the series' buffers through its transform (Epic G)
                 points ??= timed(() =>
                     projectPoints(
                         stored.x,
                         stored.y,
                         stored.length,
-                        xScale,
-                        yScale,
+                        transform.x,
+                        transform.y,
                     ),
                 );
                 return points;
@@ -347,8 +348,8 @@ function buildSeries(
             sampled.x,
             sampled.y,
             sampled.length,
-            xScale,
-            yScale,
+            transform.x,
+            transform.y,
         );
         const [d0, d1] = yAxis.domain;
         const zero = yScale.map(

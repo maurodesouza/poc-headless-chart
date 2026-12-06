@@ -25,13 +25,22 @@ export {
     paintMark,
 } from "./canvas/create-canvas-painter.ts";
 export {
+    buffersOfView,
     createMarksPainter,
     type MarkStyle,
     type MarksPainter,
     type MarksPainterOptions,
     type MarksPaintStats,
+    type OverlayReason,
     paintMarks,
 } from "./canvas/create-marks-painter.ts";
+export {
+    type BufferLooks,
+    type BufferPaintStats,
+    type PaintBuffersOptions,
+    paintBuffers,
+    resolveLooks,
+} from "./canvas/paint-buffers.ts";
 export {
     circleMask,
     type PointMask,

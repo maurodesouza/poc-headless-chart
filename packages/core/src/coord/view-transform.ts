@@ -14,7 +14,14 @@ export interface AxisTransform {
     readonly straight: boolean;
     /** pixels per layout unit (a curved map: at its domain's start, for sizes only) */
     readonly k: number;
+    /** `k · value + t` (a uniform's offset) */
     readonly t: number;
+    /**
+     * a layout value and its pixel: a straight map is `pixel + k · (value - anchor)`, which keeps
+     * its precision far from zero (a deep zoom into a time axis)
+     */
+    readonly anchor: number;
+    readonly pixel: number;
     map(value: number): number;
     invert(pixel: number): number;
 }
@@ -25,19 +32,21 @@ export interface ViewTransform {
     readonly y: AxisTransform;
 }
 
-function straightAxis(k: number, t: number): AxisTransform {
+function straightAxis(k: number, anchor: number, at: number): AxisTransform {
     return Object.freeze({
         straight: true,
         k,
-        t,
-        map: (value: number) => k * value + t,
-        invert: (pixel: number) => (pixel - t) / k,
+        t: at - k * anchor,
+        anchor,
+        pixel: at,
+        map: (value: number) => at + k * (value - anchor),
+        invert: (pixel: number) => anchor + (pixel - at) / k,
     });
 }
 
 const IDENTITY: ViewTransform = Object.freeze({
-    x: straightAxis(1, 0),
-    y: straightAxis(1, 0),
+    x: straightAxis(1, 0, 0),
+    y: straightAxis(1, 0, 0),
 });
 
 /** The transform of a layout drawn in pixels already. */
@@ -53,7 +62,10 @@ export function affineTransform(
     ty: number,
 ): ViewTransform {
     if (kx === 1 && tx === 0 && ky === 1 && ty === 0) return IDENTITY;
-    return Object.freeze({ x: straightAxis(kx, tx), y: straightAxis(ky, ty) });
+    return Object.freeze({
+        x: straightAxis(kx, 0, tx),
+        y: straightAxis(ky, 0, ty),
+    });
 }
 
 /** A scale's map as a transform dimension: straight for linear and time, curved for log. */
@@ -64,13 +76,15 @@ export function scaleAxisTransform(
     const [r0, r1] = scale.range;
     if (scale.kind !== "log") {
         const k = d1 === d0 ? 0 : (r1 - r0) / (d1 - d0);
-        return straightAxis(k, r0 - k * d0);
+        return straightAxis(k, d0, r0);
     }
     const k = d1 === d0 ? 0 : (r1 - r0) / (d1 - d0);
     return Object.freeze({
         straight: false,
         k,
         t: r0 - k * d0,
+        anchor: d0,
+        pixel: r0,
         map: (value: number) => scale.map(value),
         invert: (pixel: number) => scale.invert(pixel),
     });
