@@ -7,7 +7,8 @@ scatter's gesture frames by Epic F (#34), in the
 **The numbers are reports, never gates** (AGENTS.md rule 8): they compare only with each other,
 taken on one machine, and nothing in the repository asserts a time or a size.
 How ECharts and zrender keep every series type fast, and what Fragiola adopts:
-[echarts-techniques.md](echarts-techniques.md).
+[echarts-techniques.md](echarts-techniques.md); the render pipeline built from them is
+[Epic G's section](#epic-g-one-render-pipeline-for-every-chart).
 
 - **Q7 — partly** (Epic C; Epic E turned its 11 worse cases at 5 M and 10 M to better or equal on
   the CPU paths, leaving A, D and E, and WebGL on a GPU open). Up to 1 M points Fragiola's best renderer is **better or equal** than the best
@@ -28,6 +29,154 @@ How ECharts and zrender keep every series type fast, and what Fragiola adopts:
   so every WebGL number here is SwiftShader, a software rasterizer: 0.4–17 fps for Fragiola's
   WebGL painter, 0.1–3.1 fps for ECharts GL. On a real GPU a WebGL frame costs the CPU next to
   nothing (it is uniforms), so the WebGL rows say nothing about WebGL on users' machines.
+
+## Epic G: one render pipeline for every chart
+
+Epic G (#40), Issues #37–#39. How ECharts and zrender keep each series type fast is surveyed in
+[echarts-techniques.md](echarts-techniques.md); this Epic builds one pipeline from those
+techniques (decisions 78–87) and moves the cartesian series onto it:
+
+- **mark buffers** (`createMarkBuffersBuilder`, `seriesBuffers`): runs of one shape kind as typed
+  columns; a scatter's and a line's are the data store's own arrays, zero copy;
+- **the viewport as a transform** (`ViewTransform`): a buffer layout runs again only when its
+  data or its `layoutKey` changes; a zoom or a pan is a new transform over the same buffers
+  (`ViewStats.layoutRuns`);
+- **one spatial index** (`createBufferIndex`) over the buffers in layout space, queried through
+  the transform, built in idle time;
+- **marks on demand** (`BufferView`): `Mark` objects only for hover, focus, selection, the
+  keyboard, the live region, the data table and `Chart.Marks`;
+- **painters**: the canvas marks painter batched by look with a level of detail, stable-sample
+  gesture steps, progressive chunks, a blend at rest and an optional overlay canvas; a WebGL
+  marks painter whose steps are uniforms only (`ChartMarksWebgl`); the cartesian WebGL painter
+  uploads the buffers' columns.
+
+**What it shows.** `pipeline-shapes` (hidden) lays out one mark of every shape kind as buffers on
+two linear axes. Every kind drawn by the canvas, WebGL and SVG lights the direct paint's pixels
+within one device pixel, at DPR 1 and 2, at rest and zoomed (measured: canvas 0, SVG 0, WebGL
+0–1; `e2e/src/alignment/pipeline-alignment.test.ts`). With 300 000 points a wheel zoom and a drag
+pan draw sampled steps (9 in the check) and no step lights a pixel the exact frame leaves dark
+(`e2e/src/behaviour/pipeline-gesture-frames.test.ts`). The perf runs now record the layouts run
+and the painter's stats (`pipeline` in each run): every cartesian zoom and pan above ran **0
+layouts**, and the WebGL and worker painters uploaded only at load. `candles-1m` still lays out
+at every step (about one layout per frame): the financial family moves to buffers in Epic H.
+
+### The numbers
+
+`pnpm perf` narrowed to Fragiola's renderers (`PERF_RENDERERS`), 3 repeats, median fps (min–max),
+load in ms. **Every number is software**: headless Chromium's SwiftShader, on this machine whose
+NVIDIA driver and library still disagree (`nvidia-smi`: "Driver/library version mismatch"), so no
+GPU was reachable and `pnpm perf:gpu` was not run. Software WebGL is left out at 5 M and 10 M
+(decision 68). **main** is `0e99a07` (Epic F merged) in its own worktree; **Epic G** is this
+branch; both measured the same day with the same harness ([before](data/epic-g/before/),
+[after](data/epic-g/after/)). `candles-1m`, `line-10m` and `scatter-1m` were measured again as a
+pair after the fix of decision 85 (branch first, then main), and those are the rows below.
+`bars-composition` has no perf spec, so bars are not in the table. Hover (`pointer-sweep`) is in
+the JSONs and unchanged within the spread.
+
+| scenario | renderer | case | CPU | main `0e99a07` | Epic G |
+| --- | --- | --- | --- | --- | --- |
+| `scatter-300k` | canvas | drag-pan, fps | 1× | 46.6 (46.3–58.1) | 58.2 (57.4–58.5) |
+| `scatter-300k` | canvas | drag-pan, fps | 4× | 54.0 (53.7–56.3) | 56.8 (55.7–56.9) |
+| `scatter-300k` | canvas | load: first points / fully drawn | 1× | 422 / 422 | 375 / 375 |
+| `scatter-300k` | canvas | load: first points / fully drawn | 4× | 585 / 585 | 599 / 599 |
+| `scatter-300k` | canvas | wheel-zoom, fps | 1× | 57.7 (45.0–58.3) | 58.0 (57.6–58.4) |
+| `scatter-300k` | canvas | wheel-zoom, fps | 4× | 42.0 (40.8–42.2) | 40.6 (40.5–42.1) |
+| `scatter-300k` | webgl | drag-pan, fps | 1× | 13.4 (13.3–13.5) | 12.6 (12.6–12.6) |
+| `scatter-300k` | webgl | drag-pan, fps | 4× | 10.8 (10.8–10.8) | 10.7 (10.6–10.8) |
+| `scatter-300k` | webgl | load: first points / fully drawn | 1× | 552 / 552 | 521 / 521 |
+| `scatter-300k` | webgl | load: first points / fully drawn | 4× | 708 / 708 | 754 / 754 |
+| `scatter-300k` | webgl | wheel-zoom, fps | 1× | 16.9 (15.4–17.0) | 15.7 (13.5–16.4) |
+| `scatter-300k` | webgl | wheel-zoom, fps | 4× | 13.2 (12.2–14.5) | 11.9 (11.6–14.3) |
+| `scatter-300k` | worker | drag-pan, fps | 1× | 58.1 (57.6–58.3) | 58.1 (58.0–58.3) |
+| `scatter-300k` | worker | drag-pan, fps | 4× | 58.0 (57.5–58.0) | 56.2 (45.0–57.6) |
+| `scatter-300k` | worker | load: first points / fully drawn | 1× | 416 / 416 | 380 / 380 |
+| `scatter-300k` | worker | load: first points / fully drawn | 4× | 535 / 535 | 545 / 545 |
+| `scatter-300k` | worker | wheel-zoom, fps | 1× | 57.6 (47.2–58.1) | 58.2 (58.1–58.2) |
+| `scatter-300k` | worker | wheel-zoom, fps | 4× | 57.3 (57.1–57.5) | 57.3 (55.9–57.4) |
+| `scatter-1m` | canvas | drag-pan, fps | 1× | 58.0 (55.6–59.5) | 59.0 (58.7–59.1) |
+| `scatter-1m` | canvas | drag-pan, fps | 4× | 51.2 (46.1–51.5) | 38.7 (35.1–56.6) |
+| `scatter-1m` | canvas | load: first points / fully drawn | 1× | 403 / 403 | 445 / 445 |
+| `scatter-1m` | canvas | load: first points / fully drawn | 4× | 1 015 / 1 015 | 936 / 936 |
+| `scatter-1m` | canvas | wheel-zoom, fps | 1× | 58.9 (54.5–59.0) | 59.3 (58.2–59.3) |
+| `scatter-1m` | canvas | wheel-zoom, fps | 4× | 31.9 (30.2–32.2) | 36.9 (36.3–38.4) |
+| `scatter-1m` | webgl | drag-pan, fps | 1× | 3.9 (3.8–3.9) | 3.9 (3.4–4.0) |
+| `scatter-1m` | webgl | drag-pan, fps | 4× | 3.1 (3.0–3.1) | 3.7 (3.6–3.7) |
+| `scatter-1m` | webgl | load: first points / fully drawn | 1× | 946 / 946 | 834 / 834 |
+| `scatter-1m` | webgl | load: first points / fully drawn | 4× | 1 571 / 1 571 | 1 347 / 1 347 |
+| `scatter-1m` | webgl | wheel-zoom, fps | 1× | 3.9 (3.8–4.0) | 4.1 (4.0–4.4) |
+| `scatter-1m` | webgl | wheel-zoom, fps | 4× | 2.7 (2.7–2.8) | 4.2 (4.1–4.2) |
+| `scatter-1m` | worker | drag-pan, fps | 1× | 58.3 (58.1–58.4) | 58.0 (57.5–58.5) |
+| `scatter-1m` | worker | drag-pan, fps | 4× | 54.4 (51.6–57.6) | 55.9 (55.3–57.8) |
+| `scatter-1m` | worker | load: first points / fully drawn | 1× | 436 / 436 | 458 / 458 |
+| `scatter-1m` | worker | load: first points / fully drawn | 4× | 917 / 917 | 864 / 864 |
+| `scatter-1m` | worker | wheel-zoom, fps | 1× | 58.2 (58.0–58.5) | 58.5 (58.5–58.6) |
+| `scatter-1m` | worker | wheel-zoom, fps | 4× | 45.7 (44.6–47.2) | 51.8 (50.9–54.5) |
+| `scatter-5m` | canvas | drag-pan, fps | 1× | 58.5 (58.4–58.5) | 58.2 (58.1–58.4) |
+| `scatter-5m` | canvas | drag-pan, fps | 4× | 57.5 (57.5–58.0) | 58.0 (57.6–58.0) |
+| `scatter-5m` | canvas | load: first points / fully drawn | 1× | 713 / 778 | 712 / 792 |
+| `scatter-5m` | canvas | load: first points / fully drawn | 4× | 1 079 / 1 760 | 1 054 / 1 684 |
+| `scatter-5m` | canvas | wheel-zoom, fps | 1× | 58.5 (58.4–58.5) | 58.5 (58.4–58.6) |
+| `scatter-5m` | canvas | wheel-zoom, fps | 4× | 46.6 (45.8–49.0) | 46.5 (45.5–46.7) |
+| `scatter-5m` | worker | drag-pan, fps | 1× | 58.5 (58.3–58.5) | 58.2 (47.1–58.5) |
+| `scatter-5m` | worker | drag-pan, fps | 4× | 48.8 (43.5–52.2) | 55.6 (54.5–57.7) |
+| `scatter-5m` | worker | load: first points / fully drawn | 1× | 791 / 791 | 789 / 789 |
+| `scatter-5m` | worker | load: first points / fully drawn | 4× | 1 250 / 1 250 | 1 159 / 1 159 |
+| `scatter-5m` | worker | wheel-zoom, fps | 1× | 58.4 (58.4–58.5) | 58.6 (58.4–58.6) |
+| `scatter-5m` | worker | wheel-zoom, fps | 4× | 57.0 (54.9–57.6) | 56.8 (55.9–57.0) |
+| `scatter-10m` | canvas | drag-pan, fps | 1× | 58.5 (58.4–58.6) | 58.5 (58.5–58.5) |
+| `scatter-10m` | canvas | drag-pan, fps | 4× | 58.0 (57.9–58.0) | 57.8 (57.5–58.0) |
+| `scatter-10m` | canvas | load: first points / fully drawn | 1× | 1 208 / 1 355 | 1 204 / 1 358 |
+| `scatter-10m` | canvas | load: first points / fully drawn | 4× | 1 615 / 2 771 | 1 615 / 2 842 |
+| `scatter-10m` | canvas | wheel-zoom, fps | 1× | 58.2 (58.2–58.4) | 57.9 (57.5–58.3) |
+| `scatter-10m` | canvas | wheel-zoom, fps | 4× | 46.1 (45.0–47.4) | 43.8 (43.7–45.9) |
+| `line-1m` | svg | drag-pan, fps | 1× | 58.0 (56.5–58.2) | 58.3 (57.9–58.3) |
+| `line-1m` | svg | drag-pan, fps | 4× | 40.6 (40.0–41.0) | 42.3 (42.1–43.3) |
+| `line-1m` | svg | wheel-zoom, fps | 1× | 55.2 (54.2–56.4) | 54.6 (53.5–55.7) |
+| `line-1m` | svg | wheel-zoom, fps | 4× | 28.0 (27.7–34.6) | 33.6 (28.7–38.6) |
+| `line-1m-canvas` | canvas | drag-pan, fps | 1× | 58.0 (57.6–58.3) | 58.5 (57.8–58.9) |
+| `line-1m-canvas` | canvas | drag-pan, fps | 4× | 52.1 (52.1–53.3) | 52.0 (51.4–52.5) |
+| `line-1m-canvas` | canvas | wheel-zoom, fps | 1× | 57.7 (57.1–58.8) | 58.2 (58.2–58.5) |
+| `line-1m-canvas` | canvas | wheel-zoom, fps | 4× | 38.7 (37.3–39.3) | 38.8 (38.6–39.1) |
+| `line-1m-canvas` | svg | drag-pan, fps | 1× | 57.6 (56.5–58.4) | 57.8 (57.7–58.2) |
+| `line-1m-canvas` | svg | drag-pan, fps | 4× | 42.3 (40.6–43.8) | 43.5 (41.8–43.6) |
+| `line-1m-canvas` | svg | wheel-zoom, fps | 1× | 55.2 (53.7–56.0) | 56.3 (56.2–57.4) |
+| `line-1m-canvas` | svg | wheel-zoom, fps | 4× | 34.1 (28.7–35.8) | 28.2 (28.1–35.3) |
+| `line-1m-area` | svg | wheel-zoom, fps | 1× | 48.2 (47.8–54.4) | 53.5 (51.2–57.7) |
+| `line-1m-area` | svg | wheel-zoom, fps | 4× | 31.9 (30.6–32.8) | 33.2 (32.6–34.7) |
+| `line-10m` | canvas | drag-pan, fps | 1× | 55.5 (55.4–55.7) | 51.7 (51.4–52.6) |
+| `line-10m` | canvas | drag-pan, fps | 4× | 25.2 (23.4–29.0) | 15.3 (14.8–32.5) |
+| `line-10m` | canvas | wheel-zoom, fps | 1× | 48.4 (47.6–48.6) | 46.2 (46.2–46.8) |
+| `line-10m` | canvas | wheel-zoom, fps | 4× | 19.5 (18.5–19.6) | 17.9 (17.3–19.1) |
+| `line-10m` | svg | drag-pan, fps | 1× | 57.2 (57.1–57.4) | 50.0 (45.1–50.7) |
+| `line-10m` | svg | drag-pan, fps | 4× | 17.2 (16.7–17.2) | 15.6 (14.0–15.8) |
+| `line-10m` | svg | wheel-zoom, fps | 1× | 28.4 (28.2–53.7) | 46.7 (42.9–49.7) |
+| `line-10m` | svg | wheel-zoom, fps | 4× | 16.3 (16.0–17.3) | 15.6 (10.4–16.0) |
+| `candles-1m` | canvas | drag-pan, fps | 1× | 58.0 (57.5–58.0) | 58.4 (58.3–58.5) |
+| `candles-1m` | canvas | drag-pan, fps | 4× | 58.0 (58.0–58.0) | 57.8 (57.8–57.9) |
+| `candles-1m` | canvas | wheel-zoom, fps | 1× | 58.4 (58.3–58.6) | 58.2 (57.9–58.5) |
+| `candles-1m` | canvas | wheel-zoom, fps | 4× | 56.8 (56.3–57.2) | 51.3 (47.8–56.2) |
+
+**Reading.**
+- The cartesian series moved onto the pipeline without a cost at rest or on load: first points
+  and fully drawn are within the spread everywhere.
+- Most zoom and pan cases are equal within the run-to-run spread. The one gain in both runs is
+  the canvas' `scatter-1m` zoom at 4× (38.7 → 41.3 fps, then 31.9 → 36.9); the worker's
+  `scatter-1m` zoom at 4× went down in one run (56.0 → 51.1) and up in the other (45.7 → 51.8).
+  The software WebGL rows move by a few tenths of a frame. Some paired-run rows are below main
+  with wide ranges (`line-10m` SVG pan at 1×, 57.2 → 50.0; `candles-1m` zoom at 4×, 56.8 →
+  51.3), on paths whose per-step work did not change (the SVG line, the stats layout).
+- The first run of this branch put `candles-1m` at 16.8 fps on a pan at 4× (57.9 on main): the
+  canvas bridged the stats layout's marks to buffers at every step. Decision 85 put the direct
+  paint back for families not on buffers yet; the paired run is 57.8 against 58.0.
+- **Canvas pans at 4× CPU are the open case.** Their runs are bimodal on both branches, and
+  the two runs of this Epic disagree: `scatter-1m` went 43.1 → 58.4 fps in the first run and
+  51.2 → 38.7 (35.1–56.6) in the paired one; `line-10m` 32.5 → 17.4 and 25.2 → 15.3 (14.8–32.5).
+  An alternating A/B of `line-10m`, 5 runs a side ([data](data/epic-g/line-10m-ab/)), gave main
+  32.4 and 31.9 fps, this branch 22.6 and 32.0 (zoom 18.3 / 18.1 against 18.6 / 18.2). The slow
+  runs are long tasks outside the chart's frames (exact repaints when the painter sees no step
+  for a frame), and a CPU profile of a 4× zoom is the same function by function on both
+  branches. The series canvas painter did not change in this Epic and no cause was found in the
+  code; the machine was shared with other jobs. It is recorded for Epic H to measure again.
 
 ## Epic F: big scatter zoom and pan without pixelation
 
