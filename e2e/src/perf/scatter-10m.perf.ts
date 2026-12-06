@@ -19,7 +19,11 @@ test("perf: scatter-10m, Fragiola WebGL beside ECharts GL and ECharts", async ({
     const hit: Record<string, unknown> = {};
     const url = `${PLAYGROUND}/scatter-10m`;
     const renderers: Renderer[] = [
-        { renderer: "fragiola-webgl", url, target: plotOf },
+        {
+            renderer: "fragiola-webgl",
+            url: `${url}?renderer=webgl`,
+            target: plotOf,
+        },
         {
             renderer: "fragiola-canvas",
             url: `${url}?renderer=canvas`,
@@ -41,7 +45,7 @@ test("perf: scatter-10m, Fragiola WebGL beside ECharts GL and ECharts", async ({
         extra: async (current, cpuThrottling) => {
             hit[`${cpuThrottling}x`] = await inPage(
                 current,
-                url,
+                `${url}?renderer=webgl`,
                 cpuThrottling,
                 (p) => hitTest(p),
             );

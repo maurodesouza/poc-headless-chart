@@ -3,8 +3,8 @@
 // crosshair, tooltip and the selected points. Wheel zoom, drag pan, shift-drag brush, hover, click
 // and shift-click selection; the theme switch repaints the canvas from the new tokens
 // (docs/plan.md, Q2). Shared by `scatter-300k`, `scatter-1m` and Q7's other volumes, which draw
-// the same points with the WebGL painter (`scatter-5m`, `scatter-10m`) or in a worker
-// (`scatter-1m-worker`); the overlay is the same SVG layer in every case.
+// the same points with the WebGL painter (`scatter-5m`, `scatter-10m` on a hardware GPU: `kit/gpu`)
+// or in a worker (`scatter-1m-worker`); the overlay is the same SVG layer in every case.
 import {
     Chart,
     type ChartDocument,
@@ -21,6 +21,7 @@ import { announce } from "../../kit/announce/announce.ts";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
 import { FrameProbe } from "../../kit/frame-probe.tsx";
+import { gpu } from "../../kit/gpu/gpu.ts";
 import type { ProbedPainter } from "../../kit/probe.ts";
 
 const NAMES = ["North", "East", "South", "West", "Centre", "Edge"];
@@ -167,11 +168,16 @@ function progressiveOf(search: string): number | false | undefined {
 
 export function ScatterChart(props: {
     points: number;
-    /** the painter of the points; default the canvas painter (the URL may choose another) */
+    /**
+     * the painter of the points; by default WebGL for a big scatter on a hardware GPU and the
+     * canvas otherwise (`kit/gpu`); the URL may choose another
+     */
     renderer?: Renderer;
 }) {
     const renderer =
-        rendererOf(window.location.search) ?? props.renderer ?? "canvas";
+        rendererOf(window.location.search) ??
+        props.renderer ??
+        gpu.scatterRenderer(props.points);
     // 5 M and more: made in a worker (the app's cost, not the chart's), as the baseline's; the
     // chart mounts when the data is there (the scenario suspends until then)
     const data =
