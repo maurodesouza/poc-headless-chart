@@ -49,12 +49,14 @@ test("perf: scatter-10m, Fragiola WebGL beside ECharts GL and ECharts", async ({
         // the load goes on past the first render (uploads, chunks, indexes): a quiet page first
         settle: true,
         extra: async (current, cpuThrottling) => {
+            const on = skipped.length > 0 ? "canvas" : "webgl";
             hit[`${cpuThrottling}x`] = await inPage(
                 current,
-                `${url}?renderer=${skipped.length > 0 ? "canvas" : "webgl"}`,
+                `${url}?renderer=${on}`,
                 cpuThrottling,
                 (p) => hitTest(p),
             );
+            hit.page = `fragiola-${on}`;
         },
     });
     const loads = await compareLoads(page, renderers);

@@ -877,8 +877,9 @@ export function createCanvasPainter(
     };
 
     /**
-     * The big-scatter path of a paint; true when it took the paint. A gesture step is a pyramid
-     * frame (or, before the pyramid is built, the last exact frame transformed); anything else
+     * The big-scatter path of a paint; true when it took the paint. A gesture step is the last
+     * picture transformed while it is close, else a pyramid frame (kept as the picture to move),
+     * else, before the pyramid is built, the last picture transformed however far; anything else
      * starts the exact frame, a chunk at a time.
      */
     const paintBig = (

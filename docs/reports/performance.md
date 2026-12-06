@@ -119,7 +119,8 @@ rasterizing shows as `program` (not script) and is left out.
 ### Q7 at 5 M and 10 M after Epic E
 
 `pnpm perf`: 3 repeats; ECharts in the same runs. The page settles first: three 40 ms idle periods
-before each interaction (decision 67). Renderer: **software** (SwiftShader). The canvas and worker
+before each interaction (decision 67; it can miss Fragiola's own idle-time slices, which only
+costs Fragiola). Renderer: **software** (SwiftShader). The canvas and worker
 paths draw on the CPU, and the WebGL renderers of both sides are skipped (decision 68). Data:
 [`scatter-5m.json`](data/scatter-5m.json), [`scatter-10m.json`](data/scatter-10m.json). Median
 (min–max) fps, or dropped frames for hover.

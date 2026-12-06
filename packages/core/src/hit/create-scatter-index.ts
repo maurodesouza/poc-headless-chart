@@ -290,7 +290,8 @@ export function createScatterIndex(
                     toRow - atRow,
                 );
                 for (let ring = 0; ring <= rings; ring++) {
-                    const near = Math.max(0, ring - 1) * step;
+                    // (a hair under, so a tie within rounding at a cell's edge is still visited)
+                    const near = Math.max(0, ring - 1) * step * (1 - 1e-9);
                     if (near * near > bestDistance) break;
                     const top = atRow - ring;
                     const bottom = atRow + ring;
