@@ -57,7 +57,18 @@ export function forceWorkerSimulation(
                 size,
                 source,
                 target,
-                options,
+                // only the simulation's own options cross: a layout's may hold functions
+                options: {
+                    ...(options.idealLength !== undefined
+                        ? { idealLength: options.idealLength }
+                        : {}),
+                    ...(options.theta !== undefined
+                        ? { theta: options.theta }
+                        : {}),
+                    ...(options.ticks !== undefined
+                        ? { ticks: options.ticks }
+                        : {}),
+                },
             },
             [source.buffer, target.buffer],
         );

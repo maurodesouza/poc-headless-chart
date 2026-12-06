@@ -527,6 +527,8 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
             guides,
             frame,
             slop: 2,
+            // the marks listed are those in view, as before the pipeline (the painters draw all)
+            cull: true,
             // regions answer through the point-in-polygon index on the true geometry
             hittable: (run) => run.kind === "circle",
             ...(regionId

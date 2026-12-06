@@ -208,7 +208,9 @@ describe("every family on the render pipeline", () => {
         const sent: string[] = [];
         const pagePort = {
             ...page,
-            postMessage: (data: unknown) => {
+            postMessage: (message: unknown) => {
+                // cloned as a real port does: a function in a message throws
+                const data = structuredClone(message);
                 sent.push((data as { type: string }).type);
                 queue.push(() => {
                     for (const listener of worker.listeners) listener({ data });

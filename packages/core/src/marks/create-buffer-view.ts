@@ -22,6 +22,7 @@ import {
     type MarkBuffers,
     type MarkRun,
 } from "./mark-buffers.ts";
+import { shapeBounds } from "./mark-hit.ts";
 import { mapShape, materializeMark } from "./materialize-mark.ts";
 
 /** A layout view whose marks are buffers. */
@@ -53,6 +54,12 @@ export interface BufferViewOptions {
      * the point under a pixel when no mark of the index is: a family's own hit for the marks the
      * index leaves out (a map's regions, on their true geometry rather than their outlines)
      */
+    /**
+     * `marks` lists only the marks whose bounds meet the frame (a map: the regions and places in
+     * view, as its layout listed them before the pipeline); `markOf`, `hit` and the painters
+     * still see every mark
+     */
+    readonly cull?: boolean;
     readonly hitFallback?: (
         x: number,
         y: number,
@@ -94,6 +101,16 @@ function view(
 ): BufferView {
     const { buffers } = options;
     const slop = options.slop ?? 4;
+    const { frame } = options;
+    const inFrame = (mark: Mark) => {
+        const [left, top, right, bottom] = shapeBounds(mark.shape);
+        return (
+            right >= frame.x &&
+            left <= frame.x + frame.width &&
+            bottom >= frame.y &&
+            top <= frame.y + frame.height
+        );
+    };
     let all: readonly Mark[] | undefined;
     let guides: readonly Guide[] | undefined;
     const materialize = (ref: BufferMarkRef) => {
@@ -134,7 +151,9 @@ function view(
                 let order = 0;
                 for (const run of buffers.runs) {
                     for (let i = 0; i < run.length; i++, order++) {
-                        marks.push(materialize({ run, i, order }));
+                        const mark = materialize({ run, i, order });
+                        if (options.cull && !inFrame(mark)) continue;
+                        marks.push(mark);
                     }
                 }
                 all = Object.freeze(marks);
