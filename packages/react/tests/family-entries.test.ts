@@ -29,7 +29,7 @@ describe("the adapter's family entries", () => {
         expect(
             [...files.entries()]
                 .filter(([, source]) =>
-                    /"@poc\/chart\/(polar|layout|geo)"/.test(source),
+                    /"@poc\/chart\/(polar|stats|layout|geo)"/.test(source),
                 )
                 .map(([file]) => file),
         ).toEqual([]);

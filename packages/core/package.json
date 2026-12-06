@@ -11,6 +11,7 @@
         "./webgl": "./src/webgl.ts",
         "./worker": "./src/worker.ts",
         "./polar": "./src/polar.ts",
+        "./stats": "./src/stats.ts",
         "./layout": "./src/layout.ts",
         "./geo": "./src/geo.ts"
     },

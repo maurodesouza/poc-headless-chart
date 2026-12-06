@@ -42,7 +42,7 @@ const axisSchema = {
     properties: {
         id: { type: "string", minLength: 1 },
         dimension: { enum: ["x", "y"] },
-        scale: { enum: ["linear", "time", "band"] },
+        scale: { enum: ["linear", "time", "band", "log"] },
         extent: rangeSchema,
         minSpan: { type: "number", exclusiveMinimum: 0 },
         nice: { type: "boolean" },

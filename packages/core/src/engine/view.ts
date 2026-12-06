@@ -24,6 +24,7 @@ import type {
 import type { ChartModel } from "../model/create-chart-model.ts";
 import { createBandScale } from "../scale/create-band-scale.ts";
 import { createLinearScale } from "../scale/create-linear-scale.ts";
+import { createLogScale } from "../scale/create-log-scale.ts";
 import { createTimeScale } from "../scale/create-time-scale.ts";
 import type { Range } from "../scale/range.ts";
 import { linearTicks } from "../tick/linear-ticks.ts";
@@ -155,6 +156,28 @@ function buildAxis(
             scale,
             domain: [0, categories.length] as Range,
             zoomed: false,
+            ticks: Object.freeze(ticks),
+        });
+    }
+    if (axis.scale === "log") {
+        // a log axis: its domain kept positive (a zero or negative end is moved to a decade
+        // below the other), ticks at powers of ten
+        const [d0, d1] = domain;
+        const safe: Range =
+            d0 > 0 && d1 > 0
+                ? domain
+                : [d0 > 0 ? d0 : Math.max(d1, 1) / 1000, d1 > 0 ? d1 : 1];
+        let scale = createLogScale({ domain: safe, range });
+        if (axis.nice && !zoomed) scale = scale.nice();
+        const ticks: Tick[] = scale
+            .ticks(count)
+            .map((value) => ({ value, position: scale.map(value) }));
+        return Object.freeze({
+            axisId: axis.id,
+            dimension: axis.dimension,
+            scale,
+            domain: scale.domain,
+            zoomed,
             ticks: Object.freeze(ticks),
         });
     }

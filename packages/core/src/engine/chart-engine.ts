@@ -488,8 +488,10 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
             focusCache = { point, view: current, target };
             return target;
         }
+        // the series' axes from its descriptor: a layout's cartesian series (candles, boxes) has
+        // no series view, and its focused point may be inside an aggregated mark
         const series = point
-            ? current.series.find((entry) => entry.seriesId === point.seriesId)
+            ? model.get("series-by", { id: point.seriesId })
             : undefined;
         const stored = point ? data.get(point.seriesId) : undefined;
         if (point && series && stored) {

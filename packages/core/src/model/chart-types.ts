@@ -38,7 +38,7 @@ export type LayoutSeriesKind =
 export type SeriesKind = CartesianSeriesKind | LayoutSeriesKind;
 
 /** How an axis maps its values. */
-export type ScaleKind = "linear" | "time" | "band";
+export type ScaleKind = "linear" | "time" | "band" | "log";
 
 /**
  * A series: what it is and which axes it uses. Its values live in the data store, not here. A

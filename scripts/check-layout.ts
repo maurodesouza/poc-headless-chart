@@ -28,6 +28,7 @@ export const SRC_ENTRIES: ReadonlySet<string> = new Set([
     "worker.ts",
     // the chart families' opt-in entries (Epic D, decision 41)
     "polar.ts",
+    "stats.ts",
     "layout.ts",
     "geo.ts",
 ]);
