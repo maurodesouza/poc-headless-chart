@@ -226,26 +226,85 @@ export function createScatterIndex(
             }
             let best = -1;
             let bestDistance = radius * radius;
-            for (let row = fromRow; row <= toRow; row++) {
-                for (let column = fromColumn; column <= toColumn; column++) {
-                    const cell = row * columns + column;
-                    for (
-                        let k = cellStart[cell] as number;
-                        k < (cellStart[cell + 1] as number);
-                        k++
+            const visit = (column: number, row: number) => {
+                const cell = row * columns + column;
+                const end = cellStart[cell + 1] as number;
+                for (let k = cellStart[cell] as number; k < end; k++) {
+                    const i = entries[k] as number;
+                    const dx = xScale.map(x[i] as number) - px;
+                    const dy = yScale.map(y[i] as number) - py;
+                    const distance = dx * dx + dy * dy;
+                    if (
+                        distance < bestDistance ||
+                        (distance === bestDistance && (best < 0 || i < best))
                     ) {
-                        const i = entries[k] as number;
-                        const dx = xScale.map(x[i] as number) - px;
-                        const dy = yScale.map(y[i] as number) - py;
-                        const distance = dx * dx + dy * dy;
-                        if (
-                            distance < bestDistance ||
-                            (distance === bestDistance &&
-                                (best < 0 || i < best))
-                        ) {
-                            bestDistance = distance;
-                            best = i;
-                        }
+                        bestDistance = distance;
+                        best = i;
+                    }
+                }
+            };
+            // a cell's size in pixels, when the scales are straight lines (the same everywhere)
+            const cellPixels = (
+                scale: { map(value: number): number },
+                from: number,
+                cell: number,
+                cells: number,
+            ) => {
+                const one = Math.abs(scale.map(from + cell) - scale.map(from));
+                const all = Math.abs(
+                    scale.map(from + cell * cells) - scale.map(from),
+                );
+                return Math.abs(all / cells - one) <= one * 1e-6
+                    ? one
+                    : undefined;
+            };
+            const cellWidth = cellPixels(xScale, minX, cellX, columns);
+            const cellHeight = cellPixels(yScale, minY, cellY, rows);
+            if (cellWidth === undefined || cellHeight === undefined) {
+                // a curved scale: every cell of the radius' box
+                for (let row = fromRow; row <= toRow; row++) {
+                    for (
+                        let column = fromColumn;
+                        column <= toColumn;
+                        column++
+                    ) {
+                        visit(column, row);
+                    }
+                }
+            } else {
+                // outward from the pointer's cell, ring by ring (Epic E, cause B): a point in ring
+                // r is at least r - 1 cells away, so the search stops once that is past the best
+                const step = Math.min(cellWidth, cellHeight);
+                const atColumn = Math.max(
+                    fromColumn,
+                    Math.min(toColumn, clampColumn(xScale.invert(px))),
+                );
+                const atRow = Math.max(
+                    fromRow,
+                    Math.min(toRow, clampRow(yScale.invert(py))),
+                );
+                const rings = Math.max(
+                    atColumn - fromColumn,
+                    toColumn - atColumn,
+                    atRow - fromRow,
+                    toRow - atRow,
+                );
+                for (let ring = 0; ring <= rings; ring++) {
+                    const near = Math.max(0, ring - 1) * step;
+                    if (near * near > bestDistance) break;
+                    const top = atRow - ring;
+                    const bottom = atRow + ring;
+                    const left = atColumn - ring;
+                    const right = atColumn + ring;
+                    for (let column = left; column <= right; column++) {
+                        if (column < fromColumn || column > toColumn) continue;
+                        if (top >= fromRow) visit(column, top);
+                        if (ring > 0 && bottom <= toRow) visit(column, bottom);
+                    }
+                    for (let row = top + 1; row < bottom; row++) {
+                        if (row < fromRow || row > toRow) continue;
+                        if (left >= fromColumn) visit(left, row);
+                        if (ring > 0 && right <= toColumn) visit(right, row);
                     }
                 }
             }
