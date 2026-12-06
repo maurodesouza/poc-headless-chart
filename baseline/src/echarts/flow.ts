@@ -62,6 +62,8 @@ export function graphEcharts(root: HTMLElement, nodes = 5000): void {
                 type: "graph",
                 layout: "force",
                 draggable: true,
+                // zoom and pan, as the playground's graph (Epic H: every interaction measured)
+                roam: true,
                 symbolSize: 4,
                 data: graph.nodes.map((node) => ({
                     name: node.id,
