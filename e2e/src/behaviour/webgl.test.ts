@@ -63,7 +63,9 @@ test.describe("scatter with WebGL", () => {
             "data-theme",
             "dark",
         );
-        // the switch's click may scroll the page: the point is found again
+        // the switch sits below the scenario list, so its click scrolls the page: bring the
+        // chart back, and find the point again
+        await root.scrollIntoViewIfNeeded();
         await expect
             .poll(async () => {
                 const moved = await pagePointOf(page, 5, 10);
