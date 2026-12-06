@@ -46,7 +46,7 @@ guidelines was edited; the proposals are at the end.
 | Q5 | Interaction state through the model API | **yes** | six app scenarios over `run` / `subscribe` / `dispatch` / middleware; ~0.02 ms per gesture step (0.1 ms at 4×) against a 16.7 ms frame | [model-api.md](model-api.md) |
 | Q6 | A pleasant headless API | **yes** | every scenario styled by `className`, `data-*`, children functions and `render` only (contract test on all 15 scenarios); 7 awkward points, all API changes | [svg.md](svg.md#q6-the-headless-api) |
 | Q7 | Match or beat ECharts, ECharts GL and uPlot from 300 k to 10 M points | **partly** | better or equal in 33 of 48 cases: `scatter-1m` zoom 4× 36.8 fps (ECharts 26.4), `line-10m` zoom 1× 53.6 (uPlot 25.8); worse at 5 M and 10 M zoom and pan (canvas 23–37 fps unthrottled against ECharts' progressive 47–55), hover at 5 M and 10 M (the hit test), and four small cases; WebGL unmeasured on a real GPU | [performance.md](performance.md#q7) |
-| Q8 | One architecture for every competitor chart type, maps and 3D included | **partly** | 108 types in 11 families; ten families built on one engine through `ChartLayout`, each keeping every rule (contract, keyboard and axe in e2e on SVG, canvas and WebGL); `candles-1m` keeps 56–58 fps on zoom and pan at 4× CPU where ECharts drops to 3–9; three open needs (animation, text measurement, raster images) for five types; 3D's reading path is the data table | [catalogue.md](catalogue.md), [performance.md](performance.md#epic-d-the-families) |
+| Q8 | One architecture for every competitor chart type, maps and 3D included | **partly** | 108 types in 11 families; ten families proven: the cartesian one from Epics A–C and nine new ones built on the same engine through `ChartLayout`, each keeping every rule (contract, keyboard and axe in e2e on SVG, canvas and WebGL); `candles-1m` keeps 56–58 fps on zoom and pan at 4× CPU where ECharts drops to 3–9; three open needs (animation, text measurement, raster images) for five types; 3D's reading path is the data table | [catalogue.md](catalogue.md), [performance.md](performance.md#epic-d-the-families) |
 
 ## Comparison with ECharts and uPlot
 
@@ -205,7 +205,9 @@ catalogue's three open needs, each small and none touching a rule:
 - 3D's accessibility: the keyboard and the announcements orient a reader, but depth and occlusion
   do not reach a screen reader. The data table is the reading path, and a person should judge
   whether that is enough (Q8).
-- The families were measured once each (decision 52), at one volume each.
+- The families were measured once each (decision 52), at one volume each. The 100 000 map
+  points do not yet use the scatter pipeline, and run at 4–14 fps where ECharts runs at 35–59.
+  The cause and the fix are named in [performance.md](performance.md#the-families-at-volume).
 
 ## What a person must still check
 

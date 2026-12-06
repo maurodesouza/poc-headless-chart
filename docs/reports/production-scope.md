@@ -65,9 +65,17 @@ for most, from the competitors' common set:
 | the `ChartLayout` API hardened and documented: a family's checklist (marks, guides, keymap, records, gestures, commands, entry, contract chart) | M | every family |
 | per-family docs: concepts, a recipe per type, the keyboard model | M per family | every family |
 
-Rough total for the catalogue after v1: 72 × S + 33 × M + 3 × L, plus the shared work. With AI
-assistance that is about **nine months to a year for one person**, and most of the M's are design
-time.
+Rough total for the catalogue after v1, by the weights above:
+
+| part | count | time |
+| --- | --- | --- |
+| S types | 72 | about 72 days, 14 weeks |
+| M types | 33 | about 33 weeks |
+| L types | 3 | about 9 weeks |
+| shared work | | about 10 weeks, plus a week or two of docs per family |
+
+That is about **fifteen months for one person** (roughly 66 weeks), less where families run in
+parallel. Most of the M time is design.
 
 ### 1. Cartesian
 
@@ -128,7 +136,7 @@ Entry: `/stats`. Reuses #20: OHLC store shape, `downsampleOhlc`, the volume pane
 | # | type | weight | what is left |
 | --- | --- | --- | --- |
 | 69 | candlestick | S | built, 1 M bars |
-| 70 | OHLC and HLC | S | built (OHLC); HLC drops the open |
+| 70 | OHLC and HLC | S | built in the core (OHLC, unit-tested); HLC drops the open |
 | 71 | hollow candlestick, Heikin-Ashi | S | a style rule; a transform |
 | 72 | Renko, point and figure, Kagi | M | transforms that change the index axis (bricks, columns) |
 | 73 | volume pane and synced panes | S | built (volume); panes are synced charts |
@@ -158,7 +166,7 @@ Entry: `/polar`. Reuses #18: the polar coordinate system, arcs, the sector hit t
 | --- | --- | --- | --- |
 | 27 | pie | S | built |
 | 28 | donut | S | built, with the centre slot |
-| 29 | nested donut | S | built (nested rings) |
+| 29 | nested donut | S | built in the core (nested rings, unit-tested); a playground example to add |
 | 30 | semi-circle pie, variable-radius pie, pie of pie | S | angle range and radius options; pie of pie is two charts and a guide |
 | 31 | radar (line and area) | S | built |
 | 32 | polar area, rose | S | built (rose) |
