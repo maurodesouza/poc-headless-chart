@@ -146,6 +146,21 @@ describe("every family on the render pipeline", () => {
         );
         fake.frame();
         fake.advance(400);
+        // the map's own drag is a gesture the painters step as a pan (`is("pressing")`)
+        element.dispatchEvent(
+            input("pointerdown", { clientX: 400, clientY: 200, button: 0 }),
+        );
+        element.dispatchEvent(
+            input("pointermove", { clientX: 440, clientY: 210, buttons: 1 }),
+        );
+        fake.frame();
+        expect(engine.is("pressing")).toBe(true);
+        expect(engine.is("panning")).toBe(false);
+        element.dispatchEvent(
+            input("pointerup", { clientX: 440, clientY: 210 }),
+        );
+        fake.frame();
+        expect(engine.is("pressing")).toBe(false);
         drag(element, fake);
         const last = engine.get("view").layout;
         expect(runs()).toBe(before);

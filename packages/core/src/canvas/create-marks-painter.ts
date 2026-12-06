@@ -393,7 +393,8 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
         };
     };
 
-    const gesturing = () => engine.is("zooming") || engine.is("panning");
+    const gesturing = () =>
+        engine.is("zooming") || engine.is("panning") || engine.is("pressing");
 
     const paint = (force: boolean) => {
         const view = engine.get("view");

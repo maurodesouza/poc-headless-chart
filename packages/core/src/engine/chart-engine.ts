@@ -86,13 +86,16 @@ export interface EngineGetMap {
  * Every `engine.is` key: `focused` is the plot having the DOM focus, `focus-visible` the same
  * from the keyboard (the browser's `:focus-visible`); `hit-ready` is the hit test able to answer
  * (a big scatter series' index is built after the first frame; until then hover, click and the
- * crosshair have no target, and the engine emits `hover` when it becomes ready).
+ * crosshair have no target, and the engine emits `hover` when it becomes ready). `pressing` is a
+ * layout's own drag under way (a map's pan, a globe's turn, a node's drag: `ChartLayout.press`),
+ * which the painters step as they step a pan.
  */
 export type EngineIsKey =
     | "hovering"
     | "panning"
     | "brushing"
     | "zooming"
+    | "pressing"
     | "focused"
     | "focus-visible"
     | "hit-ready";
@@ -1078,6 +1081,8 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                     return drag?.moved === true && drag.mode === "brush";
                 case "zooming":
                     return zooming;
+                case "pressing":
+                    return drag?.moved === true && drag.mode === "layout";
                 case "focused":
                     return focused;
                 case "focus-visible":

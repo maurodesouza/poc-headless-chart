@@ -31,6 +31,11 @@ export interface BufferView extends LayoutView {
     /** the buffers' layout space to the element's pixels */
     readonly transform: ViewTransform;
     readonly index: BufferIndex;
+    /**
+     * every mark, also those a culled view leaves out of `marks` (`BufferViewOptions.cull`): what
+     * `Chart.Marks` draws, so a pan of the picture at rest shows the marks coming into view
+     */
+    readonly allMarks: readonly Mark[];
     /** a mark of the buffers as an object, in this view's pixels */
     materialize(ref: BufferMarkRef): Mark;
     /** the marks whose bounds meet a pixel box (a brush, the marks in view for a11y), as objects */
@@ -112,6 +117,7 @@ function view(
         );
     };
     let all: readonly Mark[] | undefined;
+    let every: readonly Mark[] | undefined;
     let guides: readonly Guide[] | undefined;
     const materialize = (ref: BufferMarkRef) => {
         shared.materialized += 1;
@@ -145,6 +151,20 @@ function view(
             return guides;
         },
         frame: options.frame,
+        get allMarks() {
+            if (!options.cull) return this.marks;
+            if (!every) {
+                const marks: Mark[] = [];
+                let order = 0;
+                for (const run of buffers.runs) {
+                    for (let i = 0; i < run.length; i++, order++) {
+                        marks.push(materialize({ run, i, order }));
+                    }
+                }
+                every = Object.freeze(marks);
+            }
+            return every;
+        },
         get marks() {
             if (!all) {
                 const marks: Mark[] = [];

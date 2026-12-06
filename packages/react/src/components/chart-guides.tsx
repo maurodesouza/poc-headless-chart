@@ -1,5 +1,11 @@
-import type { Guide } from "@poc/chart";
+import {
+    type Guide,
+    isBufferView,
+    type LayoutView,
+    relativeTransform,
+} from "@poc/chart";
 import * as React from "react";
+import { useChartGesture } from "../hooks/use-chart-gesture.ts";
 import { useChartLayout } from "../hooks/use-chart-layout.ts";
 import { MemoCall } from "../utils/memo-call.tsx";
 import {
@@ -26,7 +32,23 @@ const defaultGuide = (guide: Guide) => <ChartGuide guide={guide} />;
 /** `Chart.Guides`: a `g` with one `Chart.Guide` (or the app's children) per guide of the layout. */
 export function ChartGuides(props: ChartGuidesProps): React.ReactElement {
     const { kind, children, ...rest } = props;
-    const layout = useChartLayout();
+    const current = useChartLayout();
+    const gesture = useChartGesture();
+    // as `Chart.Marks` (Epic H): during a zoom, a pan or a layout's drag the guides drawn at rest
+    // stay, and one transform on the layer follows the viewport; they are drawn again at rest
+    const rest$ = React.useRef<LayoutView | undefined>(undefined);
+    const atRest = rest$.current;
+    const step =
+        (gesture.zooming || gesture.panning || gesture.pressing) &&
+        current !== undefined &&
+        isBufferView(current) &&
+        atRest !== undefined &&
+        isBufferView(atRest) &&
+        atRest.buffers === current.buffers
+            ? relativeTransform(atRest.transform, current.transform)
+            : undefined;
+    if (!step) rest$.current = current;
+    const layout = step ? atRest : current;
     const guides = React.useMemo(
         () =>
             (layout?.guides ?? []).filter(
@@ -39,6 +61,11 @@ export function ChartGuides(props: ChartGuidesProps): React.ReactElement {
         state: { count: guides.length },
         props: {
             ...dataAttributes({ "chart-part": "guides" }),
+            ...(step
+                ? {
+                      transform: `matrix(${step.x.k} 0 0 ${step.y.k} ${step.x.t} ${step.y.t})`,
+                  }
+                : {}),
             children: guides.map((guide) => (
                 <MemoCall
                     key={`${guide.kind}\u0000${guide.index}\u0000${guide.seriesId ?? ""}`}

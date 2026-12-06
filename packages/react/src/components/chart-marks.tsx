@@ -50,7 +50,7 @@ export function ChartMarks(props: ChartMarksProps): React.ReactElement {
     const atRest = rest$.current;
     // one straight transform from the rest to the step (a curved axis has none: drawn again)
     const step =
-        (gesture.zooming || gesture.panning) &&
+        (gesture.zooming || gesture.panning || gesture.pressing) &&
         hovered === undefined &&
         selected === undefined &&
         current !== undefined &&
@@ -83,7 +83,11 @@ export function ChartMarks(props: ChartMarksProps): React.ReactElement {
                 return mark ? [mark] : [];
             });
         }
-        const all = layout?.marks ?? [];
+        // a culled map view lists the marks in view; the layer draws them all (a pan shows the rest)
+        const all =
+            (layout && isBufferView(layout)
+                ? layout.allMarks
+                : layout?.marks) ?? [];
         if (seriesId === undefined && part === undefined) return all;
         return all.filter(
             (mark) =>
