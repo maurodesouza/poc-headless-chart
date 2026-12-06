@@ -144,6 +144,9 @@ test.describe("candles-1m", () => {
         expect(after).toBeGreaterThan(before);
         // zoomed in: still painting, single bars and their volume
         expect(await marks()).toBeGreaterThan(0);
+        // the canvas family passes axe like the SVG ones, with a bar focused
+        const results = await new AxeBuilder({ page }).analyze();
+        expect(results.violations).toEqual([]);
     });
 });
 

@@ -113,7 +113,12 @@ test.describe("the families' contract", () => {
         "polar-gallery",
         "hierarchy-gallery",
         "sankey",
+        "graph-5k?nodes=300",
+        "stats-gallery",
+        "candles-1m",
+        "heatmap-gallery",
         "world-choropleth",
+        "map-points-100k?points=2000",
         "globe",
         "scatter-3d",
         "surface-3d",
@@ -124,11 +129,11 @@ test.describe("the families' contract", () => {
             await page.goto(`${PLAYGROUND}/${scenario}`);
             const roots = page.locator('[data-chart-part="root"]');
             await expect(
-                // a 3D scene's marks are WebGL's: its SVG holds the cube's guides
+                // a canvas or WebGL family draws its marks off the DOM: wait for its plot's parts
                 roots
                     .first()
                     .locator(
-                        '[data-chart-part="mark"], [data-chart-part="guide"]',
+                        '[data-chart-part="mark"], [data-chart-part="guide"], [data-chart-part="axis-tick"], [data-chart-part="plot"]',
                     )
                     .first(),
             ).toBeAttached();
