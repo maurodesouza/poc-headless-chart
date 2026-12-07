@@ -24,9 +24,10 @@ vec4 clipOf(vec2 css) {
 export const FILL_VERTEX = `#version 300 es
 in vec2 a_position;
 in vec2 a_offset;
+in vec2 a_pixel;
 ${TRANSFORM}
 void main() {
-    gl_Position = clipOf(cssOf(a_position) + a_offset * u_size);
+    gl_Position = clipOf(cssOf(a_position) + a_offset * u_size + a_pixel);
 }
 `;
 

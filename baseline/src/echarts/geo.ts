@@ -6,6 +6,7 @@
 // nothing here is copied into packages/*.
 import { geoPoints, worldCountries } from "@poc/datasets";
 import * as echarts from "echarts";
+import "echarts-gl";
 import { chartFrame } from "../kit/chart-frame.ts";
 import { probe } from "../kit/probe.ts";
 
@@ -93,5 +94,68 @@ export function mapPointsEcharts(root: HTMLElement, count = 100_000): void {
                 itemStyle: { color: "#2563eb", opacity: 0.55 },
             },
         ],
+    });
+}
+
+/**
+ * The globe beside the playground's orthographic one: ECharts GL's `globe` component, its surface
+ * the world choropleth drawn by a second ECharts instance on an offscreen canvas (the documented
+ * way to put a map on the globe); a drag turns it, the wheel zooms. WebGL: software here.
+ */
+export function globeEcharts(root: HTMLElement): void {
+    const container = chartFrame(root, "ECharts GL: globe");
+    container.style.height = "480px";
+    registerWorld();
+    const surface = document.createElement("canvas");
+    const texture = echarts.init(surface, undefined, {
+        renderer: "canvas",
+        width: 2048,
+        height: 1024,
+    });
+    texture.setOption({
+        animation: false,
+        backgroundColor: "#dbeafe",
+        visualMap: {
+            type: "continuous",
+            show: false,
+            min: 2,
+            max: 5.2,
+            inRange: { color: ["#ecfdf5", "#065f46"] },
+        },
+        series: [
+            {
+                type: "map",
+                map: "world",
+                left: 0,
+                top: 0,
+                width: "100%",
+                height: "100%",
+                boundingCoords: [
+                    [-180, 90],
+                    [180, -90],
+                ],
+                data: worldCountries().features.map((feature) => {
+                    const { population, gdp } = feature.properties;
+                    return {
+                        name: feature.id,
+                        value:
+                            population > 0
+                                ? Math.log10((gdp * 1e6) / population)
+                                : null,
+                    };
+                }),
+                itemStyle: { borderColor: "#fff", borderWidth: 0.5 },
+            },
+        ],
+    });
+    const chart = echarts.init(container, undefined, { renderer: "canvas" });
+    chart.on("finished", () => probe.firstRender());
+    chart.setOption({
+        animation: false,
+        globe: {
+            baseTexture: texture,
+            shading: "color",
+            viewControl: { autoRotate: false, alpha: 30, beta: -10 },
+        },
     });
 }

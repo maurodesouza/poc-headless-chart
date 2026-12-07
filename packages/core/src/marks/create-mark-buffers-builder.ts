@@ -14,6 +14,8 @@ export interface MarkExtras {
     readonly depth?: number;
     readonly tone?: number;
     readonly fields?: { readonly [name: string]: number };
+    /** the mark's y values are pixels (`MarkRun.yInPixels`): a run of its own */
+    readonly yInPixels?: boolean;
 }
 
 export interface MarkBuffersBuilder {
@@ -133,6 +135,7 @@ interface OpenRun {
     readonly fieldNames: readonly string[];
     readonly hasDepth: boolean;
     readonly hasTone: boolean;
+    readonly yInPixels: boolean;
     readonly columns: Map<string, Grow>;
     readonly xs: Grow;
     readonly ys: Grow;
@@ -142,7 +145,7 @@ interface OpenRun {
 }
 
 const signatureOf = (kind: MarkKind, extras: MarkExtras | undefined) =>
-    `${kind}|${extras?.depth !== undefined ? "d" : ""}${extras?.tone !== undefined ? "t" : ""}|${
+    `${kind}|${extras?.depth !== undefined ? "d" : ""}${extras?.tone !== undefined ? "t" : ""}${extras?.yInPixels ? "p" : ""}|${
         extras?.fields ? Object.keys(extras.fields).join("\u0000") : ""
     }`;
 
@@ -184,6 +187,7 @@ export function createMarkBuffersBuilder(): MarkBuffersBuilder {
             part: take("part"),
             ...(open.hasDepth ? { depth: take("depth") } : {}),
             ...(open.hasTone ? { tone: take("tone") } : {}),
+            ...(open.yInPixels ? { yInPixels: true } : {}),
             ...(open.fieldNames.length > 0
                 ? {
                       fields: Object.fromEntries(
@@ -254,6 +258,7 @@ export function createMarkBuffersBuilder(): MarkBuffersBuilder {
             fieldNames,
             hasDepth: extras?.depth !== undefined,
             hasTone: extras?.tone !== undefined,
+            yInPixels: extras?.yInPixels === true,
             columns: new Map(names.map((name) => [name, new Grow()])),
             xs,
             ys,

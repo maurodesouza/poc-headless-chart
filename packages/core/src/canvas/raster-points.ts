@@ -7,7 +7,9 @@ import type { DensityGrid } from "../density/density-grid.ts";
 // are snapped to whole device pixels: the alignment rule's snapping, done in the painter.
 
 /** An RGBA colour, each channel 0–255, alpha 0–1. */
-export type Rgba = readonly [number, number, number, number];
+import type { Rgba } from "../marks/mark-style.ts";
+
+export type { Rgba } from "../marks/mark-style.ts";
 
 /**
  * A colour as a 2D context normalizes it (`#rrggbb`, or `rgba(r, g, b, a)` for a translucent

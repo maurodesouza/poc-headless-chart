@@ -44,7 +44,7 @@ describe("the canvas entry", () => {
             expect.arrayContaining([
                 "canvas/create-canvas-painter.ts",
                 "canvas/read-chart-tokens.ts",
-                "canvas/backing-store.ts",
+                "geometry/backing-store.ts",
                 "canvas/canvas-host.ts",
             ]),
         );

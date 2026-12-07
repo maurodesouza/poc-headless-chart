@@ -9,53 +9,20 @@
 //   their columns);
 // - a gesture step past its budget draws a stable sample: the marks at a sample level or more
 //   (`sampleLevelOf`, a hash of the mark's place: the same marks from one step to the next).
-import type { ViewTransform } from "../coord/view-transform.ts";
+import { runTransform, type ViewTransform } from "../coord/view-transform.ts";
 import { sampleLevelOf } from "../hit/create-scatter-index.ts";
-import type { Mark } from "../marks/mark.ts";
 import {
     columnAt,
     type MarkBuffers,
     type MarkRun,
 } from "../marks/mark-buffers.ts";
-import { createMarkCursor, shapeAt } from "../marks/materialize-mark.ts";
-import type { MarkStyle } from "./create-marks-painter.ts";
+import type { MarkStyle } from "../marks/mark-style.ts";
+import { shapeAt } from "../marks/materialize-mark.ts";
+import type { BufferLooks } from "../marks/resolve-looks.ts";
+
+export { type BufferLooks, resolveLooks } from "../marks/resolve-looks.ts";
+
 import { type TraceContext, traceMark } from "./trace-mark.ts";
-
-/** The app's looks of every mark: a table of looks, and each mark's (0: not drawn). */
-export interface BufferLooks {
-    readonly table: readonly MarkStyle[];
-    /** by drawing order: 0 skips the mark, `k` draws it with `table[k - 1]` */
-    readonly of: Uint32Array;
-}
-
-/**
- * Each mark's look from the app's style function, read through one cursor (no `Mark` per mark);
- * looks are told apart by identity, so a style function that returns few objects batches well.
- */
-export function resolveLooks(
-    buffers: MarkBuffers,
-    style: (mark: Mark) => MarkStyle | null,
-): BufferLooks {
-    const table: MarkStyle[] = [];
-    const known = new Map<MarkStyle, number>();
-    const of = new Uint32Array(buffers.count);
-    const cursor = createMarkCursor(buffers);
-    let order = 0;
-    for (const run of buffers.runs) {
-        for (let i = 0; i < run.length; i++, order++) {
-            const look = style(cursor.at(run, i));
-            if (!look) continue;
-            let key = known.get(look);
-            if (key === undefined) {
-                table.push(look);
-                key = table.length;
-                known.set(look, key);
-            }
-            of[order] = key;
-        }
-    }
-    return { table, of };
-}
 
 export interface PaintBuffersOptions {
     readonly transform: ViewTransform;
@@ -113,17 +80,32 @@ export function paintBuffers(
     const from = options.from ?? 0;
     const to = Math.min(options.to ?? buffers.count, buffers.count);
     const clip = options.clip;
-    const { x: ax, y: ay } = transform;
-    const straight = ax.straight && ay.straight;
+    const { x: ax } = transform;
+    // a run in pixels along y (`yInPixels`) swaps these at its start
+    let ay = transform.y;
+    let runTransformOf = transform;
+    let straight = ax.straight && ay.straight;
     // `pixel + k · (value - anchor)`: precise far from zero (a deep zoom into a time axis)
     const kx = ax.k;
     const x0 = ax.anchor;
     const px0 = ax.pixel;
-    const ky = ay.k;
-    const y0 = ay.anchor;
-    const py0 = ay.pixel;
-    const mapX = straight ? (v: number) => px0 + kx * (v - x0) : ax.map;
-    const mapY = straight ? (v: number) => py0 + ky * (v - y0) : ay.map;
+    let ky = ay.k;
+    let y0 = ay.anchor;
+    let py0 = ay.pixel;
+    let mapX = straight ? (v: number) => px0 + kx * (v - x0) : ax.map;
+    let mapY = straight ? (v: number) => py0 + ky * (v - y0) : ay.map;
+    const setRun = (run: MarkRun) => {
+        const next = runTransform(transform, run);
+        if (next === runTransformOf) return;
+        runTransformOf = next;
+        ay = next.y;
+        straight = ax.straight && ay.straight;
+        ky = ay.k;
+        y0 = ay.anchor;
+        py0 = ay.pixel;
+        mapX = straight ? (v: number) => px0 + kx * (v - x0) : ax.map;
+        mapY = straight ? (v: number) => py0 + ky * (v - y0) : ay.map;
+    };
     /** a start and a length along x (or y): a reversed map keeps the length positive */
     const spanX = (start: number, length: number): [number, number] => {
         if (straight) {
@@ -302,6 +284,7 @@ export function paintBuffers(
             continue;
         }
         if (order >= to) break;
+        setRun(run);
         const polygon = run.kind === "polygon";
         const startI = Math.max(0, from - order);
         const endI = Math.min(run.length, to - order);

@@ -152,12 +152,8 @@ export {
     type BufferViewOptions,
     createBufferView,
     isBufferView,
+    sameLayoutSpace,
 } from "./marks/create-buffer-view.ts";
-export {
-    createLayoutView,
-    type LayoutView,
-    type LayoutViewOptions,
-} from "./marks/create-layout-view.ts";
 export {
     createMarkBuffersBuilder,
     type MarkBuffersBuilder,
@@ -165,6 +161,7 @@ export {
     type MarkShapeWriter,
     marksToBuffers,
 } from "./marks/create-mark-buffers-builder.ts";
+export type { LayoutView } from "./marks/layout-view.ts";
 export type {
     Guide,
     LayoutFrame,

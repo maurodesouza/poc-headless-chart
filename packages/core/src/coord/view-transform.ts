@@ -24,6 +24,21 @@ export interface AxisTransform {
     readonly pixel: number;
     map(value: number): number;
     invert(pixel: number): number;
+    /**
+     * A log axis' map, straight in log space: `pixel + k · (log_base(sign · value) - anchor)`.
+     * A GPU painter places the marks in log space once and keeps a pair of uniforms per step.
+     */
+    readonly log?: LogAxis;
+}
+
+/** A log axis as a straight map of its values' logarithms. */
+export interface LogAxis {
+    readonly base: number;
+    /** -1 for a negative domain (the scale mirrors) */
+    readonly sign: 1 | -1;
+    readonly k: number;
+    readonly anchor: number;
+    readonly pixel: number;
 }
 
 /** A layout space's map to the element's pixels. */
@@ -79,8 +94,22 @@ export function scaleAxisTransform(
         return straightAxis(k, d0, r0);
     }
     const k = d1 === d0 ? 0 : (r1 - r0) / (d1 - d0);
+    const sign = d0 < 0 && d1 < 0 ? -1 : 1;
+    const l0 = Math.log(sign * d0) / Math.log(scale.base);
+    const l1 = Math.log(sign * d1) / Math.log(scale.base);
+    const log: LogAxis | undefined =
+        l1 === l0 || !Number.isFinite(l0 + l1)
+            ? undefined
+            : Object.freeze({
+                  base: scale.base,
+                  sign,
+                  k: (r1 - r0) / (l1 - l0),
+                  anchor: l0,
+                  pixel: r0,
+              });
     return Object.freeze({
         straight: false,
+        log,
         k,
         t: r0 - k * d0,
         anchor: d0,
@@ -142,4 +171,76 @@ export function relativeTransform(
  */
 export function sizeFactor(transform: ViewTransform): number {
     return Math.sqrt(Math.abs(transform.x.k * transform.y.k));
+}
+
+const pixelsCache = new WeakMap<ViewTransform, ViewTransform>();
+
+/** The transform of a run whose y is pixels already (`MarkRun.yInPixels`): x mapped, y as it is. */
+export function yInPixelsTransform(transform: ViewTransform): ViewTransform {
+    let pinned = pixelsCache.get(transform);
+    if (!pinned) {
+        pinned = Object.freeze({ x: transform.x, y: IDENTITY.y });
+        pixelsCache.set(transform, pinned);
+    }
+    return pinned;
+}
+
+/** The transform a run is drawn with. */
+export function runTransform(
+    transform: ViewTransform,
+    run: { readonly yInPixels?: boolean },
+): ViewTransform {
+    return run.yInPixels ? yInPixelsTransform(transform) : transform;
+}
+
+/** Whether every curved dimension of a transform is a log axis (a GPU painter's log space). */
+export function hasLogSpace(transform: ViewTransform): boolean {
+    return (
+        (transform.x.straight || transform.x.log !== undefined) &&
+        (transform.y.straight || transform.y.log !== undefined)
+    );
+}
+
+const logValue = (log: LogAxis) => {
+    const ln = Math.log(log.base);
+    return (value: number) =>
+        log.sign * value > 0 ? Math.log(log.sign * value) / ln : Number.NaN;
+};
+
+/**
+ * The map of a layout space into its log space (a log axis' values to their logarithms, a
+ * straight axis' values as they are): what a painter places the marks with, once per axis kinds.
+ */
+export function logSpacePlacement(transform: ViewTransform): ViewTransform {
+    const axis = (from: AxisTransform): AxisTransform => {
+        if (from.straight || !from.log) return straightAxis(1, 0, 0);
+        const map = logValue(from.log);
+        const { base, sign } = from.log;
+        return Object.freeze({
+            straight: false,
+            k: 1,
+            t: 0,
+            anchor: 0,
+            pixel: 0,
+            map,
+            invert: (value: number) => sign * base ** value,
+        });
+    };
+    return Object.freeze({ x: axis(transform.x), y: axis(transform.y) });
+}
+
+/** The straight transform from the log space of `logSpacePlacement` to pixels. */
+export function logSpaceTransform(transform: ViewTransform): ViewTransform {
+    const axis = (from: AxisTransform): AxisTransform =>
+        from.straight || !from.log
+            ? from
+            : straightAxis(from.log.k, from.log.anchor, from.log.pixel);
+    return Object.freeze({ x: axis(transform.x), y: axis(transform.y) });
+}
+
+/** A key of a transform's log axes (their base and sign): log space is placed again on a change. */
+export function logSpaceKey(transform: ViewTransform): string {
+    const of = (axis: AxisTransform) =>
+        axis.straight || !axis.log ? "" : `${axis.log.base}:${axis.log.sign}`;
+    return `${of(transform.x)}|${of(transform.y)}`;
 }

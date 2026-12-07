@@ -53,7 +53,10 @@ const LAYOUT: ChartLayout = {
     extent: () => [0, 100],
 };
 
-function chart(frames: ((time: number) => void)[] = []) {
+function chart(
+    frames: ((time: number) => void)[] = [],
+    layout: ChartLayout = LAYOUT,
+) {
     const into = { current: null as ChartContextValue | null };
     const data = createChartData();
     data.set("s", { x: Float64Array.of(0), y: Float64Array.of(0) });
@@ -63,7 +66,7 @@ function chart(frames: ((time: number) => void)[] = []) {
             frames.push(callback),
     };
     const rendered = render(
-        <Chart.Root document={DOCUMENT} data={data} host={host} layout={LAYOUT}>
+        <Chart.Root document={DOCUMENT} data={data} host={host} layout={layout}>
             <Chart.Plot>
                 <Chart.Marks data-layer="all" />
                 <Chart.Marks hovered data-layer="hovered" />
@@ -129,5 +132,43 @@ describe("Chart.Marks on mark buffers", () => {
         expect(
             layer().querySelectorAll('[data-chart-part="mark"]'),
         ).toHaveLength(10);
+    });
+
+    it("keeps the picture at rest across a new layout in the same space, not in another", () => {
+        // a layout run at every view (a map's level), its buffers new each time
+        const space = {};
+        const relaid = (shared: boolean): ChartLayout => {
+            let runs = 0;
+            return {
+                ...LAYOUT,
+                layoutKey: () => [runs++],
+                buffers: (input) => ({
+                    ...LAYOUT.buffers(input),
+                    ...(shared ? { space } : {}),
+                }),
+            };
+        };
+        for (const shared of [true, false]) {
+            const { container, frames, into, unmount } = chart(
+                [],
+                relaid(shared),
+            );
+            const layer = () =>
+                container.querySelector('[data-layer="all"]') as Element;
+            const svg = container.querySelector(
+                '[data-chart-part="plot"]',
+            ) as Element;
+            fireEvent.wheel(svg, { deltaY: -200, clientX: 500, clientY: 200 });
+            act(() => {
+                for (const frame of frames.splice(0)) frame(0);
+            });
+            expect(into.current?.engine.is("zooming")).toBe(true);
+            if (shared) {
+                expect(layer().getAttribute("transform")).toMatch(/^matrix\(/);
+            } else {
+                expect(layer().getAttribute("transform")).toBeNull();
+            }
+            unmount();
+        }
     });
 });

@@ -6,6 +6,7 @@ export {
     createForceSimulation,
     type ForceOptions,
     type ForceSimulation,
+    type ForceSimulationFactory,
 } from "./layout/force/create-force-simulation.ts";
 export {
     createGraphLayout,

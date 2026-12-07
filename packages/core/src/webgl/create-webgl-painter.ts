@@ -10,16 +10,15 @@
 // repainted.
 
 import { type AxisLine, axisLine } from "../canvas/axis-line.ts";
-import { backingStore } from "../canvas/backing-store.ts";
 import type { Rgba } from "../canvas/raster-points.ts";
 import {
     type ChartTokens,
     readChartTokens,
 } from "../canvas/read-chart-tokens.ts";
 import type { CommandResult } from "../commands/command-types.ts";
-import type { ChartData } from "../data/create-chart-data.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
 import type { ChartView, SeriesView } from "../engine/engine-types.ts";
+import { backingStore } from "../geometry/backing-store.ts";
 import type { MarkBuffers } from "../marks/mark-buffers.ts";
 import type { SeriesKind } from "../model/chart-types.ts";
 import type { ChartModel } from "../model/create-chart-model.ts";
@@ -38,11 +37,6 @@ import {
 export interface WebglPainterOptions {
     readonly engine: ChartEngine;
     readonly model: ChartModel;
-    /**
-     * the chart's data store; the values uploaded are each series' mark buffers, the store's own
-     * arrays (Epic G), once per stored series
-     */
-    readonly data: ChartData;
     readonly canvas: WebglCanvas;
     /** default: the canvas' window */
     readonly host?: WebglHost;

@@ -21,7 +21,7 @@ describe("the layout entry", () => {
                 "layout/hierarchy/create-hierarchy-layout.ts",
                 "layout/sankey/create-sankey-layout.ts",
                 "layout/force/create-graph-layout.ts",
-                "marks/create-layout-view.ts",
+                "marks/layout-view.ts",
             ]),
         );
         expect(LAYOUT_COMMANDS.map((entry) => entry.name)).toEqual([

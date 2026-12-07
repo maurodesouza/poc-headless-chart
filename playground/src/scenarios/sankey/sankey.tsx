@@ -143,6 +143,7 @@ export default function Sankey() {
     return (
         <div className="grid gap-4">
             <FamilyChart
+                probe
                 id="sankey"
                 title="Sankey"
                 summary="Energy flows from sources through carriers to uses, in TWh."

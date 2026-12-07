@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backingStore } from "../../src/canvas/backing-store.ts";
+import { backingStore } from "../../src/geometry/backing-store.ts";
 
 describe("backingStore", () => {
     it("is the CSS size times the ratio, in whole device pixels", () => {

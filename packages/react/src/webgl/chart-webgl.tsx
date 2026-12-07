@@ -49,6 +49,7 @@ export function ChartWebgl(props: ChartWebglProps): React.ReactElement {
     const optionsRef = React.useRef({ host, painterRef, kind });
     optionsRef.current = { host, painterRef, kind };
 
+    // biome-ignore lint/correctness/useExhaustiveDependencies: a new data store attaches a new painter, as before
     const attach = React.useCallback(
         (element: HTMLCanvasElement | null) => {
             if (!element) return;
@@ -60,7 +61,6 @@ export function ChartWebgl(props: ChartWebglProps): React.ReactElement {
             const painter = createWebglPainter({
                 engine,
                 model,
-                data,
                 canvas: element,
                 ...(givenHost ? { host: givenHost } : {}),
                 ...(kinds !== undefined ? { kind: kinds } : {}),

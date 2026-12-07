@@ -19,6 +19,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
+import { FrameProbe } from "../../kit/frame-probe.tsx";
 
 const IDS = dataset.walkIds;
 const NAMES: Record<string, string> = {
@@ -242,6 +243,7 @@ export default function SyncedCharts() {
                         {NAMES[id]}
                     </span>
                     <Wiring index={index} engines={engines} onReady={onReady} />
+                    {index === 0 ? <FrameProbe /> : null}
                 </Chart.Root>
             ))}
         </div>

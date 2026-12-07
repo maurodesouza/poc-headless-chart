@@ -1,9 +1,23 @@
-import { lazy, Suspense, useMemo } from "react";
+import { type ComponentType, lazy, Suspense, useMemo } from "react";
 import { useRoute } from "../kit/use-route.ts";
 import { useTheme } from "../kit/use-theme.ts";
 import { SCENARIOS } from "../scenarios/scenarios.ts";
 
 const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
+
+/** scenarios whose module is already loaded: rendered at once, never through a Suspense reveal */
+const loaded = new Map<string, ComponentType>();
+
+/**
+ * Loads a scenario's module before the first render (main.tsx, for the route the page opens on):
+ * React throttles a Suspense boundary's reveal (about 300 ms), which every page load measured as
+ * the scenario's own first render before Epic H.
+ */
+export async function preloadScenario(id: string): Promise<void> {
+    const scenario = SCENARIOS.find((entry) => entry.id === id);
+    if (!scenario) return;
+    loaded.set(id, (await scenario.load()).default);
+}
 
 /** The shell: a sidebar listing the scenarios, the theme switch, and the scenario of the route. */
 export function App() {
@@ -11,7 +25,10 @@ export function App() {
     const [theme, cycleTheme] = useTheme();
     const scenario = SCENARIOS.find((entry) => entry.id === route);
     const Scenario = useMemo(
-        () => (scenario ? lazy(scenario.load) : undefined),
+        () =>
+            scenario
+                ? (loaded.get(scenario.id) ?? lazy(scenario.load))
+                : undefined,
         [scenario],
     );
     const listed = SCENARIOS.filter((entry) => !entry.hidden);

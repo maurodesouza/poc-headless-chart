@@ -3,6 +3,7 @@ import {
     type LayoutView,
     type Mark,
     relativeTransform,
+    sameLayoutSpace,
 } from "@poc/chart";
 import * as React from "react";
 import { useEngineValue, useModelValue } from "../hooks/internal.ts";
@@ -50,14 +51,16 @@ export function ChartMarks(props: ChartMarksProps): React.ReactElement {
     const atRest = rest$.current;
     // one straight transform from the rest to the step (a curved axis has none: drawn again)
     const step =
-        (gesture.zooming || gesture.panning) &&
+        (gesture.zooming || gesture.panning || gesture.pressing) &&
         hovered === undefined &&
         selected === undefined &&
         current !== undefined &&
         isBufferView(current) &&
         atRest !== undefined &&
         isBufferView(atRest) &&
-        atRest.buffers === current.buffers
+        sameLayoutSpace(atRest, current) &&
+        // a run in pixels along y (a volume pane) does not follow one transform: drawn again
+        !current.buffers.runs.some((run) => run.yInPixels)
             ? relativeTransform(atRest.transform, current.transform)
             : undefined;
     if (!step) rest$.current = current;
@@ -81,7 +84,11 @@ export function ChartMarks(props: ChartMarksProps): React.ReactElement {
                 return mark ? [mark] : [];
             });
         }
-        const all = layout?.marks ?? [];
+        // a culled map view lists the marks in view; the layer draws them all (a pan shows the rest)
+        const all =
+            (layout && isBufferView(layout)
+                ? layout.allMarks
+                : layout?.marks) ?? [];
         if (seriesId === undefined && part === undefined) return all;
         return all.filter(
             (mark) =>

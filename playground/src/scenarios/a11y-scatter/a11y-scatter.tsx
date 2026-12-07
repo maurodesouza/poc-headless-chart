@@ -14,6 +14,7 @@ import { announce } from "../../kit/announce/announce.ts";
 import { DataTablePanel } from "../../kit/data-table-panel.tsx";
 import { dataset } from "../../kit/dataset/dataset.ts";
 import { format } from "../../kit/format/format.ts";
+import { FrameProbe } from "../../kit/frame-probe.tsx";
 import { KeymapHelp } from "../../kit/keymap-help.tsx";
 
 const NAMES = ["North", "East", "South", "West", "Centre", "Edge"];
@@ -149,6 +150,7 @@ export default function A11yScatter() {
                     x={format.number}
                     y={format.number}
                 />
+                <FrameProbe />
             </Chart.Root>
         </div>
     );

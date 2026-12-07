@@ -58,7 +58,6 @@ function setup(options: { webgl?: boolean } = {}) {
     const painter = createWebglPainter({
         engine,
         model,
-        data,
         canvas,
         host: host.host,
     });

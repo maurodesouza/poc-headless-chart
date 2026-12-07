@@ -6,12 +6,14 @@
 
 import type { KeymapEntry } from "../../keyboard/keymap.ts";
 import { keymapOf } from "../../keyboard/keymap.ts";
-import type { ChartLayout, LayoutInput } from "../../marks/chart-layout.ts";
-import {
-    createLayoutView,
-    type LayoutView,
-} from "../../marks/create-layout-view.ts";
-import type { LayoutFrame, Mark } from "../../marks/mark.ts";
+import type {
+    BufferLayout,
+    ChartLayout,
+    LayoutInput,
+} from "../../marks/chart-layout.ts";
+import { createMarkBuffersBuilder } from "../../marks/create-mark-buffers-builder.ts";
+import type { LayoutFrame } from "../../marks/mark.ts";
+import { emptyMarkBuffers } from "../../marks/mark-buffers.ts";
 import type { PointRef } from "../../model/chart-types.ts";
 import { layoutPartition } from "../partition/layout-partition.ts";
 import { layoutTreemap } from "../treemap/layout-treemap.ts";
@@ -48,7 +50,7 @@ export function createHierarchyLayout(
     const margin = options.margin ?? 8;
     let drawn: Drawn | undefined;
 
-    function view(input: LayoutInput): LayoutView {
+    function buffers(input: LayoutInput): BufferLayout {
         const { plot } = input;
         const series = input.state.series.find(
             (entry) => !entry.hidden && HIERARCHY_KINDS.has(entry.kind),
@@ -67,7 +69,7 @@ export function createHierarchyLayout(
         });
         if (!series || !stored) {
             drawn = undefined;
-            return createLayoutView({ marks: [], frame });
+            return { buffers: emptyMarkBuffers(), frame };
         }
         const tree = hierarchyOf(stored);
         const drill = input.state.drill;
@@ -84,7 +86,7 @@ export function createHierarchyLayout(
                   );
         const children = new Map<number, number[]>();
         const topLevel: number[] = [];
-        const marks: Mark[] = [];
+        const builder = createMarkBuffersBuilder();
         const note = (node: number, depth: number) => {
             // the top itself (a drilled sunburst's or icicle's centre) is not navigated
             if (depth === 0) return;
@@ -96,10 +98,12 @@ export function createHierarchyLayout(
                 else children.set(parent, [node]);
             }
         };
-        const fieldsOf = (node: number) =>
-            Object.freeze({
+        const extrasOf = (node: number, depth: number) => ({
+            depth,
+            fields: {
                 share: total > 0 ? (tree.sums[node] as number) / total : 0,
-            });
+            },
+        });
 
         if (series.kind === "treemap") {
             for (const cell of layoutTreemap(tree, top, plot, {
@@ -114,24 +118,16 @@ export function createHierarchyLayout(
                     : {}),
             })) {
                 note(cell.index, cell.depth);
-                marks.push(
-                    Object.freeze({
-                        seriesId: series.id,
-                        index: cell.index,
-                        shape: Object.freeze({
-                            type: "rect" as const,
-                            x: cell.x,
-                            y: cell.y,
-                            width: cell.width,
-                            height: cell.height,
-                        }),
-                        x: cell.x + cell.width / 2,
-                        y: cell.y + cell.height / 2,
-                        value: tree.sums[cell.index] as number,
-                        depth: cell.depth,
-                        fields: fieldsOf(cell.index),
-                    }),
-                );
+                builder
+                    .mark(
+                        series.id,
+                        cell.index,
+                        cell.x + cell.width / 2,
+                        cell.y + cell.height / 2,
+                        tree.sums[cell.index] as number,
+                        extrasOf(cell.index, cell.depth),
+                    )
+                    .rect(cell.x, cell.y, cell.width, cell.height);
             }
         } else {
             const cells = layoutPartition(tree, top, options.depth);
@@ -141,7 +137,6 @@ export function createHierarchyLayout(
             for (const cell of cells) {
                 note(cell.index, cell.depth);
                 const band = cell.depth - (top >= 0 ? 0 : 1);
-                let mark: Mark;
                 if (series.kind === "sunburst") {
                     const ring = radius / Math.max(1, bands);
                     const inner = band * ring;
@@ -150,51 +145,41 @@ export function createHierarchyLayout(
                     const end = cell.to * TAU;
                     const middle = (start + end) / 2;
                     const anchor = cell.depth === 0 ? 0 : (inner + outer) / 2;
-                    mark = {
-                        seriesId: series.id,
-                        index: cell.index,
-                        shape: Object.freeze({
-                            type: "arc" as const,
-                            cx: frame.cx,
-                            cy: frame.cy,
-                            innerRadius: inner,
-                            outerRadius: outer,
-                            startAngle: start,
-                            endAngle: end,
-                        }),
-                        x: frame.cx + anchor * Math.sin(middle),
-                        y: frame.cy - anchor * Math.cos(middle),
-                        value: tree.sums[cell.index] as number,
-                        depth: cell.depth,
-                        fields: fieldsOf(cell.index),
-                    };
+                    builder
+                        .mark(
+                            series.id,
+                            cell.index,
+                            frame.cx + anchor * Math.sin(middle),
+                            frame.cy - anchor * Math.cos(middle),
+                            tree.sums[cell.index] as number,
+                            extrasOf(cell.index, cell.depth),
+                        )
+                        .arc(frame.cx, frame.cy, inner, outer, start, end);
                 } else {
                     const column = plot.width / Math.max(1, bands);
                     const x = plot.x + band * column;
                     const y = plot.y + cell.from * plot.height;
                     const height = (cell.to - cell.from) * plot.height;
-                    mark = {
-                        seriesId: series.id,
-                        index: cell.index,
-                        shape: Object.freeze({
-                            type: "rect" as const,
-                            x: x + 0.5,
-                            y: y + 0.5,
-                            width: Math.max(0, column - 1),
-                            height: Math.max(0, height - 1),
-                        }),
-                        x: x + column / 2,
-                        y: y + height / 2,
-                        value: tree.sums[cell.index] as number,
-                        depth: cell.depth,
-                        fields: fieldsOf(cell.index),
-                    };
+                    builder
+                        .mark(
+                            series.id,
+                            cell.index,
+                            x + column / 2,
+                            y + height / 2,
+                            tree.sums[cell.index] as number,
+                            extrasOf(cell.index, cell.depth),
+                        )
+                        .rect(
+                            x + 0.5,
+                            y + 0.5,
+                            Math.max(0, column - 1),
+                            Math.max(0, height - 1),
+                        );
                 }
-                marks.push(Object.freeze(mark));
             }
         }
         drawn = { seriesId: series.id, tree, top, children, topLevel };
-        return createLayoutView({ marks, frame, slop: 0 });
+        return { buffers: builder.finish(), frame, slop: 0 };
     }
 
     const siblingsOf = (node: number): number[] => {
@@ -206,7 +191,9 @@ export function createHierarchyLayout(
     const layout: ChartLayout = {
         family: "hierarchy",
         commands: [hierarchyDrill],
-        view,
+        buffers,
+        // a drill shows another node as the root: placed again
+        layoutKey: (input) => [input.state.drill],
         keymap: (direction): readonly KeymapEntry[] =>
             keymapOf(
                 direction,

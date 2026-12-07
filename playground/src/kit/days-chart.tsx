@@ -13,6 +13,7 @@ import {
 } from "@poc/chart-react";
 import type { ReactNode } from "react";
 import { format } from "./format/format.ts";
+import { FrameProbe } from "./frame-probe.tsx";
 
 export const DAY_NAMES: Record<string, string> = {
     "day-1": "Lisbon",
@@ -131,6 +132,8 @@ export function DaysChart(props: {
                 {legendItem}
             </Chart.Legend>
             {props.children}
+            {/* the perf harness' frame probe: one DaysChart per page */}
+            <FrameProbe />
         </Chart.Root>
     );
 }

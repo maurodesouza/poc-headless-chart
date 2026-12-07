@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
     affineTransform,
+    hasLogSpace,
     identityTransform,
     isStraight,
+    logSpaceKey,
+    logSpacePlacement,
+    logSpaceTransform,
     relativeTransform,
     sameTransform,
     scaleTransform,
@@ -41,5 +45,33 @@ describe("view transforms", () => {
         expect(step?.x.map(a.x.map(7))).toBeCloseTo(b.x.map(7));
         expect(step?.y.map(a.y.map(-3))).toBeCloseTo(b.y.map(-3));
         expect(sizeFactor(affineTransform(2, 0, -8, 0))).toBe(4);
+    });
+
+    it("maps a log axis as a straight map of its logarithms: placed once, then uniforms", () => {
+        const x = createLinearScale({ domain: [0, 10], range: [0, 500] });
+        const y = createLogScale({ domain: [1, 1000], range: [300, 0] });
+        const transform = scaleTransform(x, y);
+        expect(isStraight(transform)).toBe(false);
+        expect(hasLogSpace(transform)).toBe(true);
+        const place = logSpacePlacement(transform);
+        const straight = logSpaceTransform(transform);
+        expect(isStraight(straight)).toBe(true);
+        for (const value of [1, 3, 10, 500, 1000]) {
+            expect(straight.y.map(place.y.map(value))).toBeCloseTo(
+                y.map(value),
+                9,
+            );
+        }
+        expect(straight.x.map(place.x.map(4))).toBeCloseTo(x.map(4), 9);
+        // a zoom keeps the placement (same base), only the straight map moves
+        const zoomed = scaleTransform(
+            x,
+            createLogScale({ domain: [10, 100], range: [300, 0] }),
+        );
+        expect(logSpaceKey(zoomed)).toBe(logSpaceKey(transform));
+        expect(logSpaceTransform(zoomed).y.map(place.y.map(31.6))).toBeCloseTo(
+            150,
+            0,
+        );
     });
 });

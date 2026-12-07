@@ -25,7 +25,6 @@ import {
     type BufferView,
     createBufferView,
 } from "../marks/create-buffer-view.ts";
-import type { LayoutView } from "../marks/create-layout-view.ts";
 import { emptyMarkBuffers, type MarkBuffers } from "../marks/mark-buffers.ts";
 import { barBuffers, seriesBuffers } from "../marks/series-buffers.ts";
 import type {
@@ -407,7 +406,6 @@ export function createViewComputer(
               view: ChartView;
           }
         | undefined;
-    let layoutCache: { key: readonly unknown[]; view: LayoutView } | undefined;
     let axisCache = new Map<string, AxisEntry>();
     let seriesCache = new Map<string, SeriesEntry>();
     let barCache:
@@ -615,8 +613,10 @@ export function createViewComputer(
         const finalAxisBy = sameAxes
             ? previousView.axisBy
             : Object.freeze(axisBy);
-        let layoutView: LayoutView | undefined;
-        if (chartLayout) {
+        let layoutView: BufferView | undefined;
+        // an element not measured yet (or collapsed) has no marks to place: the layout runs
+        // once, at the first size, not also at none (Epic H)
+        if (chartLayout && layout.width > 0 && layout.height > 0) {
             const input: LayoutInput = {
                 state,
                 data,
@@ -624,56 +624,38 @@ export function createViewComputer(
                 direction,
                 axisBy: finalAxisBy,
             };
-            if (chartLayout.buffers) {
-                // the pipeline: a new layout only when what places the marks changed; a viewport
-                // step is a new transform over the same buffers and index
-                const key = [
-                    state.series,
-                    state.axes,
-                    revision,
-                    finalPlot.x,
-                    finalPlot.y,
-                    finalPlot.width,
-                    finalPlot.height,
-                    layoutRevision,
-                    direction,
-                    ...(chartLayout.layoutKey?.(input) ?? []),
-                ];
-                const transform =
-                    chartLayout.transform?.(input) ?? identityTransform();
-                if (!bufferCache || !sameKey(bufferCache.key, key)) {
-                    layoutRuns += 1;
-                    bufferCache = {
-                        key,
-                        view: createBufferView({
-                            ...chartLayout.buffers(input),
-                            transform,
-                        }),
-                    };
-                } else if (
-                    !sameTransform(bufferCache.view.transform, transform)
-                ) {
-                    bufferCache = {
-                        key,
-                        view: bufferCache.view.withTransform(transform),
-                    };
-                }
-                layoutView = bufferCache.view;
-            } else if (chartLayout.view) {
-                const key = [
-                    state,
-                    revision,
-                    finalPlot,
-                    finalAxisBy,
-                    layoutRevision,
-                    direction,
-                ];
-                if (!layoutCache || !sameKey(layoutCache.key, key)) {
-                    layoutRuns += 1;
-                    layoutCache = { key, view: chartLayout.view(input) };
-                }
-                layoutView = layoutCache.view;
+            // the pipeline: a new layout only when what places the marks changed; a viewport
+            // step is a new transform over the same buffers and index
+            const key = [
+                state.series,
+                state.axes,
+                revision,
+                finalPlot.x,
+                finalPlot.y,
+                finalPlot.width,
+                finalPlot.height,
+                layoutRevision,
+                direction,
+                ...(chartLayout.layoutKey?.(input) ?? []),
+            ];
+            const transform =
+                chartLayout.transform?.(input) ?? identityTransform();
+            if (!bufferCache || !sameKey(bufferCache.key, key)) {
+                layoutRuns += 1;
+                bufferCache = {
+                    key,
+                    view: createBufferView(
+                        { ...chartLayout.buffers(input), transform },
+                        bufferCache?.view,
+                    ),
+                };
+            } else if (!sameTransform(bufferCache.view.transform, transform)) {
+                bufferCache = {
+                    key,
+                    view: bufferCache.view.withTransform(transform),
+                };
             }
+            layoutView = bufferCache.view;
         }
         const view: ChartView = Object.freeze({
             width: layout.width,

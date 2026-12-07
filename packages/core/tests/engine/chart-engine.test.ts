@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createChartEngine } from "../../src/engine/chart-engine.ts";
 import type { ChartLayout } from "../../src/marks/chart-layout.ts";
-import { createLayoutView } from "../../src/marks/create-layout-view.ts";
+import { emptyMarkBuffers } from "../../src/marks/mark-buffers.ts";
 import type { CommandEvent } from "../../src/model/create-chart-model.ts";
 import { createFixture } from "../fixtures/chart.ts";
 import { createFakeHost, fakeElement, input } from "../fixtures/fake-host.ts";
@@ -224,17 +224,16 @@ describe("gestures to commands", () => {
         let ended = 0;
         const layout: ChartLayout = {
             family: "test",
-            view: ({ plot }) =>
-                createLayoutView({
-                    marks: [],
-                    frame: {
-                        ...plot,
-                        cx: plot.x + plot.width / 2,
-                        cy: plot.y + plot.height / 2,
-                        radius: 0,
-                        innerRadius: 0,
-                    },
-                }),
+            buffers: ({ plot }) => ({
+                buffers: emptyMarkBuffers(),
+                frame: {
+                    ...plot,
+                    cx: plot.x + plot.width / 2,
+                    cy: plot.y + plot.height / 2,
+                    radius: 0,
+                    innerRadius: 0,
+                },
+            }),
             wheel: () => false,
             wheelEnd: () => {
                 ended += 1;

@@ -4,9 +4,10 @@
 // change, never on a turn or a zoom. The marks, the focus, the hover and the text stay in the DOM
 // over it (decision 19), so the chart's accessibility never depends on WebGL; a page without
 // WebGL2 shows the overlay and the data table.
-import { backingStore } from "../../canvas/backing-store.ts";
+
 import type { Rgba } from "../../canvas/raster-points.ts";
 import type { ChartEngine } from "../../engine/chart-engine.ts";
+import { backingStore } from "../../geometry/backing-store.ts";
 import {
     type WebglCanvas,
     type WebglHost,

@@ -10,7 +10,7 @@ export {
     createCameraCommands,
     MAX_PITCH,
 } from "./camera/camera-commands.ts";
-export type { MarkStyle } from "./canvas/create-marks-painter.ts";
+export type { MarkStyle } from "./marks/mark-style.ts";
 export {
     createMarksWebglPainter,
     type MarksWebglPainter,

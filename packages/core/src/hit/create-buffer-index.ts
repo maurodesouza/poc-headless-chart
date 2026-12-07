@@ -204,6 +204,11 @@ export function createBufferIndex(
         let maxPad = 0;
         let order = 0;
         for (const run of buffers.runs) {
+            if (run.yInPixels) {
+                // a pane in pixels along y is drawn, never hit (`MarkRun.yInPixels`)
+                order += run.length;
+                continue;
+            }
             for (let i = 0; i < run.length; i++, order++) {
                 const p = boundsOf(run, i, bounds, order * 4);
                 pad[order] = p;
@@ -409,7 +414,30 @@ export function createBufferIndex(
             );
             let best = -1;
             let bestDistance = Number.POSITIVE_INFINITY;
+            const k = g.bounds;
             candidates(g, l, t, r, b, (mark) => {
+                // the distance to the mark's box in pixels, its pad around it, bounds the
+                // distance to its shape from below: a mark beyond it is not drawn as a shape
+                // (an arc's box under unequal scales is not its drawn one: it is always drawn)
+                if (g.arc[mark] === 0) {
+                    const p = g.pad[mark] as number;
+                    const xa = transform.x.map(k[mark * 4] as number);
+                    const xb = transform.x.map(k[mark * 4 + 2] as number);
+                    const ya = transform.y.map(k[mark * 4 + 1] as number);
+                    const yb = transform.y.map(k[mark * 4 + 3] as number);
+                    const dx = Math.max(
+                        Math.min(xa, xb) - p - x,
+                        0,
+                        x - Math.max(xa, xb) - p,
+                    );
+                    const dy = Math.max(
+                        Math.min(ya, yb) - p - y,
+                        0,
+                        y - Math.max(ya, yb) - p,
+                    );
+                    const lower = Math.hypot(dx, dy) - 1e-6;
+                    if (lower > slop || lower > bestDistance) return;
+                }
                 const ref = locate(mark);
                 const distance = shapeDistance(
                     shapeAt(ref.run, ref.i, transform),

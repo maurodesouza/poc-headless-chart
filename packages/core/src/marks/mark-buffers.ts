@@ -42,6 +42,12 @@ interface RunBase {
     readonly tone?: Column;
     /** more values by name; every mark of the run has every one */
     readonly fields?: { readonly [name: string]: Column };
+    /**
+     * the run's y columns are pixels: only x follows the view transform (a volume pane under a
+     * price axis that follows the zoom). Such a run is drawn, never hit: its marks stand for the
+     * points of other marks (a candle's volume bar).
+     */
+    readonly yInPixels?: boolean;
 }
 
 export interface ArcRun extends RunBase {

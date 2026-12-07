@@ -7,7 +7,6 @@
 // no `OffscreenCanvas` or the app gives no worker, it falls back to the canvas painter on the main
 // thread, with the same look.
 import { type AxisLine, axisLine } from "../canvas/axis-line.ts";
-import { backingStore } from "../canvas/backing-store.ts";
 import type { CanvasHost, OffPageCanvas } from "../canvas/canvas-host.ts";
 import {
     createCanvasPainter,
@@ -21,6 +20,7 @@ import {
 import type { CommandResult } from "../commands/command-types.ts";
 import type { ChartData, StoredSeries } from "../data/create-chart-data.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
+import { backingStore } from "../geometry/backing-store.ts";
 import type { ChartModel } from "../model/create-chart-model.ts";
 import { type WorkerPainterHost, workerHostOf } from "./worker-host.ts";
 import type {

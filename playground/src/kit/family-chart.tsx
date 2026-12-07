@@ -10,6 +10,7 @@ import {
     type HoverTarget,
 } from "@poc/chart-react";
 import { type ReactNode, useId } from "react";
+import { FrameProbe } from "./frame-probe.tsx";
 import { KeymapHelp } from "./keymap-help.tsx";
 
 /** A table of the chart's data, written by the app (the library writes no text). */
@@ -43,6 +44,8 @@ export function FamilyChart(props: {
     /** controls under the chart (buttons that run commands) */
     controls?: ReactNode;
     zoomAxisId?: string;
+    /** the chart the perf harness measures on its page: the frame probe (one per page) */
+    probe?: boolean;
     children: ReactNode;
 }) {
     const summaryId = useId();
@@ -149,6 +152,7 @@ export function FamilyChart(props: {
                         </table>
                     </section>
                 </details>
+                {props.probe ? <FrameProbe /> : null}
             </Chart.Root>
         </section>
     );

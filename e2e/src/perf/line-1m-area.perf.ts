@@ -1,7 +1,8 @@
-// `line-1m-area` (docs/plan.md, Q1): the same chart as areas, Fragiola only. A report only.
+// `line-1m-area` (docs/plan.md, Q1): the same chart as areas, beside ECharts' areas (Epic H).
+// A report only.
 import { test } from "@playwright/test";
-import { PLAYGROUND } from "../ports.ts";
-import { compare, plotOf } from "./compare.ts";
+import { BASELINE, PLAYGROUND } from "../ports.ts";
+import { chartOf, compare, plotOf } from "./compare.ts";
 import { writeReport } from "./report.ts";
 
 test("perf: line-1m-area", async ({ page, browser }) => {
@@ -13,8 +14,12 @@ test("perf: line-1m-area", async ({ page, browser }) => {
                 url: `${PLAYGROUND}/line-1m-area`,
                 target: plotOf,
             },
+            {
+                renderer: "echarts",
+                url: `${BASELINE}/echarts/line-1m-area`,
+                target: chartOf,
+            },
         ],
-        interactions: ["wheel-zoom", "pointer-sweep"],
     });
     await writeReport("line-1m-area", browser, runs);
 });

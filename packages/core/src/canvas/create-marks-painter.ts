@@ -1,8 +1,8 @@
 // The canvas painter of a layout's marks (a 5 000-node network, a 100 000-cell heatmap, a map's
 // points), on the render pipeline (Epic G, #39): it draws mark buffers through the view's
 // transform (`paintBuffers`: batched per look, a level of detail per shape kind), whatever the
-// family. A layout on buffers hands them over; a layout of `Mark` objects (the families not moved
-// yet, Epic H) is turned into buffers once per view. Framework-free, like the series painter: it
+// family (every family draws through buffers since Epic H: there is no other path). Framework-free,
+// like the series painter: it
 // subscribes to the engine and paints in the listener. The look comes from the app's `style`
 // function (a fill, a stroke and its width, per mark), resolved once per buffers.
 // - A viewport step of a buffer layout repaints from the buffers under the step's transform: every
@@ -12,19 +12,17 @@
 //   complete; the last frame stays until then.
 // - The hovered, focused and selected marks go on an optional overlay canvas: a hover repaints
 //   only the overlay, never the marks (`Chart.Marks hovered` does the same in SVG).
-import {
-    identityTransform,
-    sameTransform,
-    type ViewTransform,
-} from "../coord/view-transform.ts";
+import { sameTransform, type ViewTransform } from "../coord/view-transform.ts";
 import type { ChartEngine } from "../engine/chart-engine.ts";
-import { isBufferView } from "../marks/create-buffer-view.ts";
-import type { LayoutView } from "../marks/create-layout-view.ts";
-import { marksToBuffers } from "../marks/create-mark-buffers-builder.ts";
+import type { LayoutView } from "../marks/layout-view.ts";
 import type { Mark } from "../marks/mark.ts";
+import type { MarkStyle } from "../marks/mark-style.ts";
+
+export type { MarkStyle } from "../marks/mark-style.ts";
+
+import { backingStore } from "../geometry/backing-store.ts";
 import type { MarkBuffers } from "../marks/mark-buffers.ts";
 import type { ChartModel } from "../model/create-chart-model.ts";
-import { backingStore } from "./backing-store.ts";
 import {
     type CanvasDrawingContext,
     type CanvasHost,
@@ -39,14 +37,6 @@ import {
 } from "./paint-buffers.ts";
 import { CHUNK_BUDGET_MS } from "./progressive-scatter.ts";
 import { traceMark } from "./trace-mark.ts";
-
-/** A mark's look; absent fill or stroke: not filled or not stroked. */
-export interface MarkStyle {
-    readonly fill?: string;
-    readonly stroke?: string;
-    readonly lineWidth?: number;
-    readonly opacity?: number;
-}
 
 /** Why a mark is on the overlay. */
 export type OverlayReason = "hovered" | "focused" | "selected";
@@ -115,65 +105,29 @@ export interface MarksPainter {
     destroy(): void;
 }
 
-/** marks per path at most: a path of tens of thousands of subpaths fills far slower than many */
-const PATH_CHUNK = 256;
-
 /**
- * Paints marks on a context in CSS pixels; consecutive marks of the same look share a path, in
- * chunks. A polygon (rings with holes) is filled alone, even-odd; the other shapes share a path
- * filled non-zero, so overlapping marks of one look never cancel out. The direct paint of `Mark`
- * objects (the overlay's few marks, and the reference the buffer painter is checked against).
+ * Paints one mark on a context in CSS pixels, with its look: a polygon fills even-odd, as the
+ * buffer painter fills it (the overlay's hovered, focused and selected marks).
  */
-export function paintMarks(
+function paintOverlayMark(
     context: CanvasRenderingContext2D,
-    marks: readonly Mark[],
-    style: (mark: Mark) => MarkStyle | null,
-): number {
-    let batches = 0;
-    let current: MarkStyle | null = null;
-    let open = false;
-    let traced = 0;
-    let rule: CanvasFillRule = "nonzero";
-    const flush = () => {
-        if (!open || !current) return;
-        context.globalAlpha = current.opacity ?? 1;
-        if (current.fill) {
-            context.fillStyle = current.fill;
-            context.fill(rule);
-        }
-        if (current.stroke) {
-            context.strokeStyle = current.stroke;
-            context.lineWidth = current.lineWidth ?? 1;
-            context.stroke();
-        }
-        batches += 1;
-        open = false;
-        traced = 0;
-    };
-    for (const mark of marks) {
-        const look = style(mark);
-        if (!look) continue;
-        const polygon = mark.shape.type === "polygon";
-        if (
-            look !== current ||
-            polygon ||
-            rule === "evenodd" ||
-            traced >= PATH_CHUNK
-        ) {
-            flush();
-            current = look;
-        }
-        if (!open) {
-            context.beginPath();
-            open = true;
-            rule = polygon ? "evenodd" : "nonzero";
-        }
-        traceMark(context, mark.shape);
-        traced += 1;
+    mark: Mark,
+    look: MarkStyle | null,
+): void {
+    if (!look) return;
+    context.beginPath();
+    traceMark(context, mark.shape);
+    context.globalAlpha = look.opacity ?? 1;
+    if (look.fill) {
+        context.fillStyle = look.fill;
+        context.fill(mark.shape.type === "polygon" ? "evenodd" : "nonzero");
     }
-    flush();
+    if (look.stroke) {
+        context.strokeStyle = look.stroke;
+        context.lineWidth = look.lineWidth ?? 1;
+        context.stroke();
+    }
     context.globalAlpha = 1;
-    return batches;
 }
 
 /** an exact frame of more marks than this is painted a chunk at a time */
@@ -185,25 +139,10 @@ const MIN_STEP_MARKS = 2_000;
 const STEP_BUDGET_MS = CHUNK_BUDGET_MS / 2;
 const BLEND_MS = 150;
 
-/** The marks a layout view draws: its buffers and transform, or its marks as buffers. */
+/** The marks a layout view draws: its buffers and transform. */
 interface Source {
     readonly buffers: MarkBuffers;
     readonly transform: ViewTransform;
-}
-
-const bridged = new WeakMap<LayoutView, MarkBuffers>();
-
-/** A layout view's buffers: its own, or its marks turned into buffers once (Epic H moves them). */
-export function buffersOfView(view: LayoutView): Source {
-    if (isBufferView(view)) {
-        return { buffers: view.buffers, transform: view.transform };
-    }
-    let buffers = bridged.get(view);
-    if (!buffers) {
-        buffers = marksToBuffers(view.marks);
-        bridged.set(view, buffers);
-    }
-    return { buffers, transform: identityTransform() };
 }
 
 type Store = ReturnType<typeof backingStore>;
@@ -342,7 +281,12 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
         if (!surface || !surfaceContext) {
             prepare(context, store);
             const result = draw(context, source, {});
-            shown = { ...source, size, exact: true };
+            shown = {
+                buffers: source.buffers,
+                transform: source.transform,
+                size,
+                exact: true,
+            };
             stats = {
                 ...stats,
                 paints: stats.paints + 1,
@@ -395,7 +339,12 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
                 later(chunk);
                 return;
             }
-            shown = { ...source, size, exact: true };
+            shown = {
+                buffers: source.buffers,
+                transform: source.transform,
+                size,
+                exact: true,
+            };
             stats = {
                 ...stats,
                 paints: stats.paints + 1,
@@ -438,7 +387,12 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
             const rate = result.marks / spent;
             measuredRate = measuredRate > 0 ? (measuredRate + rate) / 2 : rate;
         }
-        shown = { ...source, size, exact: level === 0 };
+        shown = {
+            buffers: source.buffers,
+            transform: source.transform,
+            size,
+            exact: level === 0,
+        };
         stats = {
             ...stats,
             paints: stats.paints + 1,
@@ -454,7 +408,8 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
         };
     };
 
-    const gesturing = () => engine.is("zooming") || engine.is("panning");
+    const gesturing = () =>
+        engine.is("zooming") || engine.is("panning") || engine.is("pressing");
 
     const paint = (force: boolean) => {
         const view = engine.get("view");
@@ -485,25 +440,7 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
             shown = undefined;
             return;
         }
-        if (!isBufferView(layout)) {
-            // a family not on buffers yet (Epic H) lays out again at every step: its marks are
-            // painted as they are, as before the pipeline (turning them into buffers per step
-            // would cost more than the paint)
-            stopPending();
-            const started = host.now();
-            prepare(context, store);
-            const batches = paintMarks(context, layout.marks, style);
-            shown = undefined;
-            stats = {
-                ...stats,
-                paints: stats.paints + 1,
-                marks: layout.marks.length,
-                batches,
-                paintMs: host.now() - started,
-            };
-            return;
-        }
-        const source = buffersOfView(layout);
+        const source: Source = layout;
         const sameBuffers =
             shown !== undefined &&
             shown.buffers === source.buffers &&
@@ -516,7 +453,7 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
         ) {
             return;
         }
-        // a viewport step of the same buffers (a family not on buffers yet re-lays out instead)
+        // a viewport step of the same buffers
         if (!force && sameBuffers && gesturing()) {
             paintStep(context, source, store, size);
             return;
@@ -551,8 +488,10 @@ export function createMarksPainter(options: MarksPainterOptions): MarksPainter {
         const hovered = target ? layout.markOf(target) : undefined;
         if (hovered) entries.push({ mark: hovered, reason: "hovered" });
         for (const { mark, reason } of entries) {
-            paintMarks(context as CanvasRenderingContext2D, [mark], (m) =>
-                look(m, reason),
+            paintOverlayMark(
+                context as CanvasRenderingContext2D,
+                mark,
+                look(mark, reason),
             );
         }
     };

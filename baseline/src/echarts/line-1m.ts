@@ -6,10 +6,14 @@ import { chartFrame } from "../kit/chart-frame.ts";
 import { probe } from "../kit/probe.ts";
 import { walks } from "../kit/walks.ts";
 
-export function lineEcharts(root: HTMLElement, count = 3): void {
+export function lineEcharts(
+    root: HTMLElement,
+    count = 3,
+    options: { area?: boolean } = {},
+): void {
     const container = chartFrame(
         root,
-        `ECharts: ${count === 3 ? "line-1m" : `line-${count}m`}`,
+        `ECharts: ${count === 3 ? "line-1m" : `line-${count}m`}${options.area ? " (areas)" : ""}`,
     );
     const data = walks.create(count);
     const chart = echarts.init(container, undefined, { renderer: "canvas" });
@@ -36,6 +40,7 @@ export function lineEcharts(root: HTMLElement, count = 3): void {
             showSymbol: false,
             lineStyle: { width: 1.25, color: walks.colorOf(index) },
             itemStyle: { color: walks.colorOf(index) },
+            ...(options.area ? { areaStyle: { opacity: 0.2 } } : {}),
         })),
     });
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { navigateGroups } from "../../src/keyboard/navigate-groups.ts";
-import { createLayoutView } from "../../src/marks/create-layout-view.ts";
 import type { LayoutFrame, Mark, MarkShape } from "../../src/marks/mark.ts";
 import {
     angleOf,
@@ -9,6 +8,7 @@ import {
     shapeDistance,
 } from "../../src/marks/mark-hit.ts";
 import { markPath } from "../../src/marks/mark-path.ts";
+import { referenceView } from "../fixtures/reference-marks.ts";
 
 const FRAME: LayoutFrame = {
     x: 0,
@@ -149,13 +149,13 @@ describe("markPath", () => {
     });
 });
 
-describe("createLayoutView", () => {
+describe("the reference view", () => {
     const marks = [
         mark(0, { type: "rect", x: 0, y: 0, width: 100, height: 100 }),
         mark(1, { type: "rect", x: 50, y: 50, width: 100, height: 100 }),
         mark(2, { type: "circle", cx: 300, cy: 300, r: 2 }),
     ];
-    const view = createLayoutView({ marks, frame: FRAME });
+    const view = referenceView({ marks, frame: FRAME });
 
     it("hits the topmost mark (the last drawn)", () => {
         expect(view.hit(75, 75)?.index).toBe(1);

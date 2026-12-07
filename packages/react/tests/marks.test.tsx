@@ -63,6 +63,34 @@ describe("Chart.Marks and Chart.Mark", () => {
         expect(container.textContent).toBe("");
     });
 
+    it("fills a polygon even-odd, as the canvas and WebGL do, and leaves other shapes as they were", () => {
+        const into = { current: null as ChartContextValue | null };
+        const square = (x: number, size: number) =>
+            Float64Array.of(x, x, x + size, x, x + size, x + size, x, x + size);
+        const polygon: Mark = {
+            seriesId: "share",
+            index: 0,
+            shape: { type: "polygon", rings: [square(0, 40), square(10, 20)] },
+            x: 20,
+            y: 20,
+            value: 1,
+        };
+        const { container } = render(
+            <Pie into={into}>
+                <svg aria-hidden="true">
+                    <Chart.Mark mark={polygon} data-testid="polygon" />
+                </svg>
+            </Pie>,
+        );
+        expect(
+            container
+                .querySelector('[data-testid="polygon"]')
+                ?.getAttribute("fill-rule"),
+        ).toBe("evenodd");
+        const arcs = container.querySelectorAll('[data-shape="arc"]');
+        expect(arcs[0]?.getAttribute("fill-rule")).toBeNull();
+    });
+
     it("shows selection, hover, focus and explosion as data-* from the model and engine", () => {
         const into = { current: null as ChartContextValue | null };
         const { container } = render(<Pie into={into} />);

@@ -11,15 +11,22 @@
 //   close, fields `open`, `high`, `low`, `volume`;
 // - heatmap: `x` the column, `y` the row, field `value`;
 // - calendar: `x` a day (ms, UTC), `y` its value.
+
+import { cartesianTransform } from "../coord/cartesian-transform.ts";
+import { identityTransform } from "../coord/view-transform.ts";
 import type { ChartData, StoredSeries } from "../data/create-chart-data.ts";
-import type { AxisScale } from "../engine/engine-types.ts";
+import type { AxisScale, AxisView } from "../engine/engine-types.ts";
 import type { AnnouncedChange } from "../keyboard/announcement.ts";
-import type { ChartLayout, LayoutInput } from "../marks/chart-layout.ts";
+import type {
+    BufferLayout,
+    ChartLayout,
+    LayoutInput,
+} from "../marks/chart-layout.ts";
 import {
-    createLayoutView,
-    type LayoutView,
-} from "../marks/create-layout-view.ts";
-import type { Guide, LayoutFrame, Mark } from "../marks/mark.ts";
+    createMarkBuffersBuilder,
+    type MarkBuffersBuilder,
+} from "../marks/create-mark-buffers-builder.ts";
+import type { Guide, LayoutFrame } from "../marks/mark.ts";
 import type {
     ChartState,
     PointRef,
@@ -158,7 +165,73 @@ export function createStatsLayout(
             : undefined;
     };
 
-    function view(input: LayoutInput): LayoutView {
+    /**
+     * Where the layout writes its marks (Epic H, #41). `data`: in the data space of one pair of
+     * axes, the axes as the transform, so a zoom or a pan is a transform step (heatmaps, boxes,
+     * candles); a candle series lays out again only when its level or its slot changes
+     * (`candleLevel`). `pixels`: in pixels, laid out again when an axis changes, as before the
+     * pipeline: a chart with a histogram (its bars keep a pixel's gap), a violin (its median is a
+     * guide, and guides are pixels), a calendar beside cartesian series, or series on several
+     * pairs of axes. Those are small: a few bins, boxes or curves.
+     */
+    function spaceOf(
+        input: LayoutInput,
+    ):
+        | { readonly kind: "pixels" }
+        | { readonly kind: "data"; readonly x: string; readonly y: string }
+        | { readonly kind: "none" } {
+        let pair: { x: string; y: string } | undefined;
+        let calendar = false;
+        for (const series of input.state.series) {
+            if (series.hidden) continue;
+            if (series.kind === "calendar") {
+                calendar = true;
+                continue;
+            }
+            if (!CARTESIAN.has(series.kind)) continue;
+            if (series.kind === "histogram" || series.kind === "violin")
+                return { kind: "pixels" };
+            const xs = input.axisBy[series.xAxisId]?.scale;
+            const ys = input.axisBy[series.yAxisId]?.scale;
+            if (!isLinear(xs) || !isLinear(ys)) continue;
+            if (!pair) pair = { x: series.xAxisId, y: series.yAxisId };
+            else if (pair.x !== series.xAxisId || pair.y !== series.yAxisId)
+                return { kind: "pixels" };
+        }
+        if (pair && calendar) return { kind: "pixels" };
+        return pair ? { kind: "data", ...pair } : { kind: "none" };
+    }
+
+    /**
+     * A candle series' level of detail: columns of `2^level` bars on a grid of the series' own x
+     * (so a column holds the same bars from one step to the next), the finest whose columns are
+     * at least `minColumn` pixels wide; and the slot of columns laid out, three plot widths of
+     * the level's widest view, aligned to it: a pan inside it and a zoom inside the level are
+     * transform steps (the ECharts `large` candles re-lay out on every dataZoom step).
+     */
+    function candleLevel(
+        stored: StoredSeries,
+        xAxis: AxisView,
+        plot: LayoutInput["plot"],
+    ): { level: number; column: number; origin: number; slot: number } {
+        const n = stored.length;
+        const first = stored.x[0] as number;
+        const last = stored.x[n - 1] as number;
+        const spacing = n > 1 && last > first ? (last - first) / (n - 1) : 1;
+        const [d0, d1] = xAxis.domain;
+        const span = Math.abs(d1 - d0) || 1;
+        const perUnit = plot.width / span;
+        const wanted = minColumn / Math.max(spacing * perUnit, 1e-12);
+        const level = wanted <= 1 ? 0 : Math.ceil(Math.log2(wanted));
+        const column = spacing * 2 ** level;
+        const origin = first - spacing / 2;
+        // the widest view of this level: a plot of `minColumn`-wide columns
+        const widest = Math.max(1, Math.ceil(plot.width / minColumn)) * column;
+        const slot = Math.floor((Math.min(d0, d1) - origin) / widest);
+        return { level, column, origin, slot };
+    }
+
+    function buffers(input: LayoutInput): BufferLayout {
         const { plot, state, data, axisBy } = input;
         const frame: LayoutFrame = Object.freeze({
             ...plot,
@@ -167,8 +240,10 @@ export function createStatsLayout(
             radius: Math.min(plot.width, plot.height) / 2,
             innerRadius: 0,
         });
-        const marks: Mark[] = [];
+        const builder = createMarkBuffersBuilder();
         const guides: Guide[] = [];
+        const space = spaceOf(input);
+        const inPixels = space.kind === "pixels";
         const visible = state.series.filter((entry) => !entry.hidden);
         const heat = toneScale(visible, data, "heatmap");
         const calendarTone = toneScale(visible, data, "calendar");
@@ -180,6 +255,10 @@ export function createStatsLayout(
         }
         const nextBoxes: { ref: PointRef; at: number }[] = [];
         outliersOf = new Map();
+        // volume bars after every candle: a point's first mark is its candle (markOf), and the
+        // runs stay two, not one per mark
+        const volumes: (() => void)[] = [];
+        let marksBefore = 0;
 
         for (const series of visible) {
             const stored = data.get(series.id);
@@ -192,7 +271,7 @@ export function createStatsLayout(
                     stored,
                     plot,
                     calendarTone,
-                    marks,
+                    builder,
                     guides,
                 );
                 continue;
@@ -201,7 +280,15 @@ export function createStatsLayout(
             const xs = xAxis.scale;
             const ys = yAxis.scale;
             if (!isLinear(xs) || !isLinear(ys)) continue;
-            const unit = Math.abs(xs.map(1) - xs.map(0));
+            if (
+                space.kind === "data" &&
+                (series.xAxisId !== space.x || series.yAxisId !== space.y)
+            )
+                continue;
+            // a value to the layout's space: pixels, or the data as it is
+            const X = inPixels ? (v: number) => xs.map(v) : (v: number) => v;
+            const Y = inPixels ? (v: number) => ys.map(v) : (v: number) => v;
+            const unit = inPixels ? Math.abs(xs.map(1) - xs.map(0)) : 1;
             switch (series.kind) {
                 case "histogram": {
                     const x1 = stored.fields?.x1;
@@ -222,26 +309,28 @@ export function createStatsLayout(
                             left + width < plot.x
                         )
                             continue;
-                        marks.push({
-                            seriesId: series.id,
-                            index: i,
-                            shape: {
-                                type: "rect",
-                                x: left,
-                                y: Math.min(top, base),
+                        builder
+                            .mark(
+                                series.id,
+                                i,
+                                left + width / 2,
+                                top,
+                                stored.y[i] as number,
+                                {
+                                    fields: {
+                                        x0: stored.x[i] as number,
+                                        x1: x1
+                                            ? (x1[i] as number)
+                                            : (stored.x[i] as number) + 1,
+                                    },
+                                },
+                            )
+                            .rect(
+                                left,
+                                Math.min(top, base),
                                 width,
-                                height: Math.abs(base - top),
-                            },
-                            x: left + width / 2,
-                            y: top,
-                            value: stored.y[i] as number,
-                            fields: {
-                                x0: stored.x[i] as number,
-                                x1: x1
-                                    ? (x1[i] as number)
-                                    : (stored.x[i] as number) + 1,
-                            },
-                        });
+                                Math.abs(base - top),
+                            );
                     }
                     break;
                 }
@@ -250,7 +339,7 @@ export function createStatsLayout(
                     const summary = quartilesOf(stored);
                     if (!summary) break;
                     const at = stored.x[0] as number;
-                    const center = xs.map(at);
+                    const center = X(at);
                     const width = unit * boxWidth;
                     const fields = {
                         q1: summary.q1,
@@ -260,18 +349,29 @@ export function createStatsLayout(
                         high: summary.high,
                         count: summary.count,
                     };
-                    let shape: Mark["shape"];
+                    const ref = {
+                        seriesId: series.id,
+                        index: summary.medianIndex,
+                    };
+                    nextBoxes.push({ ref, at });
+                    const shape = builder.mark(
+                        series.id,
+                        summary.medianIndex,
+                        center,
+                        Y(summary.median),
+                        summary.median,
+                        { part: series.kind, fields },
+                    );
                     if (series.kind === "box") {
-                        shape = {
-                            type: "box",
-                            x: center - width / 2,
+                        shape.box(
+                            center - width / 2,
                             width,
-                            min: ys.map(summary.low),
-                            q1: ys.map(summary.q1),
-                            median: ys.map(summary.median),
-                            q3: ys.map(summary.q3),
-                            max: ys.map(summary.high),
-                        };
+                            Y(summary.low),
+                            Y(summary.q1),
+                            Y(summary.median),
+                            Y(summary.q3),
+                            Y(summary.high),
+                        );
                     } else {
                         const curve = densityOf(stored);
                         const n = curve.at.length;
@@ -282,171 +382,86 @@ export function createStatsLayout(
                                     ? ((curve.density[p] as number) / peak) *
                                       (width / 2)
                                     : 0;
-                            const y = ys.map(curve.at[p] as number);
+                            const y = Y(curve.at[p] as number);
                             ring[p * 2] = center + half;
                             ring[p * 2 + 1] = y;
                             const back = (2 * n - 1 - p) * 2;
                             ring[back] = center - half;
                             ring[back + 1] = y;
                         }
-                        shape = { type: "polygon", rings: [ring] };
+                        shape.polygon([ring]);
                         guides.push({
                             kind: "median",
-                            index: marks.length,
+                            index: marksBefore,
                             seriesId: series.id,
                             shape: {
                                 type: "polyline",
                                 points: Float64Array.of(
                                     center - width / 6,
-                                    ys.map(summary.median),
+                                    Y(summary.median),
                                     center + width / 6,
-                                    ys.map(summary.median),
+                                    Y(summary.median),
                                 ),
                                 width: 2,
                             },
                             x: center,
-                            y: ys.map(summary.median),
+                            y: Y(summary.median),
                             value: summary.median,
                         });
                     }
-                    const ref = {
-                        seriesId: series.id,
-                        index: summary.medianIndex,
-                    };
-                    nextBoxes.push({ ref, at });
-                    marks.push({
-                        seriesId: series.id,
-                        index: summary.medianIndex,
-                        part: series.kind,
-                        shape,
-                        x: center,
-                        y: ys.map(summary.median),
-                        value: summary.median,
-                        fields,
-                    });
+                    marksBefore += 1;
                     const outliers: PointRef[] = [];
                     for (const index of summary.outliers) {
-                        const y = ys.map(stored.y[index] as number);
+                        const y = Y(stored.y[index] as number);
                         outliers.push({ seriesId: series.id, index });
-                        marks.push({
-                            seriesId: series.id,
-                            index,
-                            part: "outlier",
-                            shape: { type: "circle", cx: center, cy: y, r: 3 },
-                            x: center,
-                            y,
-                            value: stored.y[index] as number,
-                        });
+                        builder
+                            .mark(
+                                series.id,
+                                index,
+                                center,
+                                y,
+                                stored.y[index] as number,
+                                { part: "outlier" },
+                            )
+                            .circle(center, y, 3);
+                        marksBefore += 1;
                     }
                     outliersOf.set(series.id, outliers);
                     break;
                 }
                 case "candlestick":
-                case "ohlc": {
-                    const low = Math.min(xAxis.domain[0], xAxis.domain[1]);
-                    const high = Math.max(xAxis.domain[0], xAxis.domain[1]);
-                    const buckets = Math.max(
-                        1,
-                        Math.floor(plot.width / minColumn),
+                case "ohlc":
+                    marksBefore += placeCandles(
+                        series,
+                        stored,
+                        xAxis,
+                        plot,
+                        inPixels ? xs : undefined,
+                        inPixels ? ys : undefined,
+                        builder,
+                        volumes,
                     );
-                    const bars = downsampleOhlc(stored, {
-                        from: low,
-                        to: high,
-                        buckets,
-                    });
-                    const aggregated =
-                        bars.length > 0 &&
-                        bars.count.some((count) => count > 1);
-                    // a bar's column: the plot over the buckets when aggregated, else the bars' spacing
-                    const spacing =
-                        stored.length > 1
-                            ? Math.abs(
-                                  xs.map(stored.x[1] as number) -
-                                      xs.map(stored.x[0] as number),
-                              )
-                            : plot.width;
-                    const column = aggregated
-                        ? plot.width / buckets
-                        : Math.max(1, spacing);
-                    const width = Math.max(1, column * candleWidth);
-                    // the volume pane: the plot's bottom share, scaled to the highest volume drawn
-                    const hasVolume =
-                        volumeShare > 0 && stored.fields?.volume !== undefined;
-                    let topVolume = 0;
-                    if (hasVolume) {
-                        for (let b = 0; b < bars.length; b++) {
-                            topVolume = Math.max(
-                                topVolume,
-                                bars.volume[b] as number,
-                            );
-                        }
-                    }
-                    const vBase = plot.y + plot.height;
-                    const vHeight = plot.height * volumeShare;
-                    for (let b = 0; b < bars.length; b++) {
-                        if ((bars.count[b] as number) === 0) continue;
-                        const row = bars.index[b] as number;
-                        // aggregated: the middle of the bar's column; else the bar's own x
-                        const center = aggregated
-                            ? xs.map(low + ((high - low) * (b + 0.5)) / buckets)
-                            : xs.map(bars.x[b] as number);
-                        const fields = {
-                            open: bars.open[b] as number,
-                            high: bars.high[b] as number,
-                            low: bars.low[b] as number,
-                            close: bars.close[b] as number,
-                            volume: bars.volume[b] as number,
-                            bars: bars.count[b] as number,
-                        };
-                        const closeY = ys.map(fields.close);
-                        marks.push({
-                            seriesId: series.id,
-                            index: row,
-                            shape: {
-                                type: "candle",
-                                x: center - width / 2,
-                                width,
-                                open: ys.map(fields.open),
-                                high: ys.map(fields.high),
-                                low: ys.map(fields.low),
-                                close: closeY,
-                                style:
-                                    series.kind === "ohlc" ? "ohlc" : "candle",
-                            },
-                            x: center,
-                            y: closeY,
-                            value: fields.close,
-                            fields,
-                        });
-                        if (hasVolume && topVolume > 0) {
-                            const top =
-                                vBase - (fields.volume / topVolume) * vHeight;
-                            marks.push({
-                                seriesId: series.id,
-                                index: row,
-                                part: "volume",
-                                shape: {
-                                    type: "rect",
-                                    x: center - width / 2,
-                                    y: Math.min(top, vBase),
-                                    width,
-                                    height: Math.abs(vBase - top),
-                                },
-                                x: center,
-                                y: top,
-                                value: fields.volume,
-                                fields,
-                            });
-                        }
-                    }
                     break;
-                }
                 case "heatmap": {
                     const values = stored.fields?.value ?? stored.y;
                     for (let i = 0; i < stored.length; i++) {
                         // a cell spans its value's unit, ± 0.5, on any scale (a log axis too)
                         const vx = stored.x[i] as number;
                         const vy = stored.y[i] as number;
+                        const value = values[i] as number;
+                        const extras = {
+                            ...(heat ? { tone: heat.tone(value) } : {}),
+                            fields: { value },
+                        };
+                        if (!inPixels) {
+                            // the transform maps the cell; the painters cull what is outside
+                            if (!Number.isFinite(vx + vy)) continue;
+                            builder
+                                .mark(series.id, i, vx, vy, value, extras)
+                                .rect(vx - 0.5, vy - 0.5, 1, 1);
+                            marksBefore += 1;
+                            continue;
+                        }
                         const xa = xs.map(vx - 0.5);
                         const xb = xs.map(vx + 0.5);
                         const ya = ys.map(vy - 0.5);
@@ -456,42 +471,175 @@ export function createStatsLayout(
                         const width = Math.abs(xb - xa);
                         const top = Math.min(ya, yb);
                         const height = Math.abs(yb - ya);
-                        const cx = left + width / 2;
-                        const cy = top + height / 2;
                         if (left + width < plot.x || left > plot.x + plot.width)
                             continue;
                         if (top + height < plot.y || top > plot.y + plot.height)
                             continue;
-                        const value = values[i] as number;
-                        marks.push({
-                            seriesId: series.id,
-                            index: i,
-                            shape: {
-                                type: "rect",
-                                x: left,
-                                y: top,
-                                width,
-                                height,
-                            },
-                            x: cx,
-                            y: cy,
-                            value,
-                            ...(heat ? { tone: heat.tone(value) } : {}),
-                            fields: { value },
-                        });
+                        builder
+                            .mark(
+                                series.id,
+                                i,
+                                left + width / 2,
+                                top + height / 2,
+                                value,
+                                extras,
+                            )
+                            .rect(left, top, width, height);
+                        marksBefore += 1;
                     }
                     break;
                 }
             }
         }
+        for (const volume of volumes) volume();
         boxes = nextBoxes.sort((a, b) => a.at - b.at).map((entry) => entry.ref);
-        return createLayoutView({
-            marks,
+        return {
+            buffers: builder.finish(),
             guides,
             frame,
             slop: 2,
-            hittable: (mark) => mark.part !== "volume",
-        });
+        };
+    }
+
+    /**
+     * A candle series: its bars in the slot of its level (`candleLevel`), aggregated per column
+     * past level 0 (the envelope kept: no high or low lost), and its volume pane after every
+     * candle, in pixels along y (`yInPixels`: the price axis follows the zoom, the pane does
+     * not). `xs`, `ys`: the scales when the layout is in pixels. Returns the candles written.
+     */
+    function placeCandles(
+        series: SeriesDescriptor,
+        stored: StoredSeries,
+        xAxis: AxisView,
+        plot: LayoutInput["plot"],
+        xs: Exclude<AxisScale, { kind: "band" }> | undefined,
+        ys: Exclude<AxisScale, { kind: "band" }> | undefined,
+        builder: MarkBuffersBuilder,
+        volumes: (() => void)[],
+    ): number {
+        const X = xs ? (v: number) => xs.map(v) : (v: number) => v;
+        const Y = ys ? (v: number) => ys.map(v) : (v: number) => v;
+        const { level, column, origin, slot } = candleLevel(
+            stored,
+            xAxis,
+            plot,
+        );
+        let from: number;
+        let to: number;
+        if (xs) {
+            // in pixels: the bars in view, as before the pipeline
+            from = Math.min(xAxis.domain[0], xAxis.domain[1]);
+            to = Math.max(xAxis.domain[0], xAxis.domain[1]);
+        } else {
+            const widest =
+                Math.max(1, Math.ceil(plot.width / minColumn)) * column;
+            from = origin + (slot - 1) * widest;
+            to = origin + (slot + 2) * widest;
+        }
+        const columns = Math.max(1, Math.round((to - from) / column));
+        const bars =
+            level === 0
+                ? downsampleOhlc(stored, { from, to, buckets: Infinity })
+                : downsampleOhlc(stored, { from, to, buckets: columns });
+        const aggregated = bars.length > 0 && bars.count.some((n) => n > 1);
+        const width = column * candleWidth;
+        const hasVolume =
+            volumeShare > 0 && stored.fields?.volume !== undefined;
+        let topVolume = 0;
+        if (hasVolume) {
+            for (let b = 0; b < bars.length; b++)
+                topVolume = Math.max(topVolume, bars.volume[b] as number);
+        }
+        const vBase = plot.y + plot.height;
+        const vHeight = plot.height * volumeShare;
+        const style = series.kind === "ohlc" ? "ohlc" : "candle";
+        const span = to - from;
+        let written = 0;
+        const centers = new Float64Array(bars.length);
+        for (let b = 0; b < bars.length; b++) {
+            if ((bars.count[b] as number) === 0) continue;
+            // aggregated: the middle of the bar's column; else the bar's own x
+            const at = aggregated
+                ? from + (span * (b + 0.5)) / bars.length
+                : (bars.x[b] as number);
+            centers[b] = at;
+            const fields = {
+                open: bars.open[b] as number,
+                high: bars.high[b] as number,
+                low: bars.low[b] as number,
+                close: bars.close[b] as number,
+                volume: bars.volume[b] as number,
+                bars: bars.count[b] as number,
+            };
+            const center = X(at);
+            const half = xs
+                ? Math.max(1, Math.abs(X(at + column) - X(at)) * candleWidth) /
+                  2
+                : width / 2;
+            builder
+                .mark(
+                    series.id,
+                    bars.index[b] as number,
+                    center,
+                    Y(fields.close),
+                    fields.close,
+                    { fields },
+                )
+                .candle(
+                    center - half,
+                    half * 2,
+                    Y(fields.open),
+                    Y(fields.high),
+                    Y(fields.low),
+                    Y(fields.close),
+                    style,
+                );
+            written += 1;
+        }
+        if (hasVolume && topVolume > 0) {
+            volumes.push(() => {
+                for (let b = 0; b < bars.length; b++) {
+                    if ((bars.count[b] as number) === 0) continue;
+                    const at = centers[b] as number;
+                    const volume = bars.volume[b] as number;
+                    const top = vBase - (volume / topVolume) * vHeight;
+                    const center = X(at);
+                    const half = xs
+                        ? Math.max(
+                              1,
+                              Math.abs(X(at + column) - X(at)) * candleWidth,
+                          ) / 2
+                        : width / 2;
+                    builder
+                        .mark(
+                            series.id,
+                            bars.index[b] as number,
+                            center,
+                            top,
+                            volume,
+                            {
+                                part: "volume",
+                                fields: {
+                                    open: bars.open[b] as number,
+                                    high: bars.high[b] as number,
+                                    low: bars.low[b] as number,
+                                    close: bars.close[b] as number,
+                                    volume,
+                                    bars: bars.count[b] as number,
+                                },
+                                yInPixels: true,
+                            },
+                        )
+                        .rect(
+                            center - half,
+                            Math.min(top, vBase),
+                            half * 2,
+                            Math.abs(vBase - top),
+                        );
+                }
+            });
+        }
+        return written;
     }
 
     function placeCalendar(
@@ -499,7 +647,7 @@ export function createStatsLayout(
         stored: StoredSeries,
         plot: LayoutInput["plot"],
         tone: SequentialScale | undefined,
-        marks: Mark[],
+        builder: MarkBuffersBuilder,
         guides: Guide[],
     ) {
         const grid = calendarOf(stored);
@@ -518,23 +666,18 @@ export function createStatsLayout(
             const x = left + week * size;
             const y = top + weekday * size;
             const value = stored.y[index] as number;
-            marks.push({
-                seriesId: series.id,
-                index,
-                shape: {
-                    type: "rect",
-                    x: x + 1,
-                    y: y + 1,
-                    width: size - 2,
-                    height: size - 2,
-                },
-                x: x + size / 2,
-                y: y + size / 2,
-                value,
-                ...(tone && Number.isFinite(value)
-                    ? { tone: tone.tone(value) }
-                    : {}),
-            });
+            builder
+                .mark(
+                    series.id,
+                    index,
+                    x + size / 2,
+                    y + size / 2,
+                    value,
+                    tone && Number.isFinite(value)
+                        ? { tone: tone.tone(value) }
+                        : undefined,
+                )
+                .rect(x + 1, y + 1, size - 2, size - 2);
             const date = new Date(day * DAY);
             if (date.getUTCDate() === 1 || month === -1) {
                 const key = date.getUTCFullYear() * 12 + date.getUTCMonth();
@@ -663,7 +806,32 @@ export function createStatsLayout(
 
     const layout: ChartLayout = {
         family: "statistical",
-        view,
+        buffers,
+        layoutKey(input) {
+            const space = spaceOf(input);
+            // in pixels: every axis change places the marks again
+            if (space.kind === "pixels") return [input.axisBy];
+            if (space.kind === "none") return [];
+            // in data: a candle series' level and slot (`candleLevel`)
+            const key: unknown[] = [];
+            for (const series of input.state.series) {
+                if (series.hidden) continue;
+                if (series.kind !== "candlestick" && series.kind !== "ohlc")
+                    continue;
+                const stored = input.data.get(series.id);
+                const xAxis = input.axisBy[series.xAxisId];
+                if (!stored || stored.length === 0 || !xAxis) continue;
+                const { level, slot } = candleLevel(stored, xAxis, input.plot);
+                key.push(level, slot);
+            }
+            return key;
+        },
+        transform(input) {
+            const space = spaceOf(input);
+            return space.kind === "data"
+                ? cartesianTransform(input.axisBy, space.x, space.y)
+                : identityTransform();
+        },
         extent,
         key: (context) => {
             const { action, focused, input } = context;

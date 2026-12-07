@@ -76,8 +76,8 @@ function sampleLine(
         current = [];
     };
     for (const [longitude, latitude] of positions) {
-        const [x, y, z] = projection.rotateVector(longitude, latitude);
         if (projection.clip === "hemisphere") {
+            const [x, y, z] = projection.rotateVector(longitude, latitude);
             if (x < 0) {
                 flush();
                 continue;
@@ -85,13 +85,10 @@ function sampleLine(
             current.push(y, z);
             continue;
         }
-        const lambda = Math.atan2(y, x);
+        const [lambda, phi] = projection.rotateAngles(longitude, latitude);
         if (Math.abs(lambda - previousLambda) > Math.PI) flush();
         previousLambda = lambda;
-        const [px, py] = projection.raw(
-            lambda,
-            Math.asin(Math.max(-1, Math.min(1, z))),
-        );
+        const [px, py] = projection.raw(lambda, phi);
         current.push(px, py);
     }
     flush();
