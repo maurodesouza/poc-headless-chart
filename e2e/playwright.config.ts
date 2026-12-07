@@ -31,6 +31,14 @@ const realGpu: Partial<PlaywrightWorkerOptions> = {
     },
 };
 
+/**
+ * The perf projects record no Playwright trace (Epic H): its screencast copies every frame in the
+ * display compositor (13–27 ms a presented frame here, software) and dropped frames on pages that
+ * present only when something changes (a hover over SVG: 14 dropped against 0 without it), more
+ * than on a page that presents every frame. The harness records its own Chromium trace.
+ */
+const perfUse = { trace: "off", screenshot: "off", video: "off" } as const;
+
 // Two projects: `e2e` (behaviour and contract, in CI) and `perf` (the harness, local only: its
 // numbers are reports, never a gate). Both run against production builds: a dev build's React
 // is far slower and would distort every number.
@@ -61,6 +69,7 @@ export default defineConfig({
             // one page at a time: parallel pages would share the CPU and skew the numbers
             workers: 1,
             timeout: 30 * 60_000,
+            use: perfUse,
         },
         {
             name: "perf-gpu-probe",
@@ -74,7 +83,7 @@ export default defineConfig({
             fullyParallel: false,
             workers: 1,
             timeout: 30 * 60_000,
-            use: realGpu,
+            use: { ...realGpu, ...perfUse },
         },
     ],
     workers: perf ? 1 : undefined,
