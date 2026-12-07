@@ -1007,6 +1007,9 @@ export function createChartEngine(options: ChartEngineOptions): ChartEngine {
                             height: size.height,
                         };
                         emit("view");
+                        // a layout runs at the first size (none before it): an animated one
+                        // starts stepping then
+                        startStepping();
                         warmIndexes();
                     }
                     return { ok: true, value: null };

@@ -354,4 +354,56 @@ describe("every family on the render pipeline", () => {
         ).toBeGreaterThan(5);
         expect(node()?.x).not.toBe(start?.x);
     });
+
+    it("an animated layout starts stepping at its first size, measured after the first frame", () => {
+        const nodes = Array.from({ length: 6 }, (_, i) => ({ id: `n${i}` }));
+        const links = [1, 2, 3, 4, 5].map((i) => ({
+            source: "n0",
+            target: `n${i}`,
+        }));
+        const result = graphData(nodes, links);
+        if (!result.ok) throw new Error(result.error.message);
+        const layout = createGraphLayout();
+        const data = createChartData();
+        data.set("nodes", result.value.nodes);
+        data.set("links", result.value.links);
+        const model = createChartModel({
+            version: 1,
+            axes: [],
+            series: [
+                { id: "nodes", kind: "node" },
+                { id: "links", kind: "link" },
+            ],
+        } as ChartDocument);
+        const fake = createFakeHost();
+        // a browser's ResizeObserver: the size comes later, not at `observe`
+        let measure:
+            | ((size: { width: number; height: number }) => void)
+            | undefined;
+        const host = {
+            ...fake.host,
+            observeSize: (
+                _element: unknown,
+                callback: (size: { width: number; height: number }) => void,
+            ) => {
+                measure = callback;
+                return () => undefined;
+            },
+        };
+        const engine = createChartEngine({ model, data, host, layout });
+        engine.adapter.attach(fakeElement());
+        fake.frame();
+        expect(engine.get("view").layout).toBeUndefined();
+        measure?.({ width: 600, height: 400 });
+        const node = () =>
+            engine
+                .get("view")
+                .layout?.marks.find(
+                    (mark) => mark.part === "node" && mark.index === 1,
+                );
+        const start = node();
+        expect(start).toBeDefined();
+        for (let i = 0; i < 5; i++) fake.frame();
+        expect(node()?.x).not.toBe(start?.x);
+    });
 });
