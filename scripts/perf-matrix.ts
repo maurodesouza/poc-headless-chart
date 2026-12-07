@@ -2,7 +2,9 @@
 // named) and prints, per scenario, interaction and CPU throttling, the best Fragiola renderer
 // beside the best ECharts or ECharts GL page under the report's comparison rule (performance.md, "The comparison
 // rule"): presented fps for zoom and pan, dropped frames for hover, the median first render for
-// load; worse means the Fragiola runs' best is worse than the baseline runs' worst. A report
+// load; worse means the Fragiola runs' best is worse than the baseline runs' worst. When both
+// medians are at the display's rate (57 fps or more), the dropped frames decide (more than 5
+// more is worse): at 60 Hz a frame or two of 300 is noise. A report
 // only: it never fails (AGENTS.md rule 8). `node scripts/perf-matrix.ts [file.json ...]`.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,6 +35,8 @@ const median = (values: number[]) => {
         : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
 };
 const round = (value: number) => Math.round(value * 10) / 10;
+/** 95 % of 60 Hz: both sides presenting at the display's rate */
+const CEILING_FPS = 57;
 
 type Measure = "fps" | "dropped" | "load";
 const measured = (run: Run, measure: Measure) =>
@@ -136,8 +140,28 @@ for (const file of files) {
                       : measure === "dropped"
                         ? ourBest > theirWorst + 5
                         : ourBest > theirWorst * 1.1;
-            verdict = isWorse ? "**worse**" : "not worse";
-            if (isWorse) worse += 1;
+            // both at the display's rate (60 Hz): a frame or two of 300 is the trace's noise, not a
+            // cost; the dropped frames then tell them apart, so they decide
+            const ceiling =
+                measure === "fps" &&
+                mine.median >= CEILING_FPS &&
+                theirs.median >= CEILING_FPS;
+            const dropped = (side: Run[]) =>
+                median(side.map((run) => run.presented.droppedFrames));
+            const ceilingWorse =
+                ceiling &&
+                dropped(runs.filter((run) => run.renderer === mine.renderer)) >
+                    dropped(
+                        runs.filter((run) => run.renderer === theirs.renderer),
+                    ) +
+                        5;
+            const verdictWorse = ceiling ? ceilingWorse : isWorse;
+            verdict = verdictWorse
+                ? "**worse**"
+                : ceiling
+                  ? "not worse (both at 60 Hz)"
+                  : "not worse";
+            if (verdictWorse) worse += 1;
         }
         rows.push(
             `| ${report.scenario} | ${label} | ${cpu}× | ${cell(mine)} | ${
