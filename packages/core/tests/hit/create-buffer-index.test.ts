@@ -231,3 +231,88 @@ describe("the spatial index over buffers", () => {
         expect(view.hit(150, 150)).toBeNull();
     });
 });
+
+describe("a point's mark in a buffer view", () => {
+    const circles = (
+        series: number,
+        index: number | Float64Array,
+        length: number,
+    ) =>
+        Object.freeze({
+            kind: "circle" as const,
+            length,
+            series,
+            index,
+            anchorX: 0,
+            anchorY: 0,
+            value: 0,
+            part: 0,
+            cx: Float64Array.from({ length }, (_, i) => i),
+            cy: 0,
+            r: 1,
+        });
+
+    it("is the point's first mark in drawing order, on every family", () => {
+        for (const { name, view } of familyViews()) {
+            const buffered = createBufferView({
+                buffers: marksToBuffers(view.marks),
+                frame: view.frame,
+            });
+            for (const mark of view.marks) {
+                const first = view.marks.find(
+                    (other) =>
+                        other.seriesId === mark.seriesId &&
+                        other.index === mark.index,
+                );
+                expect(
+                    id(buffered.markOf(mark) ?? null),
+                    `${name} ${mark.seriesId}/${mark.index}`,
+                ).toBe(id(first ?? null));
+            }
+            expect(
+                buffered.markOf({ seriesId: "none", index: 0 }),
+            ).toBeUndefined();
+        }
+    });
+
+    it("answers runs of consecutive indexes by arithmetic, after an earlier listed run", () => {
+        const buffers = Object.freeze({
+            // series 0: points 5 and 7 listed first; then points 0..9 in a run of their own
+            runs: Object.freeze([
+                circles(0, Float64Array.of(7, 5), 2),
+                circles(0, 0, 10),
+                circles(1, 3, 4),
+            ]),
+            seriesIds: Object.freeze(["a", "b"]),
+            parts: Object.freeze([]),
+            count: 16,
+        });
+        const view = createBufferView({
+            buffers,
+            frame: {
+                x: 0,
+                y: 0,
+                width: 100,
+                height: 100,
+                cx: 50,
+                cy: 50,
+                radius: 50,
+                innerRadius: 0,
+            },
+        });
+        const where = (seriesId: string, index: number) => {
+            const mark = view.markOf({ seriesId, index });
+            return mark ? [mark.seriesId, mark.index, mark.shape] : undefined;
+        };
+        // the listed run's marks come first: point 7 is its mark 0 (cx 0), point 5 its mark 1
+        expect(where("a", 7)?.[2]).toMatchObject({ cx: 0 });
+        expect(where("a", 5)?.[2]).toMatchObject({ cx: 1 });
+        expect(where("a", 6)?.[2]).toMatchObject({ cx: 6 });
+        expect(where("a", 10)).toBeUndefined();
+        expect(where("a", 2.5)).toBeUndefined();
+        expect(where("b", 2)).toBeUndefined();
+        expect(where("b", 3)?.[2]).toMatchObject({ cx: 0 });
+        expect(where("b", 6)?.[2]).toMatchObject({ cx: 3 });
+        expect(where("b", 7)).toBeUndefined();
+    });
+});

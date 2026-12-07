@@ -31,6 +31,8 @@ export interface BufferView extends LayoutView {
     /** the buffers' layout space to the element's pixels */
     readonly transform: ViewTransform;
     readonly index: BufferIndex;
+    /** the layout's space (`BufferViewOptions.space`), when it names one */
+    readonly space?: object;
     /**
      * every mark, also those a culled view leaves out of `marks` (`BufferViewOptions.cull`): what
      * `Chart.Marks` draws, so a pan of the picture at rest shows the marks coming into view
@@ -56,15 +58,23 @@ export interface BufferViewOptions {
     /** whether a mark answers a hit (default: every mark) */
     readonly hittable?: (run: MarkRun, i: number) => boolean;
     /**
-     * the point under a pixel when no mark of the index is: a family's own hit for the marks the
-     * index leaves out (a map's regions, on their true geometry rather than their outlines)
-     */
-    /**
      * `marks` lists only the marks whose bounds meet the frame (a map: the regions and places in
      * view, as its layout listed them before the pipeline); `markOf`, `hit` and the painters
      * still see every mark
      */
     readonly cull?: boolean;
+    /**
+     * the layout's space, when two of its layouts share one: the same object says that their
+     * buffers are in the same units, so a picture of one maps onto the other by their transforms
+     * (a plane map's outlines at another simplification level). During a gesture the SVG layers
+     * keep the picture at rest under one transform across such layouts and draw the new one at
+     * rest (Epic H)
+     */
+    readonly space?: object;
+    /**
+     * the point under a pixel when no mark of the index is: a family's own hit for the marks the
+     * index leaves out (a map's regions, on their true geometry rather than their outlines)
+     */
     readonly hitFallback?: (
         x: number,
         y: number,
@@ -74,11 +84,97 @@ export interface BufferViewOptions {
 
 interface Shared {
     readonly index: BufferIndex;
-    byPoint?: Map<string, BufferMarkRef>;
+    byPoint?: PointLookup;
     materialized: number;
 }
 
-const keyOf = (seriesId: string, index: number) => `${seriesId}\u0000${index}`;
+/**
+ * Where each point's main mark is (its first in drawing order): a run with one series and
+ * consecutive indexes answers by arithmetic, the others through a map per series built from
+ * their marks. Built on first use, in time linear in the runs plus the marks of the mapped runs.
+ */
+interface PointLookup {
+    /** the runs of one series and consecutive indexes, in drawing order */
+    readonly direct: readonly {
+        readonly run: MarkRun;
+        readonly seriesId: string;
+        readonly first: number;
+        readonly order: number;
+    }[];
+    readonly mapped: Map<string, Map<number, BufferMarkRef>>;
+}
+
+/** past this many direct runs, they are mapped mark by mark too (a lookup scans them) */
+const DIRECT_RUNS = 32;
+
+function pointLookup(buffers: MarkBuffers): PointLookup {
+    const runs = buffers.runs;
+    let directCount = 0;
+    for (const run of runs) {
+        if (typeof run.series === "number" && typeof run.index === "number")
+            directCount += 1;
+    }
+    const useDirect = directCount <= DIRECT_RUNS;
+    const direct: PointLookup["direct"][number][] = [];
+    const mapped = new Map<string, Map<number, BufferMarkRef>>();
+    let order = 0;
+    for (const run of runs) {
+        if (
+            useDirect &&
+            typeof run.series === "number" &&
+            typeof run.index === "number"
+        ) {
+            if (run.length > 0) {
+                direct.push({
+                    run,
+                    seriesId: buffers.seriesIds[run.series] as string,
+                    first: run.index,
+                    order,
+                });
+            }
+            order += run.length;
+            continue;
+        }
+        for (let i = 0; i < run.length; i++, order++) {
+            const seriesId = buffers.seriesIds[
+                columnAt(run.series, i)
+            ] as string;
+            let byIndex = mapped.get(seriesId);
+            if (!byIndex) {
+                byIndex = new Map();
+                mapped.set(seriesId, byIndex);
+            }
+            const index = indexAt(run, i);
+            // the first mark of a point is its main one (a candle before its volume bar)
+            if (!byIndex.has(index)) byIndex.set(index, { run, i, order });
+        }
+    }
+    return { direct, mapped };
+}
+
+function lookUp(
+    lookup: PointLookup,
+    point: PointRef,
+): BufferMarkRef | undefined {
+    let found = lookup.mapped.get(point.seriesId)?.get(point.index);
+    for (const entry of lookup.direct) {
+        if (found && entry.order > found.order) break;
+        const i = point.index - entry.first;
+        if (
+            entry.seriesId === point.seriesId &&
+            Number.isInteger(i) &&
+            i >= 0 &&
+            i < entry.run.length
+        ) {
+            const order = entry.order + i;
+            if (!found || order < found.order)
+                found = { run: entry.run, i, order };
+            break;
+        }
+    }
+    return found;
+}
+
 const EMPTY_GUIDES: readonly Guide[] = Object.freeze([]);
 
 /** A layout's guides in the element's pixels: mapped through the transform unless it is the identity. */
@@ -124,22 +220,8 @@ function view(
         return materializeMark(buffers, ref.run, ref.i, transform);
     };
     const refOf = (point: PointRef) => {
-        if (!shared.byPoint) {
-            const byPoint = new Map<string, BufferMarkRef>();
-            let order = 0;
-            for (const run of buffers.runs) {
-                for (let i = 0; i < run.length; i++, order++) {
-                    // the first mark of a point is its main one (a candle before its volume bar)
-                    const key = keyOf(
-                        buffers.seriesIds[columnAt(run.series, i)] as string,
-                        indexAt(run, i),
-                    );
-                    if (!byPoint.has(key)) byPoint.set(key, { run, i, order });
-                }
-            }
-            shared.byPoint = byPoint;
-        }
-        return shared.byPoint.get(keyOf(point.seriesId, point.index));
+        shared.byPoint ??= pointLookup(buffers);
+        return lookUp(shared.byPoint, point);
     };
     const result: BufferView = {
         buffers,
@@ -151,6 +233,7 @@ function view(
             return guides;
         },
         frame: options.frame,
+        ...(options.space ? { space: options.space } : {}),
         get allMarks() {
             if (!options.cull) return this.marks;
             if (!every) {
@@ -203,21 +286,53 @@ function view(
         },
         materialized: () => shared.materialized,
     };
-    return Object.freeze(result);
+    const frozen = Object.freeze(result);
+    sharedOf.set(frozen, shared);
+    return frozen;
 }
 
-/** A view over mark buffers. */
-export function createBufferView(options: BufferViewOptions): BufferView {
-    return view(options, options.transform ?? identityTransform(), {
-        index: createBufferIndex(
-            options.buffers,
-            options.hittable ? { hittable: options.hittable } : {},
-        ),
-        materialized: 0,
-    });
+const sharedOf = new WeakMap<BufferView, Shared>();
+const hittableOf = new WeakMap<Shared, BufferViewOptions["hittable"]>();
+
+/**
+ * A view over mark buffers. Given the `previous` view of the same buffers (the same object) and
+ * the same `hittable`, it keeps that view's index and point lookup: a layout that ran again
+ * without new marks (a map's land at a new level, its points unchanged) builds neither again.
+ */
+export function createBufferView(
+    options: BufferViewOptions,
+    previous?: BufferView,
+): BufferView {
+    const kept = previous ? sharedOf.get(previous) : undefined;
+    const shared: Shared =
+        kept &&
+        previous?.buffers === options.buffers &&
+        hittableOf.get(kept) === options.hittable
+            ? kept
+            : {
+                  index: createBufferIndex(
+                      options.buffers,
+                      options.hittable ? { hittable: options.hittable } : {},
+                  ),
+                  materialized: 0,
+              };
+    hittableOf.set(shared, options.hittable);
+    return view(options, options.transform ?? identityTransform(), shared);
 }
 
 /** Whether a layout view is over buffers. */
 export function isBufferView(view: LayoutView): view is BufferView {
     return (view as Partial<BufferView>).buffers !== undefined;
+}
+
+/**
+ * Whether two buffer views place their marks in the same units: the same buffers, or the same
+ * named space (`BufferViewOptions.space`). A picture of one maps onto the other by
+ * `relativeTransform` of their transforms.
+ */
+export function sameLayoutSpace(a: BufferView, b: BufferView): boolean {
+    return (
+        a.buffers === b.buffers ||
+        (a.space !== undefined && a.space === b.space)
+    );
 }

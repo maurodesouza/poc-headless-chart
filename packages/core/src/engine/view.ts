@@ -614,7 +614,9 @@ export function createViewComputer(
             ? previousView.axisBy
             : Object.freeze(axisBy);
         let layoutView: BufferView | undefined;
-        if (chartLayout) {
+        // an element not measured yet (or collapsed) has no marks to place: the layout runs
+        // once, at the first size, not also at none (Epic H)
+        if (chartLayout && layout.width > 0 && layout.height > 0) {
             const input: LayoutInput = {
                 state,
                 data,
@@ -642,10 +644,10 @@ export function createViewComputer(
                 layoutRuns += 1;
                 bufferCache = {
                     key,
-                    view: createBufferView({
-                        ...chartLayout.buffers(input),
-                        transform,
-                    }),
+                    view: createBufferView(
+                        { ...chartLayout.buffers(input), transform },
+                        bufferCache?.view,
+                    ),
                 };
             } else if (!sameTransform(bufferCache.view.transform, transform)) {
                 bufferCache = {

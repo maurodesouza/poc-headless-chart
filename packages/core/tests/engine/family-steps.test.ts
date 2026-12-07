@@ -167,6 +167,73 @@ describe("every family on the render pipeline", () => {
         expect(last).not.toBe(first);
     });
 
+    it("a points map zoomed to a new level keeps its buffers and index: only the land is new", () => {
+        const features: GeoFeature[] = [
+            {
+                type: "Feature",
+                id: "land",
+                geometry: {
+                    type: "Polygon",
+                    coordinates: [
+                        [
+                            [-60, -30],
+                            [60, -30],
+                            [60, 30],
+                            [-60, 30],
+                            [-60, -30],
+                        ],
+                    ],
+                },
+            },
+        ];
+        const count = 400;
+        const { engine, fake, element, runs } = chart(
+            createGeoLayout({ features, projection: "equirectangular" }),
+            {
+                version: 1,
+                axes: AXES,
+                series: [{ id: "places", kind: "geo-point" }],
+            } as ChartDocument,
+            {
+                places: {
+                    x: Float64Array.from(
+                        { length: count },
+                        (_, i) => (i % 40) * 3 - 60,
+                    ),
+                    y: Float64Array.from(
+                        { length: count },
+                        (_, i) => Math.floor(i / 40) * 5 - 25,
+                    ),
+                    sorted: false,
+                },
+            },
+        );
+        const first = engine.get("view").layout;
+        if (!first || !("buffers" in first)) throw new Error("no buffer view");
+        const before = runs();
+        // zoom in far enough to cross simplification levels
+        for (let step = 0; step < 20; step++) {
+            element.dispatchEvent(
+                input("wheel", { deltaY: -120, clientX: 500, clientY: 200 }),
+            );
+            fake.frame();
+        }
+        fake.advance(400);
+        const last = engine.get("view").layout;
+        if (!last || !("buffers" in last)) throw new Error("no buffer view");
+        expect(runs()).toBeGreaterThan(before);
+        expect(last.buffers).toBe(first.buffers);
+        expect(last.index).toBe(first.index);
+        expect(last.guides).not.toBe(first.guides);
+        // the kept index answers through the new transform
+        const placed = last.marks[0];
+        if (!placed) throw new Error("no mark in view");
+        expect(last.hit(placed.x, placed.y)).toMatchObject({
+            seriesId: "places",
+            index: placed.index,
+        });
+    });
+
     it("a 3D camera step projects no point: the marks are projected only when read", () => {
         const layout = createSceneLayout({
             home: { yaw: 0, pitch: 0, distance: 5, target: [0, 0, 0] },

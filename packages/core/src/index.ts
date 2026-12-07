@@ -152,6 +152,7 @@ export {
     type BufferViewOptions,
     createBufferView,
     isBufferView,
+    sameLayoutSpace,
 } from "./marks/create-buffer-view.ts";
 export {
     createMarkBuffersBuilder,

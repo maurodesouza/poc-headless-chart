@@ -40,6 +40,7 @@ import {
     type CircleRun,
     columnAt,
     indexAt,
+    type MarkBuffers,
     type MarkRun,
 } from "../marks/mark-buffers.ts";
 import type { Camera, ChartState, PointRef } from "../model/chart-types.ts";
@@ -156,6 +157,14 @@ interface Fit {
 }
 
 /** Creates the geographic family's layout. */
+
+/** the runs a map's index files: its points (the regions answer through the geo index) */
+const circlesOnly = (run: MarkRun) => run.kind === "circle";
+
+/** whether two lists hold the same items, in order */
+const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
+    a.length === b.length && a.every((item, i) => item === b[i]);
+
 export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
     const { features } = options;
     const kind = options.projection ?? "equal-earth";
@@ -177,7 +186,15 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
     const commands = globe
         ? createCameraCommands(home, { minDistance: 0.05, maxDistance: 1.25 })
         : [];
-    const index = createGeoIndex(features);
+    // the point-in-polygon index, built at the first lookup (a hover), not with the first frame
+    let built: GeoIndex | undefined;
+    const index: GeoIndex = {
+        find(longitude, latitude) {
+            built ??= createGeoIndex(features);
+            return built.find(longitude, latitude);
+        },
+        tested: () => built?.tested() ?? 0,
+    };
     const anchors = featureAnchors(features);
     const order =
         options.order ?? features.map((_feature, featureIndex) => featureIndex);
@@ -384,6 +401,7 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
      * points as one circle run per series (projected once per data), the sphere, graticule and
      * land as guides on the plane too. The plane's y grows north: the transform flips it.
      */
+    let lastBuffers: MarkBuffers | undefined;
     function buffers(input: LayoutInput): BufferLayout {
         const { state, data, plot } = input;
         const current = fitOf(input);
@@ -517,20 +535,32 @@ export function createGeoLayout(options: GeoLayoutOptions): GeoChartLayout {
             innerRadius: 0,
         });
         const regionId = regionSeries?.id;
-        return {
-            buffers: Object.freeze({
+        // the same runs (points alone, a level change): the same buffers, so the painters step
+        // them and the view keeps its index (only the land, a guide, follows the level)
+        const same =
+            lastBuffers !== undefined &&
+            sameItems(lastBuffers.runs, runs) &&
+            sameItems(lastBuffers.seriesIds, seriesIds) &&
+            sameItems(lastBuffers.parts, regionBuffers.parts);
+        if (!same) {
+            lastBuffers = Object.freeze({
                 runs: Object.freeze(runs),
                 seriesIds: Object.freeze(seriesIds),
                 parts: regionBuffers.parts,
                 count,
-            }),
+            });
+        }
+        return {
+            buffers: lastBuffers as MarkBuffers,
             guides,
             frame,
             slop: 2,
+            // a plane map's layouts share its plane (a level change); a globe's turn is a new one
+            space: plane,
             // the marks listed are those in view, as before the pipeline (the painters draw all)
             cull: true,
             // regions answer through the point-in-polygon index on the true geometry
-            hittable: (run) => run.kind === "circle",
+            hittable: circlesOnly,
             ...(regionId
                 ? {
                       hitFallback: (

@@ -3,6 +3,7 @@ import {
     isBufferView,
     type LayoutView,
     relativeTransform,
+    sameLayoutSpace,
 } from "@poc/chart";
 import * as React from "react";
 import { useChartGesture } from "../hooks/use-chart-gesture.ts";
@@ -44,7 +45,7 @@ export function ChartGuides(props: ChartGuidesProps): React.ReactElement {
         isBufferView(current) &&
         atRest !== undefined &&
         isBufferView(atRest) &&
-        atRest.buffers === current.buffers
+        sameLayoutSpace(atRest, current)
             ? relativeTransform(atRest.transform, current.transform)
             : undefined;
     if (!step) rest$.current = current;
