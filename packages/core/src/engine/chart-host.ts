@@ -61,8 +61,9 @@ export function hostOf(element: Element): ChartHost {
                 const box = entries[0]?.contentRect;
                 if (box) callback({ width: box.width, height: box.height });
             });
+            // its first observation comes after the frame's layout and before its paint: no
+            // layout forced in the middle of the page's own work (Epic H)
             observer.observe(target);
-            measure();
             return () => observer.disconnect();
         },
     };

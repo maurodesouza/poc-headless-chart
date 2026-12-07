@@ -35,6 +35,11 @@ export interface Projection {
     raw(lambda: number, phi: number): [number, number];
     /** a position (degrees) to the rotated sphere: `[x, y, z]`, x towards the view's centre */
     rotateVector(longitude: number, latitude: number): [number, number, number];
+    /**
+     * a position (degrees) to the rotated sphere's angles: `[lambda, phi]` (radians, lambda in
+     * [-π, π]), what `raw` takes; without a latitude turn, a shift and no trigonometry
+     */
+    rotateAngles(longitude: number, latitude: number): [number, number];
 }
 
 const RAD = Math.PI / 180;
@@ -171,6 +176,22 @@ export function createProjection(
         return [x * cosPhi0 + z * sinPhi0, y, -x * sinPhi0 + z * cosPhi0];
     };
 
+    const rotateAngles =
+        phi0 === 0
+            ? (longitude: number, latitude: number): [number, number] => {
+                  let lambda = longitude * RAD - lambda0;
+                  if (lambda > Math.PI) lambda -= 2 * Math.PI;
+                  else if (lambda < -Math.PI) lambda += 2 * Math.PI;
+                  return [lambda, latitude * RAD];
+              }
+            : (longitude: number, latitude: number): [number, number] => {
+                  const [x, y, z] = rotateVector(longitude, latitude);
+                  return [
+                      Math.atan2(y, x),
+                      Math.asin(Math.max(-1, Math.min(1, z))),
+                  ];
+              };
+
     let bounds: [number, number, number, number];
     if (kind === "orthographic") bounds = [-1, -1, 1, 1];
     else if (kind === "mercator")
@@ -190,17 +211,16 @@ export function createProjection(
         bounds: Object.freeze(bounds),
         raw,
         rotateVector,
+        rotateAngles,
         project(longitude: number, latitude: number): [number, number] | null {
             if (!Number.isFinite(longitude) || !Number.isFinite(latitude))
                 return null;
-            const [x, y, z] = rotateVector(longitude, latitude);
             if (kind === "orthographic") {
+                const [x, y, z] = rotateVector(longitude, latitude);
                 return x < 0 ? null : [y, z];
             }
-            return raw(
-                Math.atan2(y, x),
-                Math.asin(Math.max(-1, Math.min(1, z))),
-            );
+            const [lambda, phi] = rotateAngles(longitude, latitude);
+            return raw(lambda, phi);
         },
         invert(x: number, y: number): [number, number] | null {
             const rotated = rawInvert(x, y);

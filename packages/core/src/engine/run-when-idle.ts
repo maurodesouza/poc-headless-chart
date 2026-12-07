@@ -1,8 +1,8 @@
 // Work no frame waits for, run in the page's idle time a slice at a time (Epic E): the hit test's
 // deferred indexes, the canvas' density pyramid. Through the host (AGENTS.md rule 2), never a
-// global: its `requestIdle` where the page has one, otherwise a frame and then a timer (so the
-// first frame is painted first; a host with no timers waits a second frame) with a few
-// milliseconds a slice.
+// global: its `requestIdle` after the next frame where the page has one, otherwise a frame and
+// then a timer (so the first frame is painted first; a host with no timers waits a second frame)
+// with a few milliseconds a slice.
 import type { ChartHost } from "./chart-host.ts";
 
 /** What idle work needs of a host: frames and a clock; idle callbacks and timers if it has them. */
@@ -15,9 +15,17 @@ export type IdleHost = Pick<ChartHost, "requestFrame" | "cancelFrame" | "now"> &
     >;
 
 /** The least a slice may run, even when the browser says the idle period is over. */
-const MIN_SLICE_MS = 4;
-/** The most a slice runs: a frame must still fit after it. */
+const MIN_SLICE_MS = 2;
+/** The most a slice runs in an idle page (no frame pending): a frame must still fit after it. */
 const MAX_SLICE_MS = 12;
+/**
+ * An idle period shorter than this is the end of a frame the page is producing (an animation,
+ * a pointer sweep): one slice, at most `FRAME_SLICE_MS`, then the next waits for the next frame,
+ * so the work never takes two slices of one frame (Epic H: a hover over a 10 M point scatter
+ * still warming its index dropped every other frame).
+ */
+const BUSY_IDLE_MS = 20;
+const FRAME_SLICE_MS = 6;
 /** A slice without the host's idle callback. */
 const FALLBACK_SLICE_MS = 8;
 
@@ -34,20 +42,36 @@ export function runWhenIdle(
     let idleId: number | undefined;
     let frameId: number | undefined;
     let timerId: number | undefined;
-    const slice = (budgetMs: number) => {
+    const slice = (budgetMs: number, busy = false) => {
         idleId = frameId = timerId = undefined;
         if (cancelled) return;
         const until =
             host.now() +
-            Math.min(MAX_SLICE_MS, Math.max(MIN_SLICE_MS, budgetMs));
-        if (!work(() => host.now() >= until)) next();
+            Math.min(
+                busy ? FRAME_SLICE_MS : MAX_SLICE_MS,
+                Math.max(MIN_SLICE_MS, budgetMs),
+            );
+        if (work(() => host.now() >= until)) return;
+        if (busy) afterFrame();
+        else next();
+    };
+    const idle = () => {
+        idleId = host.requestIdle?.((budget) => {
+            const remaining = budget.timeRemaining();
+            slice(remaining, remaining < BUSY_IDLE_MS);
+        });
+    };
+    /** the next idle period after the next frame */
+    const afterFrame = () => {
+        frameId = host.requestFrame(() => {
+            frameId = undefined;
+            if (!cancelled) idle();
+        });
     };
     const next = () => {
         if (cancelled) return;
         if (host.requestIdle) {
-            idleId = host.requestIdle((budget) =>
-                slice(budget.timeRemaining()),
-            );
+            idle();
             return;
         }
         frameId = host.requestFrame(() => {
@@ -60,7 +84,10 @@ export function runWhenIdle(
             }
         });
     };
-    next();
+    // the first slice waits for the next frame: the browser may grant an idle period before
+    // it, and the page's frame callbacks (the first frame painted) come before this work (Epic H)
+    if (host.requestIdle) afterFrame();
+    else next();
     return () => {
         cancelled = true;
         if (idleId !== undefined) host.cancelIdle?.(idleId);

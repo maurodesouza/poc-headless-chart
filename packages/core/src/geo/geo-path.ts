@@ -67,12 +67,12 @@ function cutAntimeridian(
     const phis = new Float64Array(count);
     let latitudeSum = 0;
     for (let i = 0; i < count; i++) {
-        const [x, y, z] = projection.rotateVector(
+        const [lambda, phi] = projection.rotateAngles(
             ring[2 * i] as number,
             ring[2 * i + 1] as number,
         );
-        lambdas[i] = Math.atan2(y, x);
-        phis[i] = Math.asin(Math.max(-1, Math.min(1, z)));
+        lambdas[i] = lambda;
+        phis[i] = phi;
         latitudeSum += phis[i] as number;
     }
     const crossings: number[] = [];
