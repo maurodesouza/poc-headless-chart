@@ -9,6 +9,8 @@ taken on one machine, and nothing in the repository asserts a time or a size.
 How ECharts and zrender keep every series type fast, and what Fragiola adopts:
 [echarts-techniques.md](echarts-techniques.md); the render pipeline built from them is
 [Epic G's section](#epic-g-one-render-pipeline-for-every-chart).
+Every family on that pipeline, and every playground scenario measured once against ECharts or ECharts GL:
+[Epic H's section](#epic-h-every-family-on-the-render-pipeline-measured-once-against-echarts).
 
 - **Q7 — partly** (Epic C; Epic E turned its 11 worse cases at 5 M and 10 M to better or equal on
   the CPU paths, leaving A, D and E, and WebGL on a GPU open). Up to 1 M points Fragiola's best renderer is **better or equal** than the best
@@ -29,6 +31,311 @@ How ECharts and zrender keep every series type fast, and what Fragiola adopts:
   so every WebGL number here is SwiftShader, a software rasterizer: 0.4–17 fps for Fragiola's
   WebGL painter, 0.1–3.1 fps for ECharts GL. On a real GPU a WebGL frame costs the CPU next to
   nothing (it is uniforms), so the WebGL rows say nothing about WebGL on users' machines.
+
+## Epic H: every family on the render pipeline, measured once against ECharts
+
+Epic H (#45), Issues #41–#44. Every family hands its marks as buffers in a layout space of its own
+and its viewport as a transform (decisions 88–98): polar, statistical, financial and matrix
+(#41), hierarchy, flow and network with the force layout optionally in a worker (#42),
+geographic and 3D (#43), and one rendering path for all of them (#44). The engine tests count
+the layout runs: no zoom, pan, camera step or force step builds buffers. Then the whole matrix
+ran once at the end (decision 100): every playground scenario beside its ECharts or ECharts GL
+page, load, wheel zoom, drag pan and hover, at 1× and 4× CPU, 3 repeats.
+
+**What the matrix found, and what was fixed before the merge.**
+- the canvas marks painter made every mark as an object at each step (heatmap zoom at 1×:
+  49 fps against 55), decision 102;
+- a map of 100 000 points ran a layout per zoom level and a hit test over every shape:
+  it now zooms across its levels as one step, finds a point's mark by arithmetic and tests few
+  shapes (decisions 105–106; zoom 58.2 / 57.9 fps against ECharts' 59.0 / 54.9);
+- the first frame waited on a layout at size 0, a forced layout and idle work
+  (decision 107), and idle work ran two slices a frame during a hover sweep (decision 108;
+  `scatter-10m` hover from 30 dropped frames to 0);
+- the playground's Suspense reveal added about 300 ms to every load (decision 99);
+- a map's own drag now steps as a pan (decision 101);
+- **the harness itself**: Playwright's trace screencast made the compositor copy every frame
+  and caused the hover "worse" rows of the first final run (decision 109); the perf projects
+  record no trace since.
+
+### The numbers
+
+`node scripts/perf-matrix.ts` over the reports of the final run (`bb03835`, 7 December 2026,
+[data](data/)). **Every number is software**: headless Chromium's SwiftShader on this machine,
+whose NVIDIA driver and library disagree, so no GPU was reachable and `pnpm perf:gpu` was not
+run; software WebGL is left out at 5 M and 10 M (decision 68). Fragiola's best renderer against
+the baseline's worst run, both at the display's rate decided by the dropped frames
+(decisions 100 and 104). `line-1m-canvas` has no page of its own on the baseline side (its
+ECharts and uPlot rows are `line-1m`'s); `model-api` and `perf-placeholder` have none.
+
+**233 compared rows: 230 not worse, 3 worse, each with a cause outside the chart's work.**
+
+| row | Fragiola | ECharts | cause |
+| --- | --- | --- | --- |
+| `globe` wheel zoom 1× | 40.6 fps, 0 dropped, p95 17.1–17.8 ms | 47.2 fps (GL), 63–93 dropped, p95 22–28 ms | the globe reaches its closest distance after 1.7 s and has nothing new to draw for 0.83 s; ECharts GL keeps redrawing (decision 110) |
+| `heatmap` wheel zoom 1× | 50.3 fps, 5–7 dropped, p95 16.8–17.2 ms | 56.0 fps, 17–19 dropped, p95 20–23 ms | the day axis refuses a span under 7 days: 350 ms with no frame, the same at 1× and 4× (decision 110) |
+| `line-1m-area` hover 1× | 2 dropped | 0 dropped | main frames dropped as the compositor restarts after the sweep's pause; no main-thread task over 9.7 ms (decision 111) |
+
+Beside the rule: `scatter-300k`'s default canvas renderer drops 24 frames on hover at 1× and 4×
+(the worker and WebGL renderers 0, ECharts 0–4). Traced: the main thread's tasks are 3–6 ms and the
+GPU-side draw under 1 ms; the dropped records are main frames left open until the end of the
+trace (0.2–1.3 s), not late ones, the compositor pattern Epic C reported at 300 k (it dropped
+24–28 frames in Epic G's run too).
+
+**Cost.** The JS heap after each run (`heapMb`, median) is lower than ECharts' in every scenario
+but `line-10m` (34 MB against 30; uPlot 35): `candles-1m` 25 MB against 444, `live-feed` 31
+against 120, `graph-5k` 26 against 89, the maps 31–36 against 38–39. Idle work (the hit indexes)
+waits for the first frame, runs at most 6 ms a frame while the page draws and 12 ms slices when
+it is idle (decision 108).
+
+<details>
+<summary>The full matrix (233 compared rows, software)</summary>
+
+| scenario | case | CPU | Fragiola | baseline | verdict |
+| --- | --- | --- | --- | --- | --- |
+| a11y-line | load | 4× | 125.3 ms (fragiola-svg) | 174.2 ms (echarts) | not worse |
+| a11y-line | load | 1× | 55.3 ms (fragiola-svg) | 82.6 ms (echarts) | not worse |
+| a11y-line | drag-pan | 1× | 58.3 fps (fragiola-svg) | 59.9 fps (echarts) | not worse (both at 60 Hz) |
+| a11y-line | drag-pan | 4× | 58.3 fps (fragiola-svg) | 59.7 fps (echarts) | not worse (both at 60 Hz) |
+| a11y-line | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 2 dropped (echarts) | not worse |
+| a11y-line | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 1 dropped (echarts) | not worse |
+| a11y-line | wheel-zoom | 1× | 58.1 fps (fragiola-svg) | 58.9 fps (echarts) | not worse (both at 60 Hz) |
+| a11y-line | wheel-zoom | 4× | 58.3 fps (fragiola-svg) | 48.2 fps (echarts) | not worse |
+| a11y-scatter | load | 4× | 309.2 ms (fragiola-canvas) | 1298.8 ms (echarts) | not worse |
+| a11y-scatter | load | 1× | 86 ms (fragiola-canvas) | 350.9 ms (echarts) | not worse |
+| a11y-scatter | drag-pan | 1× | 57.4 fps (fragiola-canvas) | 53.5 fps (echarts) | not worse |
+| a11y-scatter | drag-pan | 4× | 50.3 fps (fragiola-canvas) | 27.9 fps (echarts) | not worse |
+| a11y-scatter | pointer-sweep | 1× | 0 dropped (fragiola-canvas) | 4 dropped (echarts) | not worse |
+| a11y-scatter | pointer-sweep | 4× | 0 dropped (fragiola-canvas) | 5 dropped (echarts) | not worse |
+| a11y-scatter | wheel-zoom | 1× | 55.6 fps (fragiola-canvas) | 56.2 fps (echarts) | not worse |
+| a11y-scatter | wheel-zoom | 4× | 43.7 fps (fragiola-canvas) | 27.7 fps (echarts) | not worse |
+| ai-driven | load | 4× | 130.5 ms (fragiola-svg) | 180.4 ms (echarts) | not worse |
+| ai-driven | load | 1× | 60.5 ms (fragiola-svg) | 88.1 ms (echarts) | not worse |
+| ai-driven | drag-pan | 1× | 58.5 fps (fragiola-svg) | 59.9 fps (echarts) | not worse (both at 60 Hz) |
+| ai-driven | drag-pan | 4× | 58.5 fps (fragiola-svg) | 59.7 fps (echarts) | not worse (both at 60 Hz) |
+| ai-driven | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| ai-driven | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 1 dropped (echarts) | not worse |
+| ai-driven | wheel-zoom | 1× | 58.6 fps (fragiola-svg) | 58.6 fps (echarts) | not worse (both at 60 Hz) |
+| ai-driven | wheel-zoom | 4× | 58.4 fps (fragiola-svg) | 52.8 fps (echarts) | not worse |
+| bars-composition | load | 4× | 133.1 ms (fragiola-svg) | 190.4 ms (echarts) | not worse |
+| bars-composition | load | 1× | 49.5 ms (fragiola-svg) | 80.9 ms (echarts) | not worse |
+| bars-composition | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| bars-composition | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| candles-1m | load | 4× | 1438.8 ms (fragiola-canvas) | 16279.3 ms (echarts) | not worse |
+| candles-1m | load | 1× | 401.4 ms (fragiola-canvas) | 7553.9 ms (echarts) | not worse |
+| candles-1m | drag-pan | 1× | 58.5 fps (fragiola-canvas) | 11.9 fps (echarts) | not worse |
+| candles-1m | drag-pan | 4× | 57.7 fps (fragiola-canvas) | 2.3 fps (echarts) | not worse |
+| candles-1m | pointer-sweep | 1× | 0 dropped (fragiola-canvas) | 274 dropped (echarts) | not worse |
+| candles-1m | pointer-sweep | 4× | 0 dropped (fragiola-canvas) | 294 dropped (echarts) | not worse |
+| candles-1m | wheel-zoom | 1× | 58.6 fps (fragiola-canvas) | 37.8 fps (echarts) | not worse |
+| candles-1m | wheel-zoom | 4× | 56 fps (fragiola-canvas) | 8.2 fps (echarts) | not worse |
+| cross-filter | load | 4× | 164.2 ms (fragiola-svg) | 196.7 ms (echarts) | not worse |
+| cross-filter | load | 1× | 54.4 ms (fragiola-svg) | 82.5 ms (echarts) | not worse |
+| cross-filter | drag-pan | 1× | 58.4 fps (fragiola-svg) | 59.9 fps (echarts) | not worse (both at 60 Hz) |
+| cross-filter | drag-pan | 4× | 58.3 fps (fragiola-svg) | 59 fps (echarts) | not worse (both at 60 Hz) |
+| cross-filter | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| cross-filter | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 1 dropped (echarts) | not worse |
+| cross-filter | wheel-zoom | 1× | 58.3 fps (fragiola-svg) | 58.7 fps (echarts) | not worse (both at 60 Hz) |
+| cross-filter | wheel-zoom | 4× | 58.5 fps (fragiola-svg) | 30.9 fps (echarts) | not worse |
+| custom-render | load | 4× | 961.2 ms (fragiola-svg) | 1183.2 ms (echarts) | not worse |
+| custom-render | load | 1× | 209.8 ms (fragiola-svg) | 441.5 ms (echarts) | not worse |
+| custom-render | drag-pan | 1× | 58.5 fps (fragiola-svg) | 59.2 fps (echarts) | not worse (both at 60 Hz) |
+| custom-render | drag-pan | 4× | 33.3 fps (fragiola-svg) | 13.5 fps (echarts) | not worse |
+| custom-render | pointer-sweep | 1× | 1 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| custom-render | pointer-sweep | 4× | 15 dropped (fragiola-svg) | 3 dropped (echarts) | not worse |
+| custom-render | wheel-zoom | 1× | 57.9 fps (fragiola-svg) | 35.6 fps (echarts) | not worse |
+| custom-render | wheel-zoom | 4× | 33.4 fps (fragiola-svg) | 7.5 fps (echarts) | not worse |
+| globe | load | 4× | 185.6 ms (fragiola-svg) | 388.4 ms (echarts-gl) | not worse |
+| globe | load | 1× | 48.7 ms (fragiola-svg) | 153.6 ms (echarts-gl) | not worse |
+| globe | drag-pan | 1× | 58.3 fps (fragiola-svg) | 35.4 fps (echarts-gl) | not worse |
+| globe | drag-pan | 4× | 26.6 fps (fragiola-svg) | 23 fps (echarts-gl) | not worse |
+| globe | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 33 dropped (echarts-gl) | not worse |
+| globe | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 67 dropped (echarts-gl) | not worse |
+| globe | wheel-zoom | 1× | 40.6 fps (fragiola-svg) | 47.2 fps (echarts-gl) | **worse** |
+| globe | wheel-zoom | 4× | 40.6 fps (fragiola-svg) | 38.2 fps (echarts-gl) | not worse |
+| graph-5k | load | 4× | 355.7 ms (fragiola-canvas) | 3914.8 ms (echarts) | not worse |
+| graph-5k | load | 1× | 92.9 ms (fragiola-canvas) | 943.9 ms (echarts) | not worse |
+| graph-5k | drag-pan | 1× | 49.8 fps (fragiola-canvas) | 34 fps (echarts) | not worse |
+| graph-5k | drag-pan | 4× | 12 fps (fragiola-canvas) | 8.6 fps (echarts) | not worse |
+| graph-5k | pointer-sweep | 1× | 5 dropped (fragiola-canvas) | 119 dropped (echarts) | not worse |
+| graph-5k | pointer-sweep | 4× | 258 dropped (fragiola-canvas) | 625 dropped (echarts) | not worse |
+| graph-5k | wheel-zoom | 1× | 51.1 fps (fragiola-canvas) | 9.5 fps (echarts) | not worse |
+| graph-5k | wheel-zoom | 4× | 15 fps (fragiola-canvas) | 2.2 fps (echarts) | not worse |
+| heatmap | load | 4× | 312.1 ms (fragiola-canvas) | 448.5 ms (echarts) | not worse |
+| heatmap | load | 1× | 80.7 ms (fragiola-canvas) | 166.6 ms (echarts) | not worse |
+| heatmap | drag-pan | 1× | 58.1 fps (fragiola-canvas) | 59.3 fps (echarts) | not worse (both at 60 Hz) |
+| heatmap | drag-pan | 4× | 50.2 fps (fragiola-canvas) | 13.5 fps (echarts) | not worse |
+| heatmap | pointer-sweep | 1× | 2 dropped (fragiola-canvas) | 1 dropped (echarts) | not worse |
+| heatmap | pointer-sweep | 4× | 0 dropped (fragiola-canvas) | 4 dropped (echarts) | not worse |
+| heatmap | wheel-zoom | 1× | 50.3 fps (fragiola-canvas) | 56 fps (echarts) | **worse** |
+| heatmap | wheel-zoom | 4× | 42.8 fps (fragiola-canvas) | 37.5 fps (echarts) | not worse |
+| hierarchy-gallery | load | 4× | 124.7 ms (fragiola-svg) | 1164 ms (echarts) | not worse |
+| hierarchy-gallery | load | 1× | 40.2 ms (fragiola-svg) | 1099.7 ms (echarts) | not worse |
+| hierarchy-gallery | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 1 dropped (echarts) | not worse |
+| hierarchy-gallery | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| hybrid-alignment | load | 4× | 203.6 ms (fragiola-canvas) | 238 ms (echarts) | not worse |
+| hybrid-alignment | load | 1× | 52.1 ms (fragiola-canvas) | 83.3 ms (echarts) | not worse |
+| hybrid-alignment | drag-pan | 1× | 58.7 fps (fragiola-canvas) | 59.8 fps (echarts) | not worse (both at 60 Hz) |
+| hybrid-alignment | drag-pan | 4× | 58 fps (fragiola-canvas) | 59 fps (echarts) | not worse (both at 60 Hz) |
+| hybrid-alignment | pointer-sweep | 1× | 0 dropped (fragiola-canvas) | 0 dropped (echarts) | not worse |
+| hybrid-alignment | pointer-sweep | 4× | 0 dropped (fragiola-canvas) | 3 dropped (echarts) | not worse |
+| hybrid-alignment | wheel-zoom | 1× | 58.7 fps (fragiola-canvas) | 58.8 fps (echarts) | not worse (both at 60 Hz) |
+| hybrid-alignment | wheel-zoom | 4× | 56.6 fps (fragiola-canvas) | 37.7 fps (echarts) | not worse |
+| line-10m | load | 4× | 2260.5 ms (fragiola-svg) | 5320.3 ms (echarts) | not worse |
+| line-10m | load | 1× | 572.2 ms (fragiola-svg) | 1382.4 ms (echarts) | not worse |
+| line-10m | drag-pan | 1× | 57.5 fps (fragiola-svg) | 13.1 fps (echarts) | not worse |
+| line-10m | drag-pan | 4× | 22.9 fps (fragiola-canvas) | 19 fps (echarts) | not worse |
+| line-10m | pointer-sweep | 1× | 2 dropped (fragiola-canvas) | 3 dropped (echarts) | not worse |
+| line-10m | pointer-sweep | 4× | 1 dropped (fragiola-svg) | 7 dropped (echarts) | not worse |
+| line-10m | wheel-zoom | 1× | 43.3 fps (fragiola-canvas) | 13.7 fps (echarts) | not worse |
+| line-10m | wheel-zoom | 4× | 19.2 fps (fragiola-canvas) | 3.2 fps (echarts) | not worse |
+| line-1m-area | load | 4× | 799.4 ms (fragiola-svg) | 1636 ms (echarts) | not worse |
+| line-1m-area | load | 1× | 212.6 ms (fragiola-svg) | 458.9 ms (echarts) | not worse |
+| line-1m-area | drag-pan | 1× | 57.8 fps (fragiola-svg) | 59.4 fps (echarts) | not worse (both at 60 Hz) |
+| line-1m-area | drag-pan | 4× | 32.9 fps (fragiola-svg) | 16.3 fps (echarts) | not worse |
+| line-1m-area | pointer-sweep | 1× | 2 dropped (fragiola-svg) | 0 dropped (echarts) | **worse** |
+| line-1m-area | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 5 dropped (echarts) | not worse |
+| line-1m-area | wheel-zoom | 1× | 56.9 fps (fragiola-svg) | 37.7 fps (echarts) | not worse |
+| line-1m-area | wheel-zoom | 4× | 35.1 fps (fragiola-svg) | 7.1 fps (echarts) | not worse |
+| line-1m-canvas | load | 4× | 791.9 ms (fragiola-svg) | – | no baseline |
+| line-1m-canvas | load | 1× | 211 ms (fragiola-svg) | – | no baseline |
+| line-1m-canvas | drag-pan | 1× | 58.3 fps (fragiola-svg) | – | no baseline |
+| line-1m-canvas | drag-pan | 4× | 51.7 fps (fragiola-canvas) | – | no baseline |
+| line-1m-canvas | pointer-sweep | 1× | 2 dropped (fragiola-canvas) | – | no baseline |
+| line-1m-canvas | pointer-sweep | 4× | 0 dropped (fragiola-svg) | – | no baseline |
+| line-1m-canvas | wheel-zoom | 1× | 57.8 fps (fragiola-svg) | – | no baseline |
+| line-1m-canvas | wheel-zoom | 4× | 43 fps (fragiola-canvas) | – | no baseline |
+| line-1m | load | 4× | 804.3 ms (fragiola-svg) | 1631.7 ms (echarts) | not worse |
+| line-1m | load | 1× | 212.8 ms (fragiola-svg) | 444.3 ms (echarts) | not worse |
+| line-1m | drag-pan | 1× | 58.1 fps (fragiola-svg) | 59.2 fps (echarts) | not worse (both at 60 Hz) |
+| line-1m | drag-pan | 4× | 48.2 fps (fragiola-svg) | 18.5 fps (echarts) | not worse |
+| line-1m | pointer-sweep | 1× | 2 dropped (fragiola-svg) | 1 dropped (echarts) | not worse |
+| line-1m | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 4 dropped (echarts) | not worse |
+| line-1m | wheel-zoom | 1× | 56.4 fps (fragiola-svg) | 42.1 fps (echarts) | not worse |
+| line-1m | wheel-zoom | 4× | 29.7 fps (fragiola-svg) | 7.7 fps (echarts) | not worse |
+| live-feed | load | 4× | 491.9 ms (fragiola-svg) | 2026.3 ms (echarts) | not worse |
+| live-feed | load | 1× | 131.5 ms (fragiola-svg) | 603.8 ms (echarts) | not worse |
+| live-feed | drag-pan | 1× | 53.4 fps (fragiola-svg) | 18.6 fps (echarts) | not worse |
+| live-feed | drag-pan | 4× | 24.3 fps (fragiola-svg) | 4 fps (echarts) | not worse |
+| live-feed | pointer-sweep | 1× | 18 dropped (fragiola-svg) | 425 dropped (echarts) | not worse |
+| live-feed | pointer-sweep | 4× | 172 dropped (fragiola-svg) | 983 dropped (echarts) | not worse |
+| live-feed | wheel-zoom | 1× | 58.4 fps (fragiola-svg) | 5.2 fps (echarts) | not worse |
+| live-feed | wheel-zoom | 4× | 23.6 fps (fragiola-svg) | 0.8 fps (echarts) | not worse |
+| map-points-100k | load | 4× | 434 ms (fragiola-canvas) | 681.1 ms (echarts) | not worse |
+| map-points-100k | load | 1× | 155.1 ms (fragiola-canvas) | 244.4 ms (echarts) | not worse |
+| map-points-100k | drag-pan | 1× | 59.1 fps (fragiola-canvas) | 59.3 fps (echarts) | not worse (both at 60 Hz) |
+| map-points-100k | drag-pan | 4× | 58.8 fps (fragiola-canvas) | 35.5 fps (echarts) | not worse |
+| map-points-100k | pointer-sweep | 1× | 0 dropped (fragiola-canvas) | 0 dropped (echarts) | not worse |
+| map-points-100k | pointer-sweep | 4× | 0 dropped (fragiola-canvas) | 3 dropped (echarts) | not worse |
+| map-points-100k | wheel-zoom | 1× | 58.2 fps (fragiola-canvas) | 59 fps (echarts) | not worse (both at 60 Hz) |
+| map-points-100k | wheel-zoom | 4× | 57.9 fps (fragiola-canvas) | 54.9 fps (echarts) | not worse |
+| polar-gallery | load | 4× | 136.1 ms (fragiola-svg) | 237.6 ms (echarts) | not worse |
+| polar-gallery | load | 1× | 43.8 ms (fragiola-svg) | 94 ms (echarts) | not worse |
+| polar-gallery | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 1 dropped (echarts) | not worse |
+| polar-gallery | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| sankey | load | 4× | 114.4 ms (fragiola-svg) | 147.2 ms (echarts) | not worse |
+| sankey | load | 1× | 41.2 ms (fragiola-svg) | 28.3 ms (echarts) | not worse |
+| sankey | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| sankey | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 3 dropped (echarts) | not worse |
+| scatter-10m | load | 4× | 1382.8 ms (fragiola-canvas) | 26064.8 ms (echarts) | not worse |
+| scatter-10m | load | 1× | 1139.3 ms (fragiola-canvas) | 7403.9 ms (echarts) | not worse |
+| scatter-10m | drag-pan | 1× | 58.3 fps (fragiola-canvas) | 48 fps (echarts) | not worse |
+| scatter-10m | drag-pan | 4× | 58.3 fps (fragiola-canvas) | 38.6 fps (echarts) | not worse |
+| scatter-10m | pointer-sweep | 1× | 0 dropped (fragiola-canvas) | 2 dropped (echarts) | not worse |
+| scatter-10m | pointer-sweep | 4× | 0 dropped (fragiola-canvas) | 2 dropped (echarts) | not worse |
+| scatter-10m | wheel-zoom | 1× | 58 fps (fragiola-canvas) | 54.9 fps (echarts) | not worse |
+| scatter-10m | wheel-zoom | 4× | 52.1 fps (fragiola-canvas) | 28.4 fps (echarts) | not worse |
+| scatter-1m-worker | load | 4× | 625.5 ms (fragiola-worker) | 3580.6 ms (echarts) | not worse |
+| scatter-1m-worker | load | 1× | 162.3 ms (fragiola-worker) | 883 ms (echarts) | not worse |
+| scatter-1m-worker | drag-pan | 1× | 58.4 fps (fragiola-worker) | 46.3 fps (echarts) | not worse |
+| scatter-1m-worker | drag-pan | 4× | 58.4 fps (fragiola-worker) | 26.3 fps (echarts) | not worse |
+| scatter-1m-worker | pointer-sweep | 1× | 0 dropped (fragiola-worker) | 0 dropped (echarts) | not worse |
+| scatter-1m-worker | pointer-sweep | 4× | 0 dropped (fragiola-worker) | 3 dropped (echarts) | not worse |
+| scatter-1m-worker | wheel-zoom | 1× | 58.6 fps (fragiola-worker) | 54.6 fps (echarts) | not worse |
+| scatter-1m-worker | wheel-zoom | 4× | 58.2 fps (fragiola-worker) | 24.8 fps (echarts) | not worse |
+| scatter-1m | load | 4× | 598.6 ms (fragiola-worker) | 1503.9 ms (echarts-gl) | not worse |
+| scatter-1m | load | 1× | 158.5 ms (fragiola-worker) | 424.7 ms (echarts-gl) | not worse |
+| scatter-1m | drag-pan | 1× | 59.1 fps (fragiola-canvas) | 48.7 fps (echarts) | not worse |
+| scatter-1m | drag-pan | 4× | 58.5 fps (fragiola-canvas) | 31.3 fps (echarts) | not worse |
+| scatter-1m | pointer-sweep | 1× | 0 dropped (fragiola-canvas) | 0 dropped (echarts) | not worse |
+| scatter-1m | pointer-sweep | 4× | 0 dropped (fragiola-canvas) | 0 dropped (echarts-gl) | not worse |
+| scatter-1m | wheel-zoom | 1× | 58.6 fps (fragiola-worker) | 54.9 fps (echarts) | not worse |
+| scatter-1m | wheel-zoom | 4× | 58.5 fps (fragiola-worker) | 28.5 fps (echarts) | not worse |
+| scatter-300k | load | 4× | 278.2 ms (fragiola-worker) | 1225.5 ms (echarts) | not worse |
+| scatter-300k | load | 1× | 80.4 ms (fragiola-worker) | 353.6 ms (echarts) | not worse |
+| scatter-300k | drag-pan | 1× | 58.6 fps (fragiola-worker) | 53.6 fps (echarts) | not worse |
+| scatter-300k | drag-pan | 4× | 58.3 fps (fragiola-worker) | 29.9 fps (echarts) | not worse |
+| scatter-300k | pointer-sweep | 1× | 0 dropped (fragiola-webgl) | 0 dropped (echarts) | not worse |
+| scatter-300k | pointer-sweep | 4× | 0 dropped (fragiola-webgl) | 4 dropped (echarts) | not worse |
+| scatter-300k | wheel-zoom | 1× | 58.4 fps (fragiola-worker) | 54.7 fps (echarts) | not worse |
+| scatter-300k | wheel-zoom | 4× | 57.8 fps (fragiola-worker) | 28.5 fps (echarts) | not worse |
+| scatter-3d | load | 4× | 230.8 ms (fragiola-webgl) | 268.4 ms (echarts-gl) | not worse |
+| scatter-3d | load | 1× | 84.4 ms (fragiola-webgl) | 109.8 ms (echarts-gl) | not worse |
+| scatter-3d | drag-pan | 1× | 58.4 fps (fragiola-webgl) | 59.5 fps (echarts-gl) | not worse (both at 60 Hz) |
+| scatter-3d | drag-pan | 4× | 58.2 fps (fragiola-webgl) | 59.6 fps (echarts-gl) | not worse (both at 60 Hz) |
+| scatter-3d | pointer-sweep | 1× | 0 dropped (fragiola-webgl) | 3 dropped (echarts-gl) | not worse |
+| scatter-3d | pointer-sweep | 4× | 0 dropped (fragiola-webgl) | 6 dropped (echarts-gl) | not worse |
+| scatter-3d | wheel-zoom | 1× | 58.3 fps (fragiola-webgl) | 59.5 fps (echarts-gl) | not worse (both at 60 Hz) |
+| scatter-3d | wheel-zoom | 4× | 58 fps (fragiola-webgl) | 59.1 fps (echarts-gl) | not worse (both at 60 Hz) |
+| scatter-5m | load | 4× | 790.3 ms (fragiola-canvas) | 13023.6 ms (echarts) | not worse |
+| scatter-5m | load | 1× | 610.7 ms (fragiola-canvas) | 3767.1 ms (echarts) | not worse |
+| scatter-5m | drag-pan | 1× | 58.6 fps (fragiola-worker) | 48.7 fps (echarts) | not worse |
+| scatter-5m | drag-pan | 4× | 58.3 fps (fragiola-worker) | 42.3 fps (echarts) | not worse |
+| scatter-5m | pointer-sweep | 1× | 0 dropped (fragiola-canvas) | 3 dropped (echarts) | not worse |
+| scatter-5m | pointer-sweep | 4× | 0 dropped (fragiola-canvas) | 3 dropped (echarts) | not worse |
+| scatter-5m | wheel-zoom | 1× | 58.6 fps (fragiola-worker) | 55.8 fps (echarts) | not worse |
+| scatter-5m | wheel-zoom | 4× | 58.5 fps (fragiola-worker) | 27.8 fps (echarts) | not worse |
+| stats-gallery | load | 4× | 165.9 ms (fragiola-svg) | 181.5 ms (echarts) | not worse |
+| stats-gallery | load | 1× | 54.8 ms (fragiola-svg) | 93.1 ms (echarts) | not worse |
+| stats-gallery | drag-pan | 1× | 57.9 fps (fragiola-svg) | 46.4 fps (echarts) | not worse |
+| stats-gallery | drag-pan | 4× | 58.3 fps (fragiola-svg) | 46.3 fps (echarts) | not worse |
+| stats-gallery | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| stats-gallery | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| stats-gallery | wheel-zoom | 1× | 58.4 fps (fragiola-svg) | 48.4 fps (echarts) | not worse |
+| stats-gallery | wheel-zoom | 4× | 58.5 fps (fragiola-svg) | 47.8 fps (echarts) | not worse |
+| surface-3d | load | 4× | 185.1 ms (fragiola-webgl) | 260.4 ms (echarts-gl) | not worse |
+| surface-3d | load | 1× | 74 ms (fragiola-webgl) | 111.9 ms (echarts-gl) | not worse |
+| surface-3d | drag-pan | 1× | 58.2 fps (fragiola-webgl) | 59.5 fps (echarts-gl) | not worse (both at 60 Hz) |
+| surface-3d | drag-pan | 4× | 58.3 fps (fragiola-webgl) | 58.8 fps (echarts-gl) | not worse (both at 60 Hz) |
+| surface-3d | pointer-sweep | 1× | 0 dropped (fragiola-webgl) | 3 dropped (echarts-gl) | not worse |
+| surface-3d | pointer-sweep | 4× | 0 dropped (fragiola-webgl) | 2 dropped (echarts-gl) | not worse |
+| surface-3d | wheel-zoom | 1× | 58.6 fps (fragiola-webgl) | 59 fps (echarts-gl) | not worse (both at 60 Hz) |
+| surface-3d | wheel-zoom | 4× | 57.3 fps (fragiola-webgl) | 54.8 fps (echarts-gl) | not worse |
+| synced-charts | load | 4× | 871 ms (fragiola-svg) | 2073.3 ms (echarts) | not worse |
+| synced-charts | load | 1× | 292 ms (fragiola-svg) | 508 ms (echarts) | not worse |
+| synced-charts | drag-pan | 1× | 58.4 fps (fragiola-svg) | 59.2 fps (echarts) | not worse (both at 60 Hz) |
+| synced-charts | drag-pan | 4× | 31 fps (fragiola-svg) | 18.6 fps (echarts) | not worse |
+| synced-charts | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| synced-charts | pointer-sweep | 4× | 2 dropped (fragiola-svg) | 6 dropped (echarts) | not worse |
+| synced-charts | wheel-zoom | 1× | 52 fps (fragiola-svg) | 29.2 fps (echarts) | not worse |
+| synced-charts | wheel-zoom | 4× | 28.7 fps (fragiola-svg) | 6.2 fps (echarts) | not worse |
+| undo | load | 4× | 147.7 ms (fragiola-svg) | 327.5 ms (echarts) | not worse |
+| undo | load | 1× | 57.4 ms (fragiola-svg) | 139.7 ms (echarts) | not worse |
+| undo | drag-pan | 1× | 58.5 fps (fragiola-svg) | 60 fps (echarts) | not worse (both at 60 Hz) |
+| undo | drag-pan | 4× | 58.1 fps (fragiola-svg) | 57.6 fps (echarts) | not worse (both at 60 Hz) |
+| undo | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| undo | pointer-sweep | 4× | 1 dropped (fragiola-svg) | 1 dropped (echarts) | not worse |
+| undo | wheel-zoom | 1× | 58.7 fps (fragiola-svg) | 58.8 fps (echarts) | not worse (both at 60 Hz) |
+| undo | wheel-zoom | 4× | 58.5 fps (fragiola-svg) | 19.1 fps (echarts) | not worse |
+| url-state | load | 4× | 176.4 ms (fragiola-svg) | 219 ms (echarts) | not worse |
+| url-state | load | 1× | 62.4 ms (fragiola-svg) | 111.2 ms (echarts) | not worse |
+| url-state | drag-pan | 1× | 58.5 fps (fragiola-svg) | 59.9 fps (echarts) | not worse (both at 60 Hz) |
+| url-state | drag-pan | 4× | 58.1 fps (fragiola-svg) | 59.4 fps (echarts) | not worse (both at 60 Hz) |
+| url-state | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 0 dropped (echarts) | not worse |
+| url-state | pointer-sweep | 4× | 1 dropped (fragiola-svg) | 1 dropped (echarts) | not worse |
+| url-state | wheel-zoom | 1× | 58.6 fps (fragiola-svg) | 58.7 fps (echarts) | not worse (both at 60 Hz) |
+| url-state | wheel-zoom | 4× | 55.7 fps (fragiola-svg) | 44.2 fps (echarts) | not worse |
+| world-choropleth | load | 4× | 188.1 ms (fragiola-svg) | 216.5 ms (echarts) | not worse |
+| world-choropleth | load | 1× | 55 ms (fragiola-svg) | 95.5 ms (echarts) | not worse |
+| world-choropleth | drag-pan | 1× | 57.9 fps (fragiola-svg) | 58.4 fps (echarts) | not worse (both at 60 Hz) |
+| world-choropleth | drag-pan | 4× | 58 fps (fragiola-svg) | 54 fps (echarts) | not worse |
+| world-choropleth | pointer-sweep | 1× | 0 dropped (fragiola-svg) | 5 dropped (echarts) | not worse |
+| world-choropleth | pointer-sweep | 4× | 0 dropped (fragiola-svg) | 5 dropped (echarts) | not worse |
+| world-choropleth | wheel-zoom | 1× | 56.6 fps (fragiola-svg) | 58.5 fps (echarts) | not worse |
+| world-choropleth | wheel-zoom | 4× | 58.1 fps (fragiola-svg) | 57.6 fps (echarts) | not worse (both at 60 Hz) |
+
+3 case(s) worse than the baseline.
+
+</details>
 
 ## Epic G: one render pipeline for every chart
 
